@@ -51,3 +51,23 @@ class ReleaseTests(unittest.TestCase):
                 sign.sign(dict(row, tag='v0.1.0'), [row], None)
             with self.assertRaises(ValueError):
                 sign.sign(dict(row, size=1), [row], None)
+
+    def test_probe_retries_only_an_older_origin(self):
+        import probe
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        tag = 'v0.1.2'
+        release = {'tag': tag, 'size': 123}
+        with patch.object(probe, 'assets', return_value=release):
+            with patch.object(probe, 'read_index', return_value=[release]):
+                self.assertEqual(probe.probe(tag), 'current')
+            with patch.object(probe, 'read_index', return_value=[dict(release, tag='v0.1.1')]):
+                self.assertEqual(probe.probe(tag), 'sync')
+            for other in (dict(release, size=321), dict(release, tag='v0.1.3')):
+                with patch.object(probe, 'read_index', return_value=[other]):
+                    with self.assertRaises(ValueError):
+                        probe.probe(tag)
+            with patch.object(probe, 'read_index', side_effect=HTTPError('url', 404, 'missing', {}, None)):
+                self.assertEqual(probe.probe('v0.1.1'), 'first')
+                with self.assertRaises(HTTPError):
+                    probe.probe(tag)

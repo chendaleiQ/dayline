@@ -1,0 +1,11 @@
+name: Dayline server signal
+on:
+  push:
+    branches: [automation/upstream]
+permissions: {}
+jobs:
+  signal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo 'The Tencent timer requested a new check of main.'

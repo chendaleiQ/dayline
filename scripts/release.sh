@@ -22,3 +22,4 @@ sh scripts/windows.sh build --locked
 sh scripts/stage.sh
 python3 scripts/dependencies.py --check --local-dir build/local-runtimes
 python3 scripts/package.py
+(cd src-tauri && DAYLINE_VERIFY_PORTABLE=1 cargo +1.98.1 test --locked real_portable_zip -- --ignored)

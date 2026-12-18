@@ -1,57 +1,68 @@
 name: Dayline upstream compatibility
 on:
-  push:
+  workflow_run:
+    workflows: [Dayline server signal]
+    types: [completed]
     branches: [automation/upstream]
   workflow_dispatch:
     inputs:
-      rebuild:
-        description: Verify the pinned build even without an update
-        type: boolean
-        default: false
+      mode:
+        type: choice
+        options: [sync, release, mirror]
+        default: sync
+        description: Sync updates, cut a patch from main, or reconcile the current Tencent mirror
 permissions:
   contents: read
 concurrency:
   group: dayline-upstream
   cancel-in-progress: false
+
+# A server signal never supplies code or artifacts. All jobs start at trusted main.
 jobs:
   check:
+    if: |
+      github.repository == 'chendaleiQ/dayline' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      changed: ${{ steps.refresh.outputs.changed }}
+      tag: ${{ steps.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: python3 -B -m unittest discover -s tests -p 'test_*.py'
-      - id: refresh
+      - id: plan
+        if: inputs.mode != 'mirror'
         env:
           DAYLINE_GITHUB_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
         run: |
-          status=0
-          sh scripts/refresh.sh || status=$?
-          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
-          test -s build/upstream.json
-          test -f build/update.patch
-          if [ -s build/update.patch ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
-          echo "status=$status" >> "$GITHUB_OUTPUT"
+          sh scripts/refresh.sh
+          if [ -s build/update.patch ]; then
+            git apply build/update.patch
+          elif [ "$MODE" != release ]; then
+            exit 0
+          fi
+          tag=$(python3 -B scripts/version.py --bump)
+          git diff --check
+          git diff --binary HEAD > build/prepared.patch
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && inputs.mode != 'mirror'
         with:
           name: candidate-inputs
           path: |
             build/upstream.json
-            build/update.patch
-          retention-days: 14
-      - name: Flag any unavailable or changed release format
-        if: steps.refresh.outputs.status == '2'
-        run: exit 2
+            build/prepared.patch
+          retention-days: 7
   candidate:
     needs: check
-    if: |
-      !cancelled() && (needs.check.outputs.changed == 'true' || (inputs.rebuild && needs.check.result == 'success'))
+    if: needs.check.outputs.tag != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,12 +71,9 @@ jobs:
         with:
           name: candidate-inputs
           path: build
-      - name: Apply only the validated version changes to this disposable checkout
-        run: |
-          if [ -s build/update.patch ]; then
-            git apply --check build/update.patch
-            git apply build/update.patch
-          fi
+      - run: |
+          git apply --check build/prepared.patch
+          git apply build/prepared.patch
           git diff --binary HEAD -- . ':(exclude)catalog.json' > "$RUNNER_TEMP/expected.diff"
       - uses: actions/setup-node@v4
         with:
@@ -83,18 +91,103 @@ jobs:
           mkdir -p "$RUNNER_TEMP/mingw"
           tar -xf "$RUNNER_TEMP/cross.tar.xz" --strip-components=1 -C "$RUNNER_TEMP/mingw"
           echo "LLVM_MINGW=$RUNNER_TEMP/mingw" >> "$GITHUB_ENV"
-      - name: Compile adapters and exercise the new engines, menus and packages
+      - name: Compile all cores, test settings and verify the packaged updater
         run: |
           sh scripts/release.sh
           python3 -B scripts/package.py --verify
           git diff --check HEAD
           git diff --binary HEAD -- . ':(exclude)catalog.json' | cmp - "$RUNNER_TEMP/expected.diff"
-          git diff --binary HEAD -- . > build/verified.patch
-      # Upstream executables, private runtimes and game files are never published.
+          mkdir build/candidate
+          cp catalog.json build/release/Dayline-Setup.exe build/release/Dayline-Win64.zip build/candidate/
       - uses: actions/upload-artifact@v4
         with:
-          name: verified-changes
-          path: |
-            build/verified.patch
-            build/release/SHA256SUMS.txt
-          retention-days: 14
+          name: candidate
+          path: build/candidate
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error
+  windows:
+    needs: candidate
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-inputs
+          path: build
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+          path: build/candidate
+      - run: git apply build/prepared.patch
+      - run: ./scripts/check-install.ps1 -Directory build/candidate
+  promote:
+    needs: [check, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-inputs
+          path: build
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+          path: build/candidate
+      - name: Publish verified program and sources, advance main and tag together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_TAG: ${{ needs.check.outputs.tag }}
+        run: bash deploy/promote.sh
+  probe:
+    needs: [check, promote]
+    if: |
+      !cancelled() && needs.check.result == 'success' &&
+      (needs.promote.result == 'success' ||
+       (needs.promote.result == 'skipped' && needs.check.outputs.tag == ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.probe.outputs.mode }}
+      sha: ${{ steps.probe.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - id: probe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=$(python3 -B deploy/probe.py)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Tencent: $mode" >> "$GITHUB_STEP_SUMMARY"
+  mirror:
+    needs: probe
+    if: |
+      !cancelled() && needs.probe.result == 'success' &&
+      (needs.probe.outputs.mode == 'sync' || needs.probe.outputs.mode == 'first')
+    environment: tencent-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.probe.outputs.sha }}
+          persist-credentials: false
+      - name: Verify private release digests, sign, transfer and check the public index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ needs.probe.outputs.mode }}
+          DAYLINE_HOST: ${{ secrets.DAYLINE_HOST }}
+          DAYLINE_SIGNING_KEY: ${{ secrets.DAYLINE_SIGNING_KEY }}
+          DAYLINE_SSH_KEY: ${{ secrets.DAYLINE_SSH_KEY }}
+          DAYLINE_KNOWN_HOSTS: ${{ secrets.DAYLINE_KNOWN_HOSTS }}
+        run: bash deploy/mirror.sh
