@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -105,6 +106,26 @@ def copy_exact(source, output, length, sha=None):
         length -= len(block)
 
 
+def restore_blocks(patch, base, output, size, sha):
+    # References are limited to a single verified file of the previous
+    # release. Never accept a path from the sender or read from the output.
+    with base.open('rb') as old:
+        base_size = os.fstat(old.fileno()).st_size
+        while size:
+            header = patch.read(8)
+            check(len(header) == 8)
+            offset, length = struct.unpack('>II', header)
+            check(0 < length <= min(size, 524288) and (length >= 8192 or length == size))
+            if offset == 0xffffffff:
+                copy_exact(patch, output, length, sha)
+            else:
+                check(offset + length <= base_size)
+                old.seek(offset)
+                copy_exact(old, output, length, sha)
+            size -= length
+        check(not patch.read(1))
+
+
 def part_size(size, lane):
     return size * (lane + 1) // LANES - size * lane // LANES
 
@@ -167,11 +188,15 @@ def previous_tags(entries, paths):
     return tags
 
 
-def sync(root, stream, out, *, line=None, parallel=False):
+def sync(root, stream, out, *, line=None, parallel=False, deltas=None):
     if line is None:
         line = stream.readline(INDEX_LIMIT + 1)
     check(line.endswith(b'\n'))
     entries = verify(line)
+    deltas = {} if deltas is None else deltas
+    check(isinstance(deltas, dict) and set(deltas) <= {'Dayline-Win64.zip', 'Dayline-Source.zip'})
+    for name, length in deltas.items():
+        check(len(entries) >= 2 and type(length) is int and 0 < length < entries[0][FILES[name][0]])
     indexes = (root / '.verified', root / 'index.json')
     old = previous_tags(entries, indexes)
     # Older versions are on the origin only. Check them before accepting a
@@ -190,13 +215,18 @@ def sync(root, stream, out, *, line=None, parallel=False):
                 raise ValueError('Missing or damaged rollback asset: ' + str(path))
             relative = entry['tag'] + '/' + name
             sha = hashlib.sha256()
-            with atomic_file(path) as tmp:
-                if parallel and size >= PARALLEL_MIN:
-                    receive_parallel(root, stream, out, relative, size, tmp, sha)
+            length = deltas.get(name, size)
+            with atomic_file(path) as tmp, tempfile.TemporaryFile(dir=root) as patch:
+                target, digest = (patch, None) if name in deltas else (tmp, sha)
+                if parallel and length >= PARALLEL_MIN:
+                    receive_parallel(root, stream, out, relative, length, target, digest)
                 else:
                     print(relative, file=out, flush=True)
-                    check(stream.readline(16) == f'{size}\n'.encode())
-                    copy_exact(stream, tmp, size, sha)
+                    check(stream.readline(16) == f'{length}\n'.encode())
+                    copy_exact(stream, target, length, digest)
+                if name in deltas:
+                    patch.seek(0)
+                    restore_blocks(patch, root / entries[1]['tag'] / name, tmp, size, sha)
                 check(sha.hexdigest() == entry[hash_key])
     for path in indexes:
         with atomic_file(path) as tmp:
@@ -220,10 +250,11 @@ def handle(root, stream, out):
     header = stream.readline(INDEX_LIMIT + 1)
     if header.startswith(b'PART '):
         return receive_part(root, stream, out, header)
-    parallel = header == b'PARALLEL\n'
+    deltas = json.loads(header[6:]) if header.startswith(b'DELTA ') else None
+    parallel = header == b'PARALLEL\n' or deltas is not None
     with (root / '.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        sync(root, stream, out, line=None if parallel else header, parallel=parallel)
+        sync(root, stream, out, line=None if parallel else header, parallel=parallel, deltas=deltas)
 
 
 if __name__ == '__main__':

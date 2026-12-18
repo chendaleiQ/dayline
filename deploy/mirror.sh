@@ -16,10 +16,17 @@ base=https://codex-reset.opentunnel.asia/dayline-updates
 mkdir -p "$root/$tag"
 gh release download "$tag" --dir "$root/$tag" -p 'Dayline-Win64.zip' -p 'Dayline-Setup.exe' -p 'Dayline-Source.zip' -p 'SHA256SUMS.txt'
 python3 deploy/probe.py "$root/$tag"
-unset GH_TOKEN
 args=()
 if [ "${MODE:-}" = first ]; then args+=(--first); fi
 python3 deploy/sign.py "$root/$tag" --key "$keys/sign.pem" "${args[@]}"
+# Reuse same-name verified bytes from the previous private release. A
+# missing historical copy in GitHub falls back to a complete transfer.
+previous=$(python3 -c 'import sys;sys.path.insert(0,"deploy");import receive;from pathlib import Path;r=receive.verify(Path(sys.argv[1]).read_bytes());print(r[1]["tag"] if len(r)>1 else "")' "$root/index.json")
+if [ -n "$previous" ]; then
+    gh release download "$previous" --dir "$root/$previous" -p Dayline-Win64.zip -p Dayline-Source.zip ||
+        echo "Prior archives unavailable, using full transfer"
+fi
+unset GH_TOKEN
 for attempt in 1 2 3; do
     if python3 deploy/publish.py --dir "$root" --identity "$keys/upload" --known-hosts "$keys/known_hosts" --host "$DAYLINE_HOST"; then
         break
