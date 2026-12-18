@@ -1,0 +1,27 @@
+name: Dayline Windows release verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve the private candidate for this version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v' + (Get-Content -Raw package.json | ConvertFrom-Json).version
+          gh release download $tag --pattern Dayline-Win64.zip --pattern Dayline-Setup.exe --pattern SHA256SUMS.txt --dir release
+          if ($LASTEXITCODE -ne 0) { throw 'Release unavailable' }
+          foreach ($name in @('Dayline-Setup.exe','Dayline-Win64.zip')) {
+            $sha = (Get-FileHash "release/$name").Hash.ToLower()
+            if ("$sha  $name" -notin (Get-Content release/SHA256SUMS.txt)) { throw 'Release hash mismatch' }
+          }
+      - run: ./scripts/check-install.ps1 -Directory release

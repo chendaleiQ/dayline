@@ -1,10 +1,11 @@
+import { version } from '../package.json'
 import sunrise from './dayline.svg?raw'
 import { escapeHtml as e, icon, type Icon } from './icons'
-import { matches, requiresTrainer, splitKeys, supported, trainers, valuesOf, type Bootstrap, type Setting, type Status } from './model'
+import { matches, newer, requiresTrainer, splitKeys, supported, trainers, valuesOf, type Bootstrap, type Setting, type Status, type UpdateState } from './model'
 
 export const tabs = [
   ['home', '启动游戏'], ['settings', '游戏设置'], ['keyboard', '按键绑定'],
-  ['mods', '模组管理'], ['saves', '存档管理'], ['logs', '运行日志'],
+  ['mods', '模组管理'], ['saves', '存档管理'], ['logs', '运行日志'], ['updates', '版本更新'],
 ] as const
 export type Tab = typeof tabs[number][0]
 export interface View {
@@ -17,6 +18,7 @@ export interface View {
   changedOnly: boolean
   invalidPath: string
   pad: boolean
+  update: UpdateState
 }
 
 function button(action: string, label: string, glyph?: Icon, disabled = false, cls = '') {
@@ -71,8 +73,9 @@ function home(view: View) {
   </div>`
 }
 
-function toggle(field: string, label: string, checked: boolean, disabled: boolean) {
-  return `<div class="row"><strong>${e(label)}</strong><button class="toggle" role="switch" aria-label="${e(label)}"
+function toggle(field: string, label: string, checked: boolean, disabled: boolean, hint = '') {
+  return `<div class="row"><div class="info"><strong>${e(label)}</strong>${hint ? `<p>${e(hint)}</p>` : ''}</div>
+    <button class="toggle" role="switch" aria-label="${e(label)}"
     data-action="${e(field)}" aria-checked="${checked}" ${disabled ? 'disabled' : ''}></button></div>`
 }
 
@@ -195,10 +198,41 @@ function mods(view: View) {
   </div>`
 }
 
+export function updateLink(view: View) {
+  const info = view.update.info
+  const available = info && newer(info.latest, info.current)
+  const title = available ? '可更新至 ' + info.latest : '版本更新'
+  return `<button data-tab="updates" aria-label="${e(title)}" title="${e(title)}" aria-current="${view.tab === 'updates' ? 'page' : 'false'}"
+    class="${available ? 'available' : ''}">${icon('refresh')}<span>v${e(version)}</span></button>`
+}
+
+function updates(view: View) {
+  const { checking, info, error, pending } = view.update
+  const available = info && newer(info.latest, info.current)
+  const history = info?.versions.filter(tag => newer(info.current, tag)) ?? []
+  const locked = view.status.running || !!checking
+  const detail = checking ? '正在检查更新…' : error || (available
+    ? `发现新版本 ${info.latest}${pending && view.status.running ? '，游戏退出后自动安装' : ''}`
+    : info ? '暂无新版本' : '')
+  return `<div class="heading"><h2>Dayline ${e(info?.current ?? 'v' + version)}</h2>
+      ${button('check-update', '检查更新', 'refresh', !!checking)}</div>
+    <div class="rows">
+      <div class="row"><div class="info"><strong>腾讯云镜像</strong>
+        <p class="${error ? 'error' : ''}" role="status">${e(detail)}</p></div>
+        ${available ? button('install-update', '更新并重启', 'snapshot', locked, 'primary') : ''}</div>
+      ${toggle('automatic', '自动更新', view.boot.automatic, false, '启动时自动安装新版本，完成后重启 Dayline。游戏运行时会等到退出后再安装。')}
+    </div>
+    ${info ? `<div class="heading"><h2>历史版本</h2></div>
+      <div class="rows">${history.map(tag => `<div class="row"><strong>${e(tag)}</strong>
+        <button data-action="rollback" value="${e(tag)}" aria-label="回滚到 ${e(tag)}" ${locked ? 'disabled' : ''}>回滚</button></div>`).join('')
+        || '<p class="hint">暂无可回滚的版本</p>'}</div>` : ''}`
+}
+
 function content(view: View) {
   const { dataDir } = view.boot
   switch (view.tab) {
     case 'home': return home(view)
+    case 'updates': return updates(view)
     case 'settings':
     case 'keyboard': return settings(view)
     case 'mods': return mods(view)
@@ -218,16 +252,18 @@ export function render(view: View) {
   const core = currentCore(view)
   const running = view.status.running
   const light = config.theme === 'light'
-  const shortcuts = view.pad ? 'LB / RB 切页　A 确认　B 返回' : 'Ctrl 1 – 6 切换页面'
-  return `<aside>
+  const shortcuts = view.pad ? 'LB / RB 切页　A 确认　B 返回' : 'Ctrl 1 – 7 切换页面'
+  const installing = view.update.installing
+  const inert = installing ? 'inert' : ''
+  return `<aside ${inert}>
     <div class="brand" role="img" aria-label="Dayline">${sunrise}<b>DAYLINE</b></div>
-    <nav aria-label="主导航">${tabs.map(([id, title]) => `<button data-tab="${id}" title="${title}" aria-current="${view.tab === id ? 'page' : 'false'}">${icon(id)}<span>${title}</span></button>`).join('')}</nav>
-    <div class="foot">${button('theme', light ? '深色模式' : '浅色模式', light ? 'moon' : 'sun', running, 'plain')}
+    <nav aria-label="主导航">${tabs.map(([id, title]) => id === 'updates' ? '' : `<button data-tab="${id}" title="${title}" aria-current="${view.tab === id ? 'page' : 'false'}">${icon(id)}<span>${title}</span></button>`).join('')}</nav>
+    <div class="foot">${updateLink(view)}${button('theme', light ? '深色模式' : '浅色模式', light ? 'moon' : 'sun', running, 'plain')}
     <small>${shortcuts}</small></div>
   </aside>
-  <main>
+  <main ${inert}>
     <header><h1>${tabs.find(([id]) => id === view.tab)?.[1]}</h1>${profile(view)}</header>
-    ${running && view.tab !== 'home' ? '<div class="notice">游戏运行中，按 F10 调整游戏内设置。</div>' : ''}
+    ${running && view.tab === 'updates' ? '<div class="notice">退出游戏后才能安装或回滚版本。</div>' : running && view.tab !== 'home' ? '<div class="notice">游戏运行中，按 F10 调整游戏内设置。</div>' : ''}
     <section id="page">${content(view)}</section>
     <footer>
       <div class="engine"><small>游戏核心</small><div class="segments cores" role="group" aria-label="游戏核心">
@@ -239,5 +275,7 @@ export function render(view: View) {
         !running && !core?.available, running ? 'stop' : 'primary')}</div>
     </footer>
   </main>
+  ${installing ? `<div class="installing" role="status"><h2>正在安装 Dayline ${e(installing)}</h2>
+    <progress aria-label="下载并安装"></progress><p>完成后会自动重启，请勿关闭启动器。</p></div>` : ''}
   <div id="message" role="status" hidden></div>`
 }

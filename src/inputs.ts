@@ -83,7 +83,7 @@ function moveFocus(dx: number, dy: number) {
 export function inputs(go: (page: number) => void, goRelative: (delta: number) => void, padChanged: (active: boolean) => void) {
   document.addEventListener('keydown', event => {
     if (document.querySelector('dialog[open]') || event.isComposing || event.defaultPrevented) return
-    if ((event.ctrlKey || event.metaKey) && /^[1-6]$/.test(event.key)) {
+    if ((event.ctrlKey || event.metaKey) && /^[1-7]$/.test(event.key)) {
       event.preventDefault()
       go(Number(event.key) - 1)
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

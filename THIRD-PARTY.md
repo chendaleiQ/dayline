@@ -1,6 +1,6 @@
 # Dayline 组件来源
 
-本项目的启动器、统一菜单和适配代码使用 GPL-3.0-or-later。各上游组件按照各自许可条款使用。构建时不下载游戏本体。此构建供本地测试，未上传公共分发渠道。
+本项目的启动器、统一菜单和适配代码使用 GPL-3.0-or-later。各上游组件按照各自许可条款使用。构建时不下载游戏本体。腾讯云同版目录下的 Dayline-Source.zip 提供启动器源码、适配补丁、三个重新编译核心的固定源码和 Chaos 构建输入。
 
 ## 核心
 
@@ -22,4 +22,4 @@
 
 ## 库与字体
 
-使用 Tauri 2、WebView2、D3D12 Agility SDK、VC++ 运行库、SDL3、AMD FSR、Intel XeSS 和相关依赖。字体声明见 licenses/NotoSansSC-OFL.txt 和 cores/vodka/licenses/Archivo-OFL.txt。各目录的上游说明可能涵盖原发行包中的其他组件，实际文件以本包清单为准。NVIDIA DLSS 与 Streamline 单独放在本地组件包中。对外发布前应复核第三方分发授权、对应源码供应及签名。
+使用 Tauri 2、WebView2、D3D12 Agility SDK、VC++ 运行库、SDL3、AMD FSR、Intel XeSS 和相关依赖。字体声明见 licenses/NotoSansSC-OFL.txt 和 cores/vodka/licenses/Archivo-OFL.txt。各目录的上游说明可能涵盖原发行包中的其他组件，实际文件以本包清单为准。NVIDIA DLSS 与 Streamline 单独放在本地组件包中。本地组件包不随公开更新分发。

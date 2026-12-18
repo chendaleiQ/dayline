@@ -4,6 +4,7 @@ use crate::{
     model::Config,
     plugins,
     session::{Bootstrap, Session, Status},
+    update,
 };
 use anyhow::{Context, Result};
 use std::{
@@ -81,6 +82,48 @@ fn open_folder(app: App<'_>, kind: String) -> Reply<()> {
     })
 }
 
+#[tauri::command]
+async fn check_update(app: App<'_>) -> Reply<update::Info> {
+    let home = run(app, |s| Ok(s.host.home.clone()))?;
+    tauri::async_runtime::spawn_blocking(move || update::check(&home))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("{e:#}"))
+}
+#[tauri::command]
+fn set_auto_update(app: App<'_>, enabled: bool) -> Reply<()> {
+    run(app, |s| {
+        anyhow::ensure!(!s.updating, "更新中");
+        update::set_automatic(&s.host.home, enabled)
+    })
+}
+#[tauri::command]
+async fn apply_update(app: App<'_>, handle: tauri::AppHandle, tag: String) -> Reply<()> {
+    static BUSY: Mutex<()> = Mutex::new(());
+    let shared = app.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<()> {
+        let _busy = BUSY.try_lock().map_err(|_| anyhow::anyhow!("更新中"))?;
+        let session = || shared.lock().map_err(|_| anyhow::anyhow!("运行状态不可用"));
+        let root = {
+            let s = session()?;
+            s.idle()?;
+            s.host.root.clone()
+        };
+        let work = update::download(&root, &tag)?;
+        {
+            let mut s = session()?;
+            s.idle()?;
+            update::handoff(&s.host.home, work, &tag)?;
+            s.updating = true;
+        }
+        handle.exit(0);
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("{e:#}"))
+}
+
 fn is_amd() -> bool {
     use windows::{Win32::Graphics::Dxgi::*, core::Interface};
     // Use the same ordering as the runtime, skipping software adapters.
@@ -154,6 +197,9 @@ pub fn start() -> Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            check_update,
+            set_auto_update,
+            apply_update,
             save_config,
             validate_game,
             play,
