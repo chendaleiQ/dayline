@@ -5,8 +5,13 @@ use ::windows::Win32::{
     System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject},
 };
 use std::{
-    env, fs::File, io, os::windows::fs::OpenOptionsExt, path::PathBuf, process::Command,
-    time::Duration,
+    env,
+    fs::File,
+    io,
+    os::windows::fs::OpenOptionsExt,
+    path::PathBuf,
+    process::Command,
+    time::{Duration, Instant},
 };
 use tempfile::TempDir;
 
@@ -14,17 +19,19 @@ const PREFIX: &str = ".dayline-update-";
 const HELPER: &str = "Dayline-Update.exe";
 const LOADER: &str = "WebView2Loader.dll";
 
-fn index() -> Result<(Vec<u8>, Vec<Release>)> {
-    let mut bytes = Vec::new();
-    winhttp::get("index.json", Duration::from_secs(15))?
-        .take(MAX_INDEX + 1)
-        .read_to_end(&mut bytes)?;
-    let releases = verify(&bytes, &hex::decode(KEY.trim())?)?;
-    Ok((bytes, releases))
+pub(super) fn index(request: Option<(&str, &Transfer)>) -> Result<mirrors::Manifest> {
+    mirrors::index(hex::decode(KEY.trim())?, request, |source, deadline| {
+        let mut bytes = Vec::new();
+        winhttp::get(source, "index.json", deadline, None)?
+            .body
+            .take(MAX_INDEX + 1)
+            .read_to_end(&mut bytes)?;
+        Ok(bytes)
+    })
 }
 
 pub fn check(home: &Path) -> Result<Info> {
-    let (_, releases) = index()?;
+    let (_, releases, _) = index(None)?;
     Ok(Info {
         current: CURRENT,
         latest: releases[0].tag.clone(),
@@ -42,27 +49,38 @@ fn installed(root: &Path) -> Result<bool> {
         && root.canonicalize()? == default.canonicalize()?)
 }
 
-pub fn download(root: &Path, tag: &str) -> Result<TempDir> {
+pub fn download(root: &Path, tag: &str, transfer: &Transfer) -> Result<TempDir> {
     ensure!(tag != CURRENT, "已经是该版本");
-    let (raw, versions) = index()?;
+    let (raw, versions, fallback) = index(Some((tag, transfer))).context("检查更新清单失败")?;
     let target = versions
         .iter()
         .find(|r| r.tag == tag)
         .context("此版本已不在更新清单中")?;
     let (name, size, sha) = target.asset(installed(root)?);
-    let dir = tempfile::Builder::new().prefix(PREFIX).tempdir_in(root)?;
+    let dir = tempfile::Builder::new()
+        .prefix(PREFIX)
+        .tempdir_in(root)
+        .context("无法创建更新目录，请检查安装目录的写入权限")?;
     let work = dir.path();
-    let response = winhttp::get(&format!("{tag}/{name}"), Duration::from_secs(1800))?;
-    ensure!(
-        response.content_length.is_none_or(|n| n == size),
-        "更新包大小错误"
-    );
-    let mut file = File::create_new(work.join(name))?;
-    copy_verified(response, &mut file, size, sha)?;
-    file.sync_all()?;
+    let mut file = File::options()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(work.join(name))?;
+    let path = format!("{tag}/{name}");
+    let deadline = Instant::now() + Duration::from_secs(1800);
+    let probe_path = path.clone();
+    let source = mirrors::probe(transfer, size, fallback, move |source, limit, range| {
+        winhttp::get(source, &probe_path, limit, Some(range))
+    })?;
+    transfer::download_verified(&mut file, transfer, size, sha, source, |source, range| {
+        winhttp::get(source, &path, deadline, range)
+    })
+    .context("下载更新包失败")?;
+    transfer.prepare()?;
     fs::write(work.join("index.json"), raw)?;
-    fs::copy(env::current_exe()?, work.join(HELPER))?;
-    fs::copy(root.join(LOADER), work.join(LOADER))?;
+    fs::copy(env::current_exe()?, work.join(HELPER)).context("无法准备更新助手")?;
+    fs::copy(root.join(LOADER), work.join(LOADER)).context("无法准备更新助手的运行库")?;
     Ok(dir)
 }
 

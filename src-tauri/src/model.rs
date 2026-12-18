@@ -20,6 +20,8 @@ pub struct Config {
     pub profile: String,
     pub profiles: BTreeMap<String, Values>,
     pub plugins: BTreeMap<String, bool>,
+    pub trainer_keys: BTreeMap<String, String>,
+    pub garage_key: String,
     pub mods: bool,
     pub skip_intro: bool,
 }
@@ -32,6 +34,8 @@ impl Default for Config {
             profile: "默认".into(),
             profiles: BTreeMap::from([("默认".into(), Values::new())]),
             plugins: BTreeMap::new(),
+            trainer_keys: BTreeMap::new(),
+            garage_key: String::new(),
             mods: true,
             skip_intro: true,
         }
@@ -170,6 +174,21 @@ impl Config {
                     ensure!(retired || item.valid(value), "{} 的值无效", item.label);
                 }
             }
+        }
+        ensure!(
+            matches!(
+                self.garage_key.as_str(),
+                "" | "F11" | "F12" | "NUMPAD0" | "HOME" | "END"
+            ),
+            "车库不支持该召车键"
+        );
+        ensure!(
+            self.garage_key.is_empty()
+                || self.trainer_keys.get("vicemenu") != Some(&self.garage_key),
+            "召车键与 ViceMenu 菜单键冲突，请换一个按键"
+        );
+        for (trainer, key) in &self.trainer_keys {
+            crate::plugins::hotkeys::binding(trainer, key)?;
         }
         ensure!(
             !self.plugins.get("chaos").copied().unwrap_or(false)

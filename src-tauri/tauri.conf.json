@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Dayline",
-  "version": "0.1.2",
+  "version": "0.1.5",
   "identifier": "app.dayline.launcher",
   "build": { "frontendDist": "../dist" },
   "app": {

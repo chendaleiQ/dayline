@@ -44,7 +44,7 @@ PLUGINS = (
     "garage/scripts/garage/manifest.ini", "garage/scripts/garage/main.lua",
 )
 COMPONENTS = {
-    "cores": set(CORES),
+    "cores": set(CORES) | {"common"},
     "plugins": {path.split("/")[0] for path in PLUGINS},
     "licenses": {"kerosene", "vicehook", "chaos", "NotoSansSC-OFL.txt", "components.json"},
 }
@@ -166,17 +166,21 @@ def inventory(root, local=False):
         needed.update(("cores/larp/bin/larp-amd.exe", "licenses/components.json"))
         needed.update("plugins/" + p for p in PLUGINS)
         needed.update("licenses/chaos/" + p for p in ("LICENSE", "ViceHook-LICENSE", "ViceHook-NOTICE.md"))
+        shared = {"cores/common/" + f for f in (
+            "fsr/amd_fidelityfx_loader_dx12.dll", "fsr/amd_fidelityfx_upscaler_dx12.dll",
+            "fsr/amd_fidelityfx_framegeneration_dx12.dll", "fsr/LICENSE-AMD-FSR-SDK.md",
+            "fsr/THIRD-PARTY-NOTICE-AMD-FSR-SDK.md", "xess/libxess.dll", "xess/libxess_fg.dll",
+            "xess/libxell.dll", "xess/LICENSE.txt", "xess/third-party-programs.txt")}
+        require({s for s in files if s.startswith("cores/common/")} == shared, "Invalid shared graphics runtimes")
         for core, exe in CORES.items():
             binary = PurePosixPath("cores", core, exe)
             needed.add(str(binary))
             for item in ("D3D12/D3D12Core.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll",
-                         "fsr/amd_fidelityfx_loader_dx12.dll",
-                         "fsr/amd_fidelityfx_upscaler_dx12.dll", "fsr/amd_fidelityfx_framegeneration_dx12.dll",
                          "sdl/SDL3.dll" if core == "larp" else "SDL3.dll"):
                 needed.add(str(binary.parent / item))
-            if core != "larp":
-                needed.update(str(binary.parent / "xess" / dll) for dll in
-                              ("libxess.dll", "libxess_fg.dll", "libxell.dll"))
+            for group in ("fsr", "xess"):
+                require(not any(s.startswith(str(binary.parent / group) + "/") for s in files),
+                        f"Duplicate {group} runtime beside {core}")
             prefix = str(binary.parent / "shader-replace") + "/"
             require(any(s.startswith(prefix) and s.endswith(".dxil") for s in files),
                     f"No compiled shaders: {prefix}")

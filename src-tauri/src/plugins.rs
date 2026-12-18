@@ -1,3 +1,4 @@
+pub mod hotkeys;
 use crate::{
     files::{self, folder, plain},
     model::Config,
@@ -38,7 +39,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
             id: "kerosene".into(),
             name: "Kerosene · KR".into(),
             version: "0.13.5-alpha".into(),
-            description: "故事模式修改器，包含 ViceHook。仅供离线使用。".into(),
+            description: "手柄按 RB + 十字键左打开菜单。仅供离线故事模式使用。".into(),
             compatible: has_kr,
             enabled: true,
             dir: kr,
@@ -56,7 +57,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
             id: "vicemenu".into(),
             name: "ViceMenu".into(),
             version: "0.15.0".into(),
-            description: "故事模式修改器，支持 Lua 扩展。按 F4 打开菜单。".into(),
+            description: "故事模式修改器，支持 Lua 扩展。手柄按 RB + 十字键右打开菜单。".into(),
             compatible: has_vice,
             enabled: false,
             dir: vice,
@@ -265,6 +266,16 @@ pub fn activate(
         } else {
             fs::copy(&path, target)?;
         }
+    }
+    if trainer != "none" {
+        let key = config
+            .trainer_keys
+            .get(trainer)
+            .map_or("F4", String::as_str);
+        if garage && trainer == "vicemenu" {
+            hotkeys::garage(instance, &dir, &config.garage_key, key)?;
+        }
+        hotkeys::apply(instance, &dir, trainer, key)?;
     }
     Ok((dir, paused))
 }

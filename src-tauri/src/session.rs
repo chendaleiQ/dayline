@@ -2,7 +2,7 @@ use crate::{
     engine::{self, Host},
     files,
     model::{self, Config},
-    plugins,
+    plugins, precompile,
 };
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
@@ -25,7 +25,9 @@ pub struct Session {
     pub host: Host,
     pub config: Config,
     playing: Option<Running>,
+    preparation: Option<precompile::Task>,
     pub updating: bool,
+    pub downloading: bool,
     last_log: Option<PathBuf>,
     revision: u64,
     messages: Vec<String>,
@@ -37,6 +39,9 @@ pub struct Bootstrap {
     cores: Vec<engine::Core>,
     plugins: Vec<plugins::Plugin>,
     data_dir: PathBuf,
+    shared_saves: bool,
+    #[serde(flatten)]
+    progress: crate::saves::State,
     mods_dir: PathBuf,
     previous_saves: Vec<PathBuf>,
     automatic: bool,
@@ -44,6 +49,7 @@ pub struct Bootstrap {
 #[derive(Serialize)]
 pub struct Status {
     pub running: bool,
+    precompile: Option<precompile::Progress>,
     logs: Vec<String>,
     revision: u64,
 }
@@ -66,7 +72,9 @@ impl Session {
             host,
             config,
             playing: None,
+            preparation: None,
             updating: false,
+            downloading: false,
             last_log: None,
             revision: 0,
             messages: vec![],
@@ -76,12 +84,18 @@ impl Session {
         let core = self.host.core(&self.config)?;
         // Offer old progress only when the current slot is empty. Only
         // recognised historical IDs may contribute a path, never user input.
-        let has_saves = |data: &PathBuf| {
-            fs::read_dir(data.join(files::TITLE).join("saves"))
-                .is_ok_and(|mut entries| entries.next().is_some())
-        };
-        let data_dir = core.data(&self.host.home);
-        let previous_saves = if has_saves(&data_dir) {
+        let data_dir = crate::saves::data(&self.host.home, &core);
+        let progress =
+            crate::saves::state(&self.host, &core, self.running()).unwrap_or_else(|error| {
+                crate::saves::State {
+                    save_error: Some(format!("暂时无法读取存档，{error:#}")),
+                    ..Default::default()
+                }
+            });
+        let previous_saves = if progress.has_saves
+            || !progress.save_choices.is_empty()
+            || progress.save_error.is_some()
+        {
             Vec::new()
         } else {
             let local = self
@@ -93,13 +107,15 @@ impl Session {
             std::iter::once("bogdy".to_string())
                 .chain(local)
                 .map(|id| self.host.home.join("sessions").join(id).join("data"))
-                .filter(has_saves)
+                .filter(|path| crate::saves::has_data(path).unwrap_or(false))
                 .collect()
         };
         Ok(Bootstrap {
             config: self.config.clone(),
             cores: self.host.cores(),
             data_dir,
+            shared_saves: core.expected.is_none(),
+            progress,
             previous_saves,
             mods_dir: self.host.home.join("plugins"),
             automatic: crate::update::automatic(&self.host.home),
@@ -117,7 +133,25 @@ impl Session {
     pub fn running(&self) -> bool {
         self.playing.is_some()
     }
+    pub fn compiling(&self) -> bool {
+        self.preparation.as_ref().is_some_and(|t| t.progress.active)
+    }
+    pub fn start_precompile(&mut self, all: bool) -> Result<Status> {
+        self.idle()?;
+        self.preparation = Some(precompile::Task::start(&self.host, &self.config, all)?);
+        self.last_log = None;
+        self.messages.clear();
+        Ok(self.status())
+    }
+    pub fn cancel_precompile(&mut self) -> Result<Status> {
+        if let Some(task) = &mut self.preparation {
+            task.cancel()?;
+        }
+        Ok(self.status())
+    }
     pub fn idle(&self) -> Result<()> {
+        ensure!(!self.compiling(), "请等预编译完成或先取消");
+        ensure!(!self.downloading, "正在下载更新，请完成或取消后再试");
         ensure!(!self.updating, "即将更新，请稍后再试");
         ensure!(!self.running(), "请先退出游戏，游戏中可用 F10 调整设置");
         Ok(())
@@ -127,6 +161,7 @@ impl Session {
         self.host.core(&config)?;
         config.save(&self.host.home)?;
         self.config = config;
+        self.preparation = None;
         Ok(())
     }
     pub fn play(&mut self, config: Config) -> Result<()> {
@@ -180,6 +215,15 @@ impl Session {
         Ok(false)
     }
     pub fn poll(&mut self) -> Result<()> {
+        if let Some(task) = self.preparation.as_mut().filter(|t| t.progress.active) {
+            self.last_log = task.log().cloned();
+            task.poll(&self.host)?;
+            if !task.progress.active {
+                self.messages.extend(task.progress.results.clone());
+                self.messages.push(task.progress.stage.clone());
+            }
+            return Ok(());
+        }
         let Some(active) = self.playing.as_mut() else {
             return Ok(());
         };
@@ -230,6 +274,7 @@ impl Session {
             .playing
             .as_ref()
             .map(|p| &p.log)
+            .or_else(|| self.preparation.as_ref().and_then(|t| t.log()))
             .or(self.last_log.as_ref())
             && let Ok(mut f) = fs::File::open(path)
         {
@@ -250,6 +295,7 @@ impl Session {
         }
         Status {
             running: self.running(),
+            precompile: self.preparation.as_ref().map(|task| task.progress.clone()),
             logs,
             revision: self.revision,
         }
@@ -258,10 +304,15 @@ impl Session {
         let home = &self.host.home;
         let core = self.host.core(&self.config)?;
         let target = match kind {
-            "data" => core.data(home),
+            "data" => crate::saves::data(home, &core),
             "mods" => home.join("plugins"),
             "logs" => home.join("logs"),
-            "backups" => home.join("backups").join(&core.id),
+            "history" if core.expected.is_none() => home.join("backups"),
+            "backups" => home.join("backups").join(if core.expected.is_none() {
+                "shared"
+            } else {
+                &core.id
+            }),
             _ => anyhow::bail!("无法打开未知目录"),
         };
         files::folder(&target)

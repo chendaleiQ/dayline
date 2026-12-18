@@ -5,8 +5,8 @@ import { open } from '@tauri-apps/plugin-dialog'
 import catalog from '../catalog.json'
 import { escapeHtml as e } from './icons'
 import { captureKey, inputs, promptAction } from './inputs'
-import { assignValue, autoUpdateTarget, canSwitchProfile, editProfile, newer, replaceBinding, supported, togglePlugin, valuesOf, type Bootstrap, type Config, type Setting, type Status, type UpdateInfo } from './model'
-import { currentCore, groupNames, logsText, render, tabs, updateLink, visibleRows, type Tab, type View } from './view'
+import { assignGarageKey, assignTrainerKey, assignValue, autoUpdateTarget, canSwitchProfile, editProfile, needsSaveChoice, newer, replaceBinding, sessionLocked, supported, togglePlugin, valuesOf, type Bootstrap, type Config, type Setting, type Status, type UpdateInfo, type UpdateProgress } from './model'
+import { currentCore, groupNames, logsText, precompileProgress, render, tabs, transferStatus, updateLink, visibleRows, type Tab, type View } from './view'
 import './style.css'
 
 const root = document.querySelector<HTMLElement>('#app')!
@@ -47,7 +47,9 @@ function draw(reset = false) {
       [...root.querySelectorAll<HTMLElement>('button,select,input')].find(el =>
         el.tagName === focus.tagName && JSON.stringify(el.dataset) === JSON.stringify(focus.dataset) &&
         (!(el instanceof HTMLButtonElement && focus instanceof HTMLButtonElement) || el.value === focus.value))
-    const next = target ?? root.querySelectorAll<HTMLElement>('button,select,input')[slot]
+    const next = target ?? (focus.closest('.precompile')
+      ? root.querySelector<HTMLElement>('.precompile button:enabled')
+      : root.querySelectorAll<HTMLElement>('button,select,input')[slot])
     next?.focus({preventScroll: true})
     if (next instanceof HTMLInputElement && cursor != null) next.setSelectionRange(cursor, cursor)
   }
@@ -97,9 +99,16 @@ async function poll() {
       view.boot = boot
     }
     view.status = status
-    if (changed) draw()
-    if (view.tab === 'logs') scrollLogs(changed)
-    const tag = autoUpdateTarget(view.update, view.boot.automatic, status.running)
+    const task = status.precompile
+    const redraw = changed || task?.active !== previous.precompile?.active || task?.stopping !== previous.precompile?.stopping
+    if (redraw) draw()
+    else if (task?.active && view.tab === 'home') {
+      // Keep the cancel button and focused controls mounted as counts change.
+      const progress = document.getElementById('precompile-progress')
+      if (progress) progress.innerHTML = precompileProgress(task)
+    }
+    if (view.tab === 'logs') scrollLogs(redraw)
+    const tag = autoUpdateTarget(view.update, view.boot.automatic, sessionLocked(status))
     if (tag && !document.hidden && !document.activeElement?.matches('input,select')) {
       void transaction(() => installUpdate(tag))
     }
@@ -148,10 +157,44 @@ async function checkUpdate(startup = false) {
   }
 }
 
+let updateId = 0
+
+function watchUpdate(id: number) {
+  let active = true
+  let timer = 0
+  let sample = {time: performance.now(), bytes: 0}
+  async function refresh() {
+    const progress = await invoke<UpdateProgress | null>('update_progress', {id}).catch(() => null)
+    if (!active) return
+    if (progress) {
+      const previous = view.update.progress
+      const time = performance.now()
+      if (progress.phase !== 'downloading') sample = {time, bytes: 0}
+      else if (previous?.source !== progress.source || progress.downloaded < sample.bytes) {
+        // A fallback can restart from zero or resume the previous download.
+        sample = {time, bytes: progress.downloaded}
+      } else if (time - sample.time >= 1000) {
+        progress.speed = (progress.downloaded - sample.bytes) * 1000 / (time - sample.time)
+        sample = {time, bytes: progress.downloaded}
+      } else progress.speed = previous?.speed
+      view.update.progress = progress
+      // Keep the cancel button mounted between samples so a click cannot be lost.
+      if (previous?.phase !== progress.phase) draw()
+      else {
+        const box = root.querySelector('.installing .transfer')
+        if (box) box.innerHTML = transferStatus(view.update)
+      }
+    }
+    timer = window.setTimeout(refresh, 300)
+  }
+  void refresh()
+  return () => { active = false; clearTimeout(timer) }
+}
+
 async function installUpdate(tag: string) {
   const update = view.update
   const info = update.info
-  if (!info || update.checking || update.installing || view.status.running) return
+  if (!info || update.checking || update.installing || sessionLocked(view.status)) return
   const rollback = newer(info.current, tag) && info.versions.includes(tag)
   if (rollback) {
     const [confirmed] = await promptAction('回滚到 ' + tag + '？',
@@ -162,18 +205,30 @@ async function installUpdate(tag: string) {
   update.pending = false
   update.installing = tag
   update.error = undefined
+  // The rest of the window is inert, but cancellation remains interactive.
+  root.removeAttribute('aria-busy')
   draw()
+  const id = ++updateId
+  const result = invoke<boolean>('apply_update', {tag, id})
+  const stopWatching = watchUpdate(id)
   try {
-    await invoke('apply_update', {tag})
+    if (await result) return
+    update.installing = undefined
   } catch (error) {
     update.installing = undefined
-    update.error = '安装失败，请稍后重试。' + String(error)
+    update.error = '更新失败。' + String(error)
     if (rollback) await reload().catch(() => {})
-    draw()
+  } finally {
+    stopWatching()
+    update.progress = undefined
   }
+  draw()
+  if (!update.error) message('已取消更新，保留当前版本。')
+  else if (view.tab !== 'updates') message(update.error, true)
 }
 
 async function save(edit: (config: Config) => void, refresh = false) {
+  if (view.status.precompile?.active) throw Error('请在预编译结束后修改设置')
   if (view.status.running) throw Error('请在游戏内按 F10 修改设置')
   const next = structuredClone(view.boot.config)
   edit(next)
@@ -207,12 +262,34 @@ async function profiles() {
 }
 
 async function importProgress(path: string) {
-  const [confirmed] = await promptAction('确认导入', `将「${path}」的存档复制到 ${currentCore(view)?.name} 的「${view.boot.dataDir}」。保留原存档，目标已有进度时会停止。`, [['confirm', '导入存档']])
+  const target = view.boot.sharedSaves ? '内置核心共用的目录' : `${currentCore(view)?.name} 的独立目录`
+  const [confirmed] = await promptAction('确认导入', `将「${path}」的存档复制到${target}「${view.boot.dataDir}」。保留原存档，目标已有进度时会停止。`, [['confirm', '导入存档']])
   if (!confirmed) return
   await invoke('import_saves', {path})
-  view.boot.previousSaves = []
+  await reload()
   draw()
-  message('存档已导入')
+  message(view.boot.sharedSaves ? '存档已导入，三个内置核心都可继续此进度。' : '存档已导入当前核心。')
+}
+
+async function saveSource(id: string, openOnly: boolean) {
+  if (sessionLocked(view.status) || !needsSaveChoice(view.boot)) return
+  const source = view.boot.saveChoices.find(choice => choice.id === id)
+  if (!source) return
+  if (openOnly) return invoke<void>('open_save_source', {id})
+  const [confirmed] = await promptAction(`选用 ${source.name} 的进度？`,
+    '复制后，三个内置核心都从这份进度继续。所有原存档和备份都会保留，不会合并进度。',
+    [['choose', '确认选用']])
+  if (!confirmed) return
+  try {
+    view.boot = await invoke<Bootstrap>('choose_saves', {id})
+  } catch (error) {
+    // A source may have changed, or another instance may have chosen first.
+    view.boot.saveError = String(error)
+    draw(true)
+    return
+  }
+  draw(true)
+  message(`已将 ${source.name} 的进度复制为共享存档，原存档已保留。`)
 }
 
 async function perform(name: string) {
@@ -231,9 +308,13 @@ async function perform(name: string) {
     case 'game': return chooseGame()
     case 'theme': return save(c => { c.theme = c.theme === 'dark' ? 'light' : 'dark' })
     case 'profiles': return profiles()
+    case 'retry-saves':
+      await reload()
+      draw(true)
+      return
     case 'skipIntro': case 'mods': return save(c => { c[name] = !c[name] })
     case 'saves': {
-      const [pick] = await promptAction('导入本地存档', '选择包含 7952987A 子目录的原 data 文件夹。仅当当前核心没有游戏进度时才会导入。', [['choose', '选择目录']])
+      const [pick] = await promptAction('导入本地存档', '请选择包含 7952987A 子目录的原 data 文件夹。只复制存档，不覆盖已有进度。', [['choose', '选择目录']])
       if (!pick) return
       const path = await open({directory: true, multiple: false, title: '选择原 data 文件夹'})
       if (typeof path !== 'string') return
@@ -263,6 +344,14 @@ async function perform(name: string) {
       message(plugin ? '已导入插件，请按需启用' : '已添加本地核心')
       return
     }
+    case 'precompile': case 'precompile-all':
+      view.status = await invoke<Status>('start_precompile', {all: name === 'precompile-all'})
+      draw()
+      return
+    case 'cancel-precompile':
+      view.status = await invoke<Status>('cancel_precompile')
+      draw()
+      return
     case 'play':
       if (!config.gameDir || view.invalidPath) return chooseGame()
       await invoke('play', {config})
@@ -308,6 +397,8 @@ async function onButton(button: HTMLButtonElement) {
     const single = !!def[currentCore(view)!.base]?.single
     const next = replaceBinding(current, Number(index), token, single)
     if (next !== current) await changeValue(def, next)
+  } else if (action === 'choose-saves' || action === 'open-save-source') {
+    await saveSource(button.value, action === 'open-save-source')
   } else if (action === 'previous-saves') {
     const path = view.boot.previousSaves?.[Number(button.value)]
     if (path) await importProgress(path)
@@ -316,12 +407,19 @@ async function onButton(button: HTMLButtonElement) {
 }
 
 root.addEventListener('click', event => {
-  if (!(event.target instanceof Element) || busy) return
+  if (!(event.target instanceof Element)) return
   const button = event.target.closest('button')
   if (!button || button.disabled) return
   const {tab, group, action} = button.dataset
+  if (action === 'cancel-update' && view.update.installing) {
+    button.disabled = true
+    void invoke<boolean>('cancel_update', {id: updateId}).catch(() => { button.disabled = false })
+    return
+  }
+  if (busy) return
   if (action === 'check-update') { void checkUpdate(); return }
   if (action === 'retry') { void start(); return }
+  if (action === 'select-progress') return navigate('saves')
   if (tab || action === 'all') return navigate((tab ?? 'settings') as Tab)
   if (group) {
     Object.assign(view, {group, changedOnly:false, query:''})
@@ -354,6 +452,8 @@ root.addEventListener('change', event => {
   void transaction(async () => {
     try {
       if (select === 'profile') await save(config => { config.profile = target.value })
+      else if (select === 'garage-key') await save(config => assignGarageKey(config, target.value))
+      else if (select?.startsWith('trainer-')) await save(config => assignTrainerKey(config, select.slice(8), target.value))
       else if (select) await changeValue(byId.get(select)!, target.value)
     } catch (error) { draw(); throw error }
   })
@@ -368,7 +468,8 @@ async function start() {
     view.group = groupNames(view)[0]
     await checkGame()
     draw()
-    if (boot.previousSaves?.length) message('找到旧版存档，可在「存档管理」中导入。')
+    if (boot.migratedFrom) message(`已将 ${boot.migratedFrom} 的进度复制为共享存档，原存档已保留。`)
+    else if (boot.previousSaves?.length && !boot.hasSaves && !boot.saveError && !needsSaveChoice(boot)) message('找到旧版存档，可在「存档管理」中导入。')
     inputs(i => navigate(tabs[i][0]), delta => {
       const index = tabs.findIndex(([tab]) => view.tab === tab)
       navigate(tabs[(index + delta + tabs.length) % tabs.length][0])

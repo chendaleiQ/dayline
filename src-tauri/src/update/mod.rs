@@ -11,7 +11,11 @@ use std::{
     path::Path,
 };
 
+mod mirrors;
 mod package;
+mod transfer;
+#[cfg(windows)]
+pub use transfer::{Progress, Transfer};
 #[cfg(test)]
 mod tests;
 #[cfg(windows)]

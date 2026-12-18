@@ -43,6 +43,11 @@ jobs:
         run: ./scripts/check-live.ps1 -Directory release
       - if: inputs.live == false
         run: ./scripts/check-install.ps1 -Directory release
+      - name: Verify offline commands and empty history in all four packaged binaries
+        if: inputs.live == false
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./scripts/check-precompile.ps1
       - name: Test the custom title bar with Windows UI Automation
         if: inputs.live == false
         run: |

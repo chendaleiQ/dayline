@@ -1,0 +1,29 @@
+[Unit]
+Description=Mirror signed Dayline updates to Cloudflare R2
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/credstore.encrypted/dayline-r2
+ConditionPathExists=/srv/dayline-updates/index.json
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredentialEncrypted=dayline-r2:/etc/credstore.encrypted/dayline-r2
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/dayline-r2/r2mirror.py
+Environment=AWS_EC2_METADATA_DISABLED=true
+TimeoutStartSec=6h
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryMax=256M
+UMask=0077

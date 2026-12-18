@@ -42,6 +42,10 @@ ARCHIVES = {
 SHARED = (
     "D3D12/D3D12Core.dll", "D3D12/d3d12SDKLayers.dll", "D3D12/LICENSE-Microsoft-Agility-SDK.txt",
     "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll",
+)
+# All built-in cores accept an explicit path. Bundle identical large SDKs
+# once. Agility and the CRT must still live beside each executable.
+FSR = (
     "fsr/amd_fidelityfx_loader_dx12.dll", "fsr/amd_fidelityfx_upscaler_dx12.dll",
     "fsr/amd_fidelityfx_framegeneration_dx12.dll", "fsr/LICENSE-AMD-FSR-SDK.md",
     "fsr/THIRD-PARTY-NOTICE-AMD-FSR-SDK.md",
@@ -98,10 +102,13 @@ def contents(payload, local):
             continue
         yield SDL, "SDL3.dll", dest / "SDL3.dll"
         yield SDL, "LICENSE.txt", dest / "sdl3-license.txt"
-        for name in ("libxess.dll", "libxess_fg.dll", "libxell.dll"):
-            yield XESS, "bin/" + name, dest / "xess" / name
-        for name in ("LICENSE.txt", "third-party-programs.txt"):
-            yield XESS, name, dest / "xess" / name
+    shared = cores / "common"
+    for name in FSR:
+        yield LARP, "Larp/bin/" + name, shared / name
+    for name in ("libxess.dll", "libxess_fg.dll", "libxell.dll"):
+        yield XESS, "bin/" + name, shared / "xess" / name
+    for name in ("LICENSE.txt", "third-party-programs.txt"):
+        yield XESS, name, shared / "xess" / name
     if local is not None:
         for name in LOCAL:
             yield LARP, "Larp/bin/" + name, local / name

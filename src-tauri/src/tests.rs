@@ -273,7 +273,10 @@ fn mod_loading_unloads_hosts_and_protects_users_files() -> Result<()> {
     kr.plugins.clear();
     activate(&kr)?;
     assert!(!dir.join("ViceMenu.ini").exists());
-    assert!(!dir.join("ViceHook.ini").exists());
+    assert_eq!(
+        fs::read_to_string(dir.join("ViceHook.ini"))?,
+        "[keys]\nreload_key=Insert\n"
+    );
     fs::write(dir.join("ViceHook.ini"), "KR")?;
     c.plugins.insert("garage".into(), true);
     activate(&c)?;
@@ -448,7 +451,15 @@ fn retired_core_profiles_fall_back_without_moving_saves_or_losing_settings() -> 
             let original = sessions.join(selected).join("data");
             assert_eq!(previous[0], serde_json::to_value(&original)?);
             files::import_saves(&original, &session.path("data")?)?;
-            assert_eq!(fs::read_to_string(target.join("saves/player"))?, "progress");
+            assert_eq!(
+                fs::read_to_string(
+                    session
+                        .path("data")?
+                        .join(files::TITLE)
+                        .join("saves/player")
+                )?,
+                "progress"
+            );
             assert!(files::import_saves(&original, &session.path("data")?).is_err());
             assert_eq!(
                 serde_json::to_value(session.bootstrap()?)?["previousSaves"],
@@ -559,5 +570,266 @@ fn single_key_projection_keeps_secondary_bindings_in_the_profile() -> Result<()>
     assert_eq!(c.values()["control.shoot_key"], "Mouse5");
     assert!(change(&mut c, "")?);
     assert_eq!(shown(&engine::prepare(&h, &c)?.cmd)?, "未绑定");
+    Ok(())
+}
+
+#[test]
+fn offline_uses_selected_gpu_cache_without_loading_mods_or_touching_saves() -> Result<()> {
+    for amd in [false, true] {
+        let temp = tempfile::tempdir()?;
+        let host = host(temp.path(), amd)?;
+        let mut config = config(temp.path())?;
+        let shared = host.root.join("cores/common");
+        for file in ["fsr/amd_fidelityfx_loader_dx12.dll", "xess/libxess.dll"] {
+            let dst = shared.join(file);
+            fs::create_dir_all(dst.parent().unwrap())?;
+            fs::write(dst, b"new")?;
+        }
+        for core in host.cores() {
+            config.core = core.id.clone();
+            let key = if core.id == "kovak" { "KOVAK" } else { "LARP" };
+            let before = core
+                .data(&host.home)
+                .join(files::TITLE)
+                .join("settings.ini");
+            fs::create_dir_all(before.parent().unwrap())?;
+            fs::write(&before, "existing ini")?;
+            let old = core.path.parent().unwrap().join("fsr");
+            fs::create_dir_all(&old)?;
+            fs::write(old.join("amd_fidelityfx_loader_dx12.dll"), b"old")?;
+            for pass in [engine::Preparation::Shaders, engine::Preparation::Pipelines] {
+                let offline = engine::command(&host, &config, Some(pass))?;
+                let cmd = &offline.cmd;
+                let args = cmd.get_args().collect::<Vec<_>>();
+                assert_eq!(cmd.get_program(), core.path);
+                assert_eq!(
+                    args[0],
+                    if pass == engine::Preparation::Shaders {
+                        "prepare-shaders"
+                    } else {
+                        "dayline-pipelines"
+                    }
+                );
+                if pass == engine::Preparation::Shaders {
+                    assert_eq!(args[1], config.game_dir);
+                    assert_eq!(args[2..], ["--prepare-mode", "full"]);
+                } else {
+                    assert_eq!(args.len(), 1);
+                }
+                assert_eq!(env(cmd, &format!("{key}_NO_MODS")).as_deref(), Some("1"));
+                assert!(env(cmd, "UNIFIED_MENU_FILE").is_none());
+                assert!(env(cmd, "UNIFIED_SAVES_DIR").is_none());
+                assert!(env(cmd, &format!("{key}_TRAINER")).is_none());
+                let cache = PathBuf::from(env(cmd, &format!("{key}_CACHE_DIR")).unwrap());
+                assert_eq!(
+                    cache,
+                    core.instance(&host.home)
+                        .join(if amd { "cache-amd" } else { "cache" })
+                );
+                assert_eq!(fs::read_to_string(&before)?, "existing ini");
+                assert_eq!(
+                    PathBuf::from(env(cmd, &format!("{key}_FSR_PATH")).unwrap()),
+                    shared.join("fsr")
+                );
+                assert_eq!(
+                    env(cmd, &format!("{key}_XESS_PATH")).is_some(),
+                    core.id != "larp"
+                );
+            }
+            let live = engine::prepare(&host, &config)?;
+            assert_eq!(live.cmd.get_args().next().unwrap(), "run");
+            assert_eq!(
+                PathBuf::from(env(&live.cmd, &format!("{key}_FSR_PATH")).unwrap()),
+                shared.join("fsr")
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn offline_queue_handles_split_output_missing_history_failure_and_cancel() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{Duration, Instant};
+    let temp = tempfile::tempdir()?;
+    let host = host(temp.path(), true)?;
+    let mut cfg = config(temp.path())?;
+    cfg.core = "larp".into();
+    cfg.save(&host.home)?;
+    let sentinel = host.home.join("order");
+    for core in host.cores() {
+        let script = format!(
+            r#"#!/bin/sh
+echo '{} '"$1" >> '{}'
+case "$1" in
+ prepare-shaders)
+   printf 'containers   scanning for shaders (files scanned: 7, unique shaders: 5, processed: 3)\nPROG'
+   sleep .03
+   printf 'RESS 4/5\nprepared     5/5 shaders (4 cached, 1 newly translated, 3 pipelines, 0 skipped)\n'
+   ;;
+ dayline-pipelines)
+   case '{}' in
+     vodka) echo DAYLINE_NO_HISTORY ;;
+     larp) echo DAYLINE_PSO 8/10; echo DAYLINE_DRAINED 10 4 2 4 0 ;;
+     kovak) exit 3 ;;
+   esac ;;
+ *) exit 9 ;;
+esac
+"#,
+            core.name,
+            sentinel.display(),
+            core.id
+        );
+        fs::write(&core.path, script)?;
+        fs::set_permissions(&core.path, fs::Permissions::from_mode(0o755))?;
+    }
+    let mut s = Session::new(host)?;
+    s.downloading = true;
+    assert!(s.start_precompile(true).is_err());
+    s.downloading = false;
+    let first = serde_json::to_value(s.start_precompile(true)?)?;
+    assert_eq!(first["precompile"]["total"], 3);
+    assert!(s.idle().is_err());
+    assert!(s.save(cfg.clone()).is_err());
+    assert!(s.play(cfg.clone()).is_err());
+    assert!(s.start_precompile(false).is_err());
+    assert!(!s.running());
+    let drain = |s: &mut Session| -> Result<()> {
+        let start = Instant::now();
+        while s.compiling() {
+            assert!(start.elapsed() < Duration::from_secs(6));
+            s.poll()?;
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        s.idle()
+    };
+    drain(&mut s)?;
+    let status = serde_json::to_value(s.status())?;
+    let lines = status["precompile"]["results"].as_array().unwrap();
+    assert_eq!(lines.len(), 3);
+    for (line, text) in lines
+        .iter()
+        .zip(["暂无历史管线", "新编译 4，复用 6", "历史管线未完成"])
+    {
+        assert!(line.as_str().unwrap().contains(text), "{line}");
+    }
+    assert_eq!(fs::read_to_string(&sentinel)?.lines().count(), 6);
+    assert_eq!(s.config.core, "larp");
+    assert_eq!(Config::load(&s.host.home)?.core, "larp");
+    fs::write(s.host.core(&cfg)?.path, "#!/bin/sh\nexec sleep 20\n")?;
+    let first = serde_json::to_value(s.start_precompile(false)?)?;
+    assert_eq!(first["precompile"]["total"], 1);
+    s.cancel_precompile()?;
+    drain(&mut s)?;
+    let status = serde_json::to_value(s.status())?;
+    assert_eq!(status["precompile"]["stage"], "已取消预编译");
+    Ok(())
+}
+
+fn old_slot(host: &Host, id: &str, bytes: &[u8]) -> Result<PathBuf> {
+    let data = host.home.join("sessions").join(id).join("data");
+    let saves = data.join(files::TITLE).join("saves");
+    let version = files::folder(&saves.join("0009000000000001/SCID/slot/v1"))?;
+    if !bytes.is_empty() {
+        fs::write(version.join("manifest"), bytes)?;
+        fs::File::options()
+            .write(true)
+            .open(version.join("manifest"))?
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1700000000))?;
+    }
+    Ok(data)
+}
+
+#[test]
+fn all_builtins_use_one_live_save_tree_and_preserve_old_slots() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let h = host(dir.path(), false)?;
+    let mut c = config(dir.path())?;
+    c.save(&h.home)?;
+    let old = old_slot(&h, "vodka", b"old")?;
+    old_slot(&h, "kovak", b"old")?;
+    old_slot(&h, "larp", b"")?;
+    let slot = Path::new("0009000000000001/SCID/slot/v1/manifest");
+    let shared = h.home.join("shared/data");
+    let saves = shared.join(files::TITLE).join("saves");
+    files::folder(&saves.join("empty-provider/user"))?;
+    let s = Session::new(h)?;
+    let boot = serde_json::to_value(s.bootstrap()?)?;
+    assert_eq!(boot["sharedSaves"], true);
+    assert_eq!(boot["hasSaves"], true);
+    assert_eq!(boot["saveChoices"], serde_json::json!([]));
+    assert!(boot["migratedFrom"].as_str().unwrap().contains(" / "));
+    assert_eq!(s.path("data")?, shared);
+    assert_eq!(s.path("backups")?, s.host.home.join("backups/shared"));
+    let private_slot = old.join(files::TITLE).join("saves").join(slot);
+    assert_eq!(
+        fs::metadata(&private_slot)?.modified()?,
+        fs::metadata(saves.join(slot))?.modified()?
+    );
+    let mut previous = "old";
+    for id in ["larp", "kovak", "vodka", "larp"] {
+        c.core = id.into();
+        let plan = engine::prepare(&s.host, &c)?;
+        let selected = PathBuf::from(env(&plan.cmd, "UNIFIED_SAVES_DIR").unwrap());
+        assert_eq!(selected, saves);
+        assert_eq!(fs::read_to_string(selected.join(slot))?, previous);
+        fs::write(selected.join(slot), id)?;
+        previous = id;
+    }
+    assert_eq!(fs::read(private_slot)?, b"old");
+    let backup = files::backup(&shared, &s.path("backups")?)?;
+    assert_eq!(
+        fs::read(backup.join(files::TITLE).join("saves").join(slot))?,
+        b"larp"
+    );
+    fs::remove_file(saves.join(slot))?;
+    assert_eq!(serde_json::to_value(s.bootstrap()?)?["hasSaves"], false);
+    Ok(())
+}
+
+#[test]
+fn different_histories_require_explicit_choice_and_exclusive_access() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut h = host(dir.path(), true)?;
+    let c = config(dir.path())?;
+    let core = h.core(&c)?;
+    let from = old_slot(&h, "larp", b"one")?;
+    let other = old_slot(&h, "kovak", b"two")?;
+    let shared = crate::saves::data(&h.home, &core);
+    let slot = Path::new("7952987A/saves/0009000000000001/SCID/slot/v1/manifest");
+    let choices = crate::saves::state(&h, &core, false)?;
+    assert_eq!(choices.save_choices.len(), 2);
+    assert!(engine::prepare(&h, &c).is_err());
+    assert!(crate::saves::source(&h, &core, "../larp", true).is_err());
+    assert_eq!(crate::saves::source(&h, &core, "larp", false)?, from);
+    assert!(!shared.join(slot).exists());
+    {
+        let _guard = crate::saves::lock(&shared)?;
+        assert!(crate::saves::source(&h, &core, "larp", true).is_err());
+        assert!(engine::prepare(&h, &c).is_err());
+    }
+    crate::saves::source(&h, &core, "larp", true)?;
+    assert!(crate::saves::source(&h, &core, "kovak", true).is_err());
+    assert_eq!(fs::read(shared.join(slot))?, b"one");
+    assert_eq!(fs::read(from.join(slot))?, b"one");
+    assert_eq!(fs::read(other.join(slot))?, b"two");
+    {
+        let _guard = crate::saves::lock(&shared)?;
+        assert!(engine::prepare(&h, &c).is_err());
+    }
+    h.extra.push(engine::External {
+        path: core.path,
+        sha: "a".repeat(64),
+        base: "larp".into(),
+        managed_mods: false,
+    });
+    let external = h.cores().pop().unwrap();
+    assert!(external.expected.is_some());
+    assert_eq!(
+        crate::saves::data(&h.home, &external),
+        external.data(&h.home)
+    );
+    assert!(crate::saves::source(&h, &external, "larp", true).is_err());
     Ok(())
 }

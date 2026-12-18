@@ -39,6 +39,14 @@ fn validate_game(path: PathBuf) -> Reply<()> {
     engine::validate_game(&path).map_err(|e| e.to_string())
 }
 #[tauri::command]
+fn start_precompile(app: App<'_>, all: bool) -> Reply<Status> {
+    run(app, |s| s.start_precompile(all))
+}
+#[tauri::command]
+fn cancel_precompile(app: App<'_>) -> Reply<Status> {
+    run(app, Session::cancel_precompile)
+}
+#[tauri::command]
 fn play(app: App<'_>, config: Config) -> Reply<()> {
     run(app, |s| s.play(config))
 }
@@ -54,6 +62,23 @@ fn import_core(app: App<'_>, path: PathBuf) -> Reply<()> {
     })
 }
 #[tauri::command]
+fn choose_saves(app: App<'_>, id: String) -> Reply<Bootstrap> {
+    run(app, |s| {
+        s.idle()?;
+        crate::saves::source(&s.host, &s.host.core(&s.config)?, &id, true)?;
+        s.bootstrap()
+    })
+}
+#[tauri::command]
+fn open_save_source(app: App<'_>, id: String) -> Reply<()> {
+    run(app, |s| {
+        s.idle()?;
+        let dir = crate::saves::source(&s.host, &s.host.core(&s.config)?, &id, false)?;
+        Command::new("explorer.exe").arg(dir).spawn()?;
+        Ok(())
+    })
+}
+#[tauri::command]
 fn import_plugin(app: App<'_>, path: PathBuf) -> Reply<()> {
     run(app, |s| {
         s.idle()?;
@@ -64,14 +89,18 @@ fn import_plugin(app: App<'_>, path: PathBuf) -> Reply<()> {
 fn import_saves(app: App<'_>, path: PathBuf) -> Reply<()> {
     run(app, |s| {
         s.idle()?;
-        files::import_saves(&path, &s.path("data")?)
+        let data = crate::saves::ready(&s.host, &s.host.core(&s.config)?)?;
+        let _guard = crate::saves::lock(&data)?;
+        files::import_saves(&path, &data)
     })
 }
 #[tauri::command]
 fn backup(app: App<'_>) -> Reply<PathBuf> {
     run(app, |s| {
         s.idle()?;
-        files::backup(&s.path("data")?, &s.path("backups")?)
+        let data = crate::saves::ready(&s.host, &s.host.core(&s.config)?)?;
+        let _guard = crate::saves::lock(&data)?;
+        files::backup(&data, &s.path("backups")?)
     })
 }
 #[tauri::command]
@@ -93,31 +122,49 @@ async fn check_update(app: App<'_>) -> Reply<update::Info> {
 #[tauri::command]
 fn set_auto_update(app: App<'_>, enabled: bool) -> Reply<()> {
     run(app, |s| {
-        anyhow::ensure!(!s.updating, "更新中");
+        anyhow::ensure!(!s.updating && !s.downloading, "更新中");
         update::set_automatic(&s.host.home, enabled)
     })
 }
+
+static TRANSFER: update::Transfer = update::Transfer::new();
+
 #[tauri::command]
-async fn apply_update(app: App<'_>, handle: tauri::AppHandle, tag: String) -> Reply<()> {
-    static BUSY: Mutex<()> = Mutex::new(());
+fn update_progress(id: u32) -> Option<update::Progress> {
+    TRANSFER.status(id)
+}
+
+#[tauri::command]
+fn cancel_update(id: u32) -> bool {
+    TRANSFER.cancel(id)
+}
+
+#[tauri::command]
+async fn apply_update(app: App<'_>, handle: tauri::AppHandle, tag: String, id: u32) -> Reply<bool> {
     let shared = app.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || -> Result<()> {
-        let _busy = BUSY.try_lock().map_err(|_| anyhow::anyhow!("更新中"))?;
+    tauri::async_runtime::spawn_blocking(move || -> Result<bool> {
         let session = || shared.lock().map_err(|_| anyhow::anyhow!("运行状态不可用"));
         let root = {
-            let s = session()?;
+            let mut s = session()?;
             s.idle()?;
+            TRANSFER.begin(id)?;
+            s.downloading = true;
             s.host.root.clone()
         };
-        let work = update::download(&root, &tag)?;
+        let result = update::download(&root, &tag, &TRANSFER);
         {
             let mut s = session()?;
+            s.downloading = false;
+            if TRANSFER.finish() {
+                return Ok(false);
+            }
+            let work = result?;
             s.idle()?;
             update::handoff(&s.host.home, work, &tag)?;
             s.updating = true;
         }
         handle.exit(0);
-        Ok(())
+        Ok(true)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -177,7 +224,7 @@ pub fn start() -> Result<()> {
                     if let Ok(mut session) = shared.lock()
                         && let Err(e) = session.poll()
                     {
-                        session.record_error(format!("无法同步游戏内设置，{e:#}"));
+                        session.record_error(format!("无法同步运行状态，{e:#}"));
                     }
                     std::thread::sleep(Duration::from_millis(350));
                 }
@@ -186,10 +233,9 @@ pub fn start() -> Result<()> {
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
-                && window
-                    .state::<Handle>()
-                    .lock()
-                    .is_ok_and(|session| session.running())
+                && window.state::<Handle>().lock().is_ok_and(|session| {
+                    session.running() || session.compiling() || session.downloading
+                })
             {
                 api.prevent_close();
                 let _ = window.minimize();
@@ -200,13 +246,19 @@ pub fn start() -> Result<()> {
             check_update,
             set_auto_update,
             apply_update,
+            update_progress,
+            cancel_update,
             save_config,
             validate_game,
+            start_precompile,
+            cancel_precompile,
             play,
             stop,
             status,
             open_folder,
             import_core,
+            choose_saves,
+            open_save_source,
             import_plugin,
             backup,
             import_saves

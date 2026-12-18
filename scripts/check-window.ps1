@@ -35,6 +35,21 @@ try {
     $hwnd = $process.MainWindowHandle
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
     Wait-For 'launcher controls' { $null -ne (Find-Control '按键绑定') }
+    # check-install.ps1 leaves one pre-0.1.4 save in the disposable profile.
+    $userData = Join-Path $env:LOCALAPPDATA 'Dayline'
+    $old = Join-Path $userData 'sessions/vodka/data/7952987A/saves/example.sav'
+    $shared = Join-Path $userData 'shared/data/7952987A/saves/example.sav'
+    foreach ($path in @($old, $shared)) {
+        if ((Get-Content -Raw -LiteralPath $path) -ne 'retain-me') { throw "Save migration failed $path" }
+    }
+    if ((Get-Item $old).LastWriteTimeUtc -ne (Get-Item $shared).LastWriteTimeUtc) {
+        throw 'Save migration changed the original timestamp'
+    }
+    Use-Control '模组管理'
+    foreach ($name in @('Kerosene · KR 菜单键', 'ViceMenu 菜单键', '召唤收藏车')) {
+        Wait-For $name { $null -ne (Find-Control $name) }
+    }
+    Write-Output 'Dayline shared save migration, original retention, timestamps and trainer key controls passed.'
     Use-Control '最大化'
     Wait-For 'maximize' { [NativeWindow]::IsZoomed($hwnd) }
     Use-Control '还原'

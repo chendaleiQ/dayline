@@ -37,6 +37,9 @@ pub fn folder(path: &Path) -> Result<PathBuf> {
     Ok(path.to_owned())
 }
 pub fn copy_tree(from: &Path, to: &Path, limit: u64) -> Result<u64> {
+    copy(from, to, limit, false)
+}
+fn copy(from: &Path, to: &Path, limit: u64, preserve_time: bool) -> Result<u64> {
     ensure!(plain(from)?.is_dir(), "请选择文件夹");
     let source = from.canonicalize()?;
     folder(to)?;
@@ -62,13 +65,28 @@ pub fn copy_tree(from: &Path, to: &Path, limit: u64) -> Result<u64> {
                 ensure!(meta.len() <= limit - size, "文件总量超过限制");
                 size += meta.len();
                 ensure!(!path.try_exists()?, "同名文件冲突");
-                fs::copy(&src, path)?;
+                fs::copy(&src, &path)?;
+                if preserve_time {
+                    // The game reads the modification time of each manifest
+                    // when ordering slots. A migration must not reorder them.
+                    fs::File::options()
+                        .write(true)
+                        .open(&path)?
+                        .set_modified(meta.modified()?)?;
+                }
             }
         }
     }
     Ok(size)
 }
 pub fn import_saves(source: &Path, data: &Path) -> Result<()> {
+    import_checked(source, data, |_| Ok(()))
+}
+pub fn import_checked(
+    source: &Path,
+    data: &Path,
+    check: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
     let from = source.join(TITLE).join("saves");
     ensure!(
         source.is_absolute() && from.is_dir(),
@@ -79,18 +97,23 @@ pub fn import_saves(source: &Path, data: &Path) -> Result<()> {
     let saves = title.join("saves");
     if saves.try_exists()? {
         plain(&saves)?;
-        ensure!(
-            fs::read_dir(&saves)?.next().is_none(),
-            "当前核心已有存档，已保留原进度"
-        );
+        ensure!(!crate::saves::has_files(&saves)?, "已有存档，已保留原进度");
     }
     let tmp = tempfile::tempdir_in(&title)?;
     let staged = tmp.path().join("saves");
-    ensure!(copy_tree(&from, &staged, 2 << 30)? > 0, "没有可导入的存档");
+    ensure!(copy(&from, &staged, 2 << 30, true)? > 0, "没有可导入的存档");
+    check(&staged)?;
+    let previous = tmp.path().join("empty-provider");
     if saves.try_exists()? {
-        fs::remove_dir(&saves)?;
+        ensure!(!crate::saves::has_files(&saves)?, "存档已变化，未覆盖");
+        fs::rename(&saves, &previous)?;
     }
-    fs::rename(staged, saves)?;
+    if let Err(error) = fs::rename(&staged, &saves) {
+        if previous.exists() {
+            fs::rename(previous, &saves)?;
+        }
+        return Err(error.into());
+    }
     Ok(())
 }
 pub fn backup(data: &Path, backups: &Path) -> Result<PathBuf> {
@@ -101,7 +124,7 @@ pub fn backup(data: &Path, backups: &Path) -> Result<PathBuf> {
     let tmp = tempfile::tempdir_in(backups)?;
     let staged = tmp.path().join("data");
     ensure!(
-        copy_tree(&from, &staged.join(TITLE).join("saves"), 2 << 30)? > 0,
+        copy(&from, &staged.join(TITLE).join("saves"), 2 << 30, true)? > 0,
         "存档为空"
     );
     let dest = backups.join(stamp().to_string());

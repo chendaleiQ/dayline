@@ -1,0 +1,46 @@
+name: Dayline Windows mirror smoke test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  winhttp:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare the real updater without the Tauri desktop build
+        shell: bash
+        run: |
+          mkdir smoke
+          cp -r src-tauri/src src-tauri/Cargo.lock smoke/
+          # Keep Tauri in the locked dependency graph but off this target.
+          {
+            grep -v '^tauri' src-tauri/Cargo.toml
+            echo "[target.'cfg(any())'.dependencies]"
+            grep '^tauri' src-tauri/Cargo.toml
+          } > smoke/Cargo.toml
+          cat > smoke/src/lib.rs <<'RS'
+          #![allow(dead_code, unused_imports)]
+          mod engine;
+          mod files;
+          mod model;
+          mod plugins;
+          mod saves;
+          mod update;
+          mod desktop {
+              pub fn start() -> anyhow::Result<()> { panic!("unexpected desktop launch") }
+          }
+          RS
+      - name: Verify signed index and sample both packages over WinHTTP
+        shell: bash
+        working-directory: smoke
+        env:
+          DAYLINE_LIVE_MIRRORS: '1'
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          cargo +1.98.1 test --locked --lib -- --ignored --exact \
+            update::tests::windows_reads_signed_mirrors --nocapture | tee smoke.log
+          grep -F 'WinHTTP smoke passed for ' smoke.log
