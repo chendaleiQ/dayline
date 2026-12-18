@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import receive
 from receive import FILES, KEEP, verify, version
@@ -58,7 +58,9 @@ def sign(row, old, key):
 
 
 def read_index():
-    with urlopen(BASE + '/index.json', timeout=25) as response:
+    request = Request(BASE + '/index.json', headers={'User-Agent': 'Dayline-Release/1.0',
+                                                    'Cache-Control': 'no-cache'})
+    with urlopen(request, timeout=25) as response:
         if response.geturl() != BASE + '/index.json':
             raise ValueError('Unexpected update origin')
         return verify(response.read(receive.INDEX_LIMIT + 1))

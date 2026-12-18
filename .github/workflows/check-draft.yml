@@ -1,6 +1,11 @@
 name: Dayline Windows release verification
 on:
   workflow_dispatch:
+    inputs:
+      live:
+        type: boolean
+        description: Exercise the signed public update using the actual Windows helper
+        default: false
 permissions:
   contents: read
 jobs:
@@ -24,4 +29,7 @@ jobs:
             $sha = (Get-FileHash "release/$name").Hash.ToLower()
             if ("$sha  $name" -notin (Get-Content release/SHA256SUMS.txt)) { throw 'Release hash mismatch' }
           }
-      - run: ./scripts/check-install.ps1 -Directory release
+      - if: inputs.live
+        run: ./scripts/check-live.ps1 -Directory release
+      - if: inputs.live == false
+        run: ./scripts/check-install.ps1 -Directory release
