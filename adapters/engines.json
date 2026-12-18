@@ -1,0 +1,6 @@
+[
+  {"id":"vodka","name":"VODKA","version":"0.7.7","exe":"vodka.exe","prefix":"LARP"},
+  {"id":"larp","name":"LARP","version":"1.4-rc.2","exe":"bin/larp.exe","amdExe":"bin/larp-amd.exe","prefix":"LARP"},
+  {"id":"kovak","name":"Kovak","version":"1.3.0","exe":"kovak.exe","prefix":"KOVAK"},
+  {"id":"bogdy","name":"VIctory Bogdy","version":"2.6.0","exe":"victory-amd.exe","prefix":"BOGDY","amdOnly":true}
+]

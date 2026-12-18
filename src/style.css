@@ -1,0 +1,179 @@
+:root {
+  color-scheme: dark;
+  --bg: #151516;
+  --rail: #101011;
+  --raised: #202022;
+  --hover: #29292c;
+  --selected: #353538;
+  --line: #303033;
+  --text: #f4f3f1;
+  --muted: #aba9a7;
+  --subtle: #898888;
+  --accent: #ff843e;
+  --hot: #ff995e;
+  --danger: #ff8d8a;
+  --ink: #201207;
+  --tint: #36241c;
+  --gutter: clamp(22px, 3.7vw, 64px);
+  --rail-width: 186px;
+  font: 14px/1.5 "Segoe UI Variable", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #faf9f7;
+  --rail: #f1efec;
+  --raised: white;
+  --hover: #f0ede9;
+  --selected: #dedbd6;
+  --line: #dedbd6;
+  --text: #232222;
+  --muted: #676464;
+  --subtle: #757170;
+  --accent: #cc5009;
+  --hot: #b83d00;
+  --danger: #b12629;
+  --ink: white;
+  --tint: #fae4d7;
+}
+* { box-sizing: border-box; scrollbar-color: var(--selected) transparent; scrollbar-width: thin }
+body { margin: 0; background: var(--bg); color: var(--text); overflow: hidden; user-select: none }
+#app { height: 100dvh; display: grid; grid-template-columns: var(--rail-width) minmax(0,1fr) }
+#app[aria-busy] { cursor: progress; pointer-events: none }
+svg { display: block; flex-shrink: 0 }
+button, input, select { color: inherit; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--raised) }
+button, select { cursor: pointer; min-height: 36px; font-weight: 500; white-space: nowrap }
+button { padding: 0 13px; display: inline-flex; justify-content: center; align-items: center; gap: 7px; transition: background .13s, color .13s }
+button svg, label svg { width: 17px; height: 17px }
+button:enabled:hover, select:enabled:hover { background: var(--hover) }
+button:enabled:active { transform: translateY(1px) }
+button:disabled, select:disabled { cursor: default; opacity: .52 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+button.primary { background: var(--accent); color: var(--ink); font-weight: 700; border-color: transparent }
+button.primary:hover { background: var(--hot) }
+button.danger { color: var(--danger) }
+button.square { width: 36px; padding: 0; flex-shrink: 0 }
+.square span { display: none }
+button.plain, button.link { background: transparent; border: 0; color: var(--muted) }
+button.link { color: var(--accent); padding-inline: 7px; gap: 3px }
+button.next { flex-direction: row-reverse; margin-right: -7px }
+button.next svg { width: 15px }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: 25px; letter-spacing: -.02em }
+h2 { font-size: 17px; font-weight: 650 }
+h3 { font-size: 14px; color: var(--accent); margin-top: 26px }
+strong { font-weight: 550 }
+small { color: var(--muted); font-size: 13px }
+p { color: var(--muted); line-height: 1.65 }
+aside { background: var(--rail); display: flex; flex-direction: column; padding: 0 13px 22px; border-right: 1px solid var(--line) }
+.brand { height: 99px; display: flex; align-items: center; gap: 5px; padding-left: 10px }
+.brand svg { width: 34px; color: var(--accent) }
+.brand b { font: italic 1000 25px/1 Arial, sans-serif; letter-spacing: -1.4px; transform: skewX(-4deg) }
+nav { display: grid; gap: 6px }
+nav button, .foot button { background: none; border: 0; border-radius: 8px; gap: 14px; justify-content: flex-start; padding: 0 15px; height: 45px; color: var(--muted) }
+nav button svg, .foot button svg { width: 20px; height: 20px }
+nav button[aria-current="page"], nav button[aria-current="page"]:hover { background: var(--tint); color: var(--accent); font-weight: 650 }
+.foot { margin-top: auto; display: grid; gap: 10px }
+.foot small { padding: 13px 0 0; border-top: 1px solid var(--line); color: var(--subtle); text-align: center; font-size: 11px }
+main { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
+header, footer { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--gutter); gap: 18px }
+header { height: 94px }
+.profile, .engine, .launch, .actions, .control, .keys, .key { display: flex; gap: 8px; align-items: center }
+.profile .select { width: 144px }
+.profile small, .engine small { margin-right: 5px; white-space: nowrap }
+.select { position: relative; width: 238px; display: inline-flex; align-items: center }
+.select select { width: 100%; appearance: none; padding: 0 32px 0 13px; text-overflow: ellipsis }
+.select svg { position: absolute; right: 11px; color: var(--muted); pointer-events: none; width: 15px }
+#page { flex: 1; overflow: auto; padding: 0 var(--gutter) 26px; scrollbar-gutter: stable; margin-right: -1px; scroll-padding: 12px }
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 25px; isolation: isolate; height: clamp(98px, 15vh, 144px); background: linear-gradient(105deg, var(--raised) 23%, var(--tint) 120%); border: 1px solid var(--line); border-radius: 13px; position: relative; overflow: hidden }
+.hero-text { min-width: 0 }
+.contour { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--accent); opacity: .56; z-index: -1; mask-image: linear-gradient(90deg,transparent 18%,#000 69%,#0008) }
+.hero h2 { font-size: 23px; font-weight: 650; letter-spacing: .01em }
+.hero p { display: flex; align-items: center; gap: 7px; font-size: 13px; margin-top: 7px }
+.hero p svg { width: 16px }
+.hero bdi { user-select: text; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; direction: ltr }
+.hero button { border-color: color-mix(in srgb, var(--muted) 30%, transparent) }
+.heading, .row, .tools { display: flex; justify-content: space-between; align-items: center; gap: 16px }
+.heading { margin-bottom: 5px }
+.hero + .heading, .rows + .heading { margin-top: 20px }
+.rows { margin-top: 5px }
+.row { padding: 16px 0; border-bottom: 1px solid var(--line) }
+.quick .row { min-height: 52px; padding: 7px 0 }
+.row:last-child { border-bottom: none }
+.row .info { overflow-wrap: anywhere; min-width: 0 }
+.info p { font-size: 13px; margin: 3px 0 0; text-wrap: pretty }
+.path { user-select: text }
+.control { flex-shrink: 0; justify-content: flex-end; max-width: 60% }
+.control .select { max-width: 100% }
+.control .square { width: 30px }
+.changed { color: var(--accent) }
+.changed { display: inline-block; width: 5px; height: 5px; background: currentColor; margin: 0 0 3px 8px; border-radius: 50% }
+.warning { color: var(--accent); font-size: 12px; margin-left: 9px }
+.unavailable strong { color: var(--muted) }
+.segments { background: var(--rail); display: flex; gap: 2px; padding: 3px; border-radius: 9px; max-width: 100% }
+.segments button { min-height: 30px; background: transparent; border: 0; border-radius: 6px; color: var(--muted); font-size: 13px; padding: 0 12px }
+.segments button[aria-pressed="true"], .segments button[aria-pressed="true"]:hover { color: var(--text); background: var(--selected); font-weight: 600 }
+.toggle { min-height: 23px; width: 41px; padding: 3px; border: 0; border-radius: 16px; justify-content: flex-start; background: var(--selected); flex-shrink: 0 }
+.toggle::before { content: ''; background: white; width: 17px; height: 17px; border-radius: 50%; box-shadow: 0 1px 2px #0003 }
+.toggle[aria-checked="true"],.toggle[aria-checked="true"]:hover { background: var(--accent); justify-content: flex-end }
+.tools { gap: 10px; margin: 4px 0 14px; flex-wrap: wrap }
+.search { position: relative; flex: 1; min-width: 150px; display: flex; align-items: center; color: var(--muted) }
+.search svg { position: absolute; left: 12px; pointer-events: none }
+input { padding: 6px 12px; width: 100%; min-height: 36px }
+.search input { color: var(--text); padding: 6px 60px 6px 38px }
+kbd { position: absolute; right: 10px; font: 12px/1.5 Consolas, monospace; color: var(--subtle); pointer-events: none }
+.categories { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px }
+.categories button { background: transparent; border: 0; color: var(--muted); font-size: 13px; padding: 0 10px; min-height: 33px }
+.categories [aria-pressed="true"], .tools [aria-pressed="true"] { background: var(--tint); color: var(--accent) }
+.keys { justify-content: flex-end; flex-wrap: wrap; gap: 6px }
+.key { gap: 0; background: var(--raised); border-radius: 7px; border: 1px solid var(--line) }
+.key button, .add-key { padding: 0 9px; min-height: 30px; font-size: 13px }
+.key button { background: transparent; border: 0 }
+.key button:last-child { padding: 0 5px; color: var(--muted) }
+.key button svg, .add-key svg { width: 14px }
+.add-key { background: none; border: 1px dashed var(--subtle); color: var(--muted); gap: 2px }
+.hint, .empty { font-size: 13px; margin: 12px 0 }
+.empty { padding: 42px 0; text-align: center }
+.notice { padding: 0 var(--gutter) 10px; color: var(--accent) }
+pre { margin-top: 18px; border: 1px solid var(--line); background: var(--rail); padding: 18px; border-radius: 10px; height: calc(100% - 60px); overflow: auto; font: 13px/1.75 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text }
+footer { height: 84px; border-top: 1px solid var(--line); background: var(--bg) }
+.engine { min-width: 0 }
+.cores { border: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin }
+.cores button { min-height: 34px; max-width: 155px; padding: 0 17px; overflow: hidden; text-overflow: ellipsis; display: block; flex-shrink: 0 }
+.cores button[aria-pressed="true"], .cores button[aria-pressed="true"]:hover { color: var(--ink); background: var(--accent); font-weight: 750 }
+.launch button { min-height: 46px; min-width: 166px; font-size: 16px; font-weight: 650; gap: 9px }
+.launch button.stop { color: var(--danger) }
+.launch small { color: var(--subtle); min-width: 0; max-width: 145px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 12px }
+#message { position: fixed; bottom: 90px; left: calc(50% + var(--rail-width) / 2); transform: translateX(-50%); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 12px 20px; box-shadow: 0 10px 40px #0004; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; max-height: 60vh; overflow-y: auto }
+.error { color: var(--danger) }
+.startup { grid-column: 1/-1; margin: auto; text-align: center; max-width: 550px }
+.startup p { margin: 18px }
+dialog { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 25px; width: min(425px,85vw); color: var(--text) }
+dialog::backdrop { background: #050507ac }
+dialog p, dialog input { margin: 14px 0; overflow-wrap: anywhere }
+dialog .actions { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap }
+.capture { border: 1px dashed var(--accent); border-radius: 8px; color: var(--accent); padding: 28px; text-align: center }
+@media (max-width: 1000px) {
+  :root { --rail-width: 80px; --gutter: 24px }
+  aside { padding-inline: 12px }
+  .brand { padding: 0; justify-content: center; height: 76px }
+  nav button, .foot button { justify-content: center; width: 100%; padding: 0 }
+  aside span, aside b, .foot small { display: none }
+  .segments:not(.cores) button { padding-inline: 9px }
+  .launch small { max-width: 103px; white-space: normal; text-align: right; margin-right: 0 }
+  .cores button { padding-inline: 10px }
+}
+@media (max-height: 710px) {
+  header { height: 72px }
+  footer { height: 68px }
+  .hero { height: 87px }
+  .hero + .heading { margin-top: 12px }
+  .quick .row { padding-block: 4px; min-height: 45px }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+
+.mods .row { padding-block: 10px }
+.mods .rows + .heading { margin-top: 21px }
+.mods .heading small { text-align: right }
+.mods .requires, .mods strong + small { margin-left: 7px }
+.mods .requires { color: var(--text) }

@@ -1,0 +1,7 @@
+[
+  {"group":"显示","items":["resolution","display_mode","frame_rate","hdr","gamma"]},
+  {"group":"画质","items":["texture_detail","draw_scale","directional_shadow_quality","upscaler","upscaler_mode","frame_generator","frame_generation"]},
+  {"group":"镜头","items":["first_person","first_person_fov","motion_blur"]},
+  {"group":"操作","items":["sensitivity","invert_y","prompts","ds_triggers","ds_haptics"]},
+  {"group":"键位","items":["control.sprint","control.jump","control.reload","control.enter_vehicle","control.weapon_wheel","control.crouch"]}
+]

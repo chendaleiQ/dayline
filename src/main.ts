@@ -1,0 +1,307 @@
+import { invoke } from '@tauri-apps/api/core'
+import { open } from '@tauri-apps/plugin-dialog'
+import catalog from '../catalog.json'
+import { escapeHtml as e } from './icons'
+import { captureKey, inputs, promptAction } from './inputs'
+import { assignValue, canSwitchProfile, editProfile, replaceBinding, supported, togglePlugin, valuesOf, type Bootstrap, type Config, type Setting, type Status } from './model'
+import { currentCore, groupNames, logsText, render, tabs, visibleRows, type Tab, type View } from './view'
+import './style.css'
+
+const root = document.querySelector<HTMLElement>('#app')!
+const definitions = catalog as Setting[]
+const byId = new Map(definitions.map(def => [def.id, def]))
+let view: View
+let busy = false
+let polling = false
+let epoch = 0
+let messageTimer: number | undefined
+
+function message(text: unknown, error = false) {
+  const box = document.getElementById('message')
+  if (!box) return
+  box.hidden = false
+  box.classList.toggle('error', error)
+  box.textContent = String(text)
+  clearTimeout(messageTimer)
+  messageTimer = window.setTimeout(() => { box.hidden = true }, error ? 8000 : 2800)
+}
+
+function draw(reset = false) {
+  const page = document.querySelector('#page')
+  const top = reset ? 0 : page?.scrollTop ?? 0
+  const active = document.activeElement
+  const focus = !reset && active instanceof HTMLElement && root.contains(active) ? active : null
+  const cursor = focus instanceof HTMLInputElement ? focus.selectionStart : null
+  const slot = focus ? [...root.querySelectorAll('button,select,input')].indexOf(focus) : -1
+  document.documentElement.dataset.theme = view.boot.config.theme
+  root.innerHTML = render(view)
+  document.querySelector('#page')!.scrollTop = top
+  root.querySelector('.cores [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  if (reset && view.tab === 'logs') scrollLogs(true)
+  if (focus) {
+    const target = focus.id ? document.getElementById(focus.id) :
+      [...root.querySelectorAll<HTMLElement>('button,select,input')].find(el =>
+        el.tagName === focus.tagName && JSON.stringify(el.dataset) === JSON.stringify(focus.dataset) &&
+        (!(el instanceof HTMLButtonElement && focus instanceof HTMLButtonElement) || el.value === focus.value))
+    const next = target ?? root.querySelectorAll<HTMLElement>('button,select,input')[slot]
+    next?.focus({preventScroll: true})
+    if (next instanceof HTMLInputElement && cursor != null) next.setSelectionRange(cursor, cursor)
+  }
+}
+
+function navigate(tab: Tab) {
+  if (!view || busy) return
+  Object.assign(view, {tab, query: '', changedOnly: false})
+  draw(true)
+  root.querySelector<HTMLElement>('[aria-current="page"]')?.focus({preventScroll: true})
+}
+
+function scrollLogs(force = false) {
+  const box = document.getElementById('logs')
+  if (!box) return
+  const follow = force || box.scrollTop + box.clientHeight >= box.scrollHeight - 24
+  const text = logsText(view.status)
+  if (box.textContent !== text) box.textContent = text
+  if (follow) box.scrollTop = box.scrollHeight
+}
+
+async function reload() {
+  view.boot = await invoke<Bootstrap>('bootstrap')
+}
+
+async function checkGame() {
+  const path = view.boot.config.gameDir
+  view.invalidPath = ''
+  if (path) {
+    try { await invoke('validate_game', { path }) }
+    catch (error) { view.invalidPath = String(error) }
+  }
+}
+
+async function poll() {
+  if (!view || busy || polling || document.hidden) return
+  polling = true
+  const ticket = epoch
+  try {
+    const status = await invoke<Status>('status')
+    if (ticket !== epoch) return
+    const previous = view.status
+    const changed = status.revision !== previous.revision || status.running !== previous.running
+    if (changed) {
+      const boot = await invoke<Bootstrap>('bootstrap')
+      if (ticket !== epoch) return
+      view.boot = boot
+    }
+    view.status = status
+    if (changed) draw()
+    if (view.tab === 'logs') scrollLogs(changed)
+  } catch (error) {
+    if (ticket === epoch) message(error, true)
+  } finally { polling = false }
+}
+
+async function transaction(task: () => Promise<void>) {
+  if (busy) return
+  busy = true
+  epoch++
+  root.setAttribute('aria-busy', 'true')
+  try { await task() }
+  catch (error) { message(error, true) }
+  finally {
+    busy = false
+    root.removeAttribute('aria-busy')
+  }
+}
+
+async function save(edit: (config: Config) => void, refresh = false) {
+  if (view.status.running) throw Error('请在游戏内按 F10 修改设置')
+  const next = structuredClone(view.boot.config)
+  edit(next)
+  await invoke('save_config', { config: next })
+  view.boot.config = next
+  if (refresh) await reload()
+  draw()
+}
+
+async function chooseGame() {
+  const path = await open({directory: true, multiple: false, title: '选择包含 game_scarlett_master.exe 的目录'})
+  if (typeof path !== 'string') return
+  await invoke('validate_game', {path})
+  await save(config => { config.gameDir = path })
+  view.invalidPath = ''
+  draw()
+}
+
+async function profiles() {
+  const {profile, profiles} = view.boot.config
+  const actions: [string,string][] = [['copy','复制为新方案'],['rename','重命名']]
+  if (Object.keys(profiles).length > 1) actions.push(['delete','删除'])
+  const [action, name] = await promptAction('管理设置方案', '当前方案为「' + profile + '」。输入名称后选择操作。', actions, profile)
+  if (action !== 'copy' && action !== 'rename' && action !== 'delete') return
+  if (action === 'rename' && name.trim() === profile) return
+  if (action === 'delete') {
+    const [yes] = await promptAction('删除方案', '确定删除「' + profile + '」及其全部设置？', [['delete','删除']])
+    if (!yes) return
+  }
+  await save(config => editProfile(config, action, name))
+}
+
+async function perform(name: string) {
+  const {config} = view.boot
+  if (name.startsWith('open-')) return invoke<void>('open_folder', {kind: name.slice(5)})
+  switch (name) {
+    case 'game': return chooseGame()
+    case 'theme': return save(c => { c.theme = c.theme === 'dark' ? 'light' : 'dark' })
+    case 'profiles': return profiles()
+    case 'skipIntro': case 'mods': return save(c => { c[name] = !c[name] })
+    case 'saves': {
+      const [pick] = await promptAction('导入本地存档', '选择包含 7952987A 子目录的原 data 文件夹。仅当当前核心没有游戏进度时才会导入。', [['choose', '选择目录']])
+      if (!pick) return
+      const path = await open({directory: true, multiple: false, title: '选择原 data 文件夹'})
+      if (typeof path !== 'string') return
+      const [confirmed] = await promptAction('确认导入', `将「${path}」的存档导入 ${currentCore(view)?.name}。目标目录为「${view.boot.dataDir}」。`, [['confirm', '导入存档']])
+      if (confirmed) {
+        await invoke('import_saves', {path})
+        message('存档已导入')
+      }
+      return
+    }
+    case 'backup': {
+      const location = await invoke<string>('backup')
+      message('备份已保存到 ' + location)
+      await invoke('open_folder', {kind: 'backups'})
+      return
+    }
+    case 'copy':
+      await navigator.clipboard.writeText(logsText(view.status))
+      message('已复制日志')
+      return
+    case 'import': case 'plugin': {
+      const plugin = name === 'plugin'
+      const title = plugin ? '导入插件目录' : '添加本地核心'
+      const body = plugin ? '选择含 .asi 或 .dll 及所需资源的目录。插件将以关闭状态导入。' : '支持的文件名为 vodka.exe、larp.exe、kovak.exe 和 victory-amd.exe。'
+      const [yes] = await promptAction(title, body + '原生程序可以访问本机文件，请只选择可信来源。', [['pick','选择文件' + (plugin ? '夹' : '')]])
+      if (!yes) return
+      const path = await open({title, directory: plugin, multiple: false, filters: plugin ? undefined : [{name:'可执行程序',extensions:['exe']}]})
+      if (typeof path !== 'string') return
+      await invoke(plugin ? 'import_plugin' : 'import_core', {path})
+      await reload()
+      draw()
+      message(plugin ? '已导入插件，请按需启用' : '已添加本地核心')
+      return
+    }
+    case 'play':
+      if (!config.gameDir || view.invalidPath) return chooseGame()
+      await invoke('play', {config})
+      view.status.running = true
+      draw()
+      return
+    case 'stop':
+      if (await invoke<boolean>('stop', {force: false})) {
+        const [force] = await promptAction('游戏还在运行', '强制结束可能丢失未保存的进度，部分核心下次会进入安全模式。', [['delete','强制结束']])
+        if (force) await invoke('stop', {force: true})
+      } else {
+        message('已请求退出。如果 10 秒后仍未退出，可再次点击停止游戏。')
+      }
+      return
+    case 'reset': {
+      const rows = visibleRows(view)
+      const [yes] = await promptAction('恢复默认设置', '仅重置当前显示的 ' + rows.length + ' 项。所有核心共用这份设置。', [['reset','恢复默认']])
+      if (yes) await save(c => { for (const def of rows) delete valuesOf(c)[def.id] })
+    }
+  }
+}
+
+async function changeValue(def: Setting, value: string) {
+  const core = currentCore(view)
+  if (!core || !supported(def, core.base, value)) throw Error('当前核心不支持此设置')
+  await save(config => assignValue(config, def, value))
+}
+
+async function onButton(button: HTMLButtonElement) {
+  const {core, choice, plugin, reset, bind, unbind, index, action} = button.dataset
+  if (core) {
+    if (core === view.boot.config.core) return
+    await save(config => { config.core = core }, true)
+    const { config, plugins } = view.boot
+    if (config.mods && currentCore(view)?.base !== 'bogdy' &&
+      plugins.some(p => p.id === 'bogdymenu' && (config.plugins[p.id] ?? p.enabled))) {
+      message('BogdyMenu 仅支持 Bogdy 核心。已保留选择，当前不会加载。')
+    }
+  } else if (plugin) {
+    await save(c => togglePlugin(c, view.boot.plugins, plugin))
+  } else if (choice) await changeValue(byId.get(choice)!, button.value)
+  else if (reset) await save(config => { delete valuesOf(config)[reset] })
+  else if (bind || unbind) {
+    const def = byId.get((bind ?? unbind)!)!
+    const token = bind ? await captureKey(def.label) : ''
+    if (bind && !token) return
+    const current = valuesOf(view.boot.config)[def.id] ?? def.default
+    const single = !!def[currentCore(view)!.base]?.single
+    await changeValue(def, replaceBinding(current, Number(index), token, single))
+  } else if (action) await perform(action)
+}
+
+root.addEventListener('click', event => {
+  if (!(event.target instanceof Element) || busy) return
+  const button = event.target.closest('button')
+  if (!button || button.disabled) return
+  const {tab, group, action} = button.dataset
+  if (action === 'retry') { void start(); return }
+  if (tab || action === 'all') return navigate((tab ?? 'settings') as Tab)
+  if (group) {
+    Object.assign(view, {group, changedOnly:false, query:''})
+    draw()
+    document.querySelector('#page')!.scrollTop = 0
+  } else if (action === 'changed') {
+    view.changedOnly = !view.changedOnly
+    draw()
+  } else void transaction(() => onButton(button))
+})
+
+root.addEventListener('input', event => {
+  if (event.target instanceof HTMLInputElement && event.target.id === 'search') {
+    view.query = event.target.value
+    if (!(event as InputEvent).isComposing) {
+      draw()
+      document.querySelector('#page')!.scrollTop = 0
+    }
+  }
+})
+root.addEventListener('change', event => {
+  const target = event.target
+  if (!(target instanceof HTMLSelectElement)) return
+  const {select} = target.dataset
+  if (busy) { draw(); return }
+  if (select === 'profile' && !canSwitchProfile(view.boot.config, target.value)) {
+    if (target.value !== view.boot.config.profile) draw()
+    return
+  }
+  void transaction(async () => {
+    try {
+      if (select === 'profile') await save(config => { config.profile = target.value })
+      else if (select) await changeValue(byId.get(select)!, target.value)
+    } catch (error) { draw(); throw error }
+  })
+})
+
+async function start() {
+  root.innerHTML = '<div class="startup">正在加载设置…</div>'
+  try {
+    const status = await invoke<Status>('status')
+    const boot = await invoke<Bootstrap>('bootstrap')
+    view = {boot, status, catalog: definitions, tab:'home', group:'', query:'', invalidPath:'', changedOnly:false, pad:false}
+    view.group = groupNames(view)[0]
+    await checkGame()
+    draw()
+    inputs(i => navigate(tabs[i][0]), delta => {
+      const index = tabs.findIndex(([tab]) => view.tab === tab)
+      navigate(tabs[(index + delta + tabs.length) % tabs.length][0])
+    }, active => { view.pad = active; draw() })
+    window.setInterval(poll, 900)
+    window.addEventListener('focus', poll)
+  } catch (error) {
+    root.innerHTML = `<div class="startup"><h1>未能加载启动器</h1><p>${e(error)}</p><button data-action="retry">重试</button></div>`
+  }
+}
+void start()

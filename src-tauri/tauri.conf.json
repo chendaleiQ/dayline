@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "VODKA Unified",
+  "version": "0.1.0",
+  "identifier": "app.vodka.unified",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "windows": [{"label":"main","title":"VODKA Unified","width":1120,"height":780,"minWidth":820,"minHeight":600,"center":true,"backgroundColor":"#121419","dragDropEnabled":false}],
+    "security": {"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset:; object-src 'none'; base-uri 'none'"}
+  },
+  "bundle": {"active":false, "icon":["icons/icon.ico"]}
+}

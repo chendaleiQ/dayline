@@ -1,0 +1,475 @@
+use crate::{
+    files::{self, TITLE, folder, plain},
+    model::{self, Config, Values},
+    plugins,
+};
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::OnceLock,
+};
+const GAME: &str = "game_scarlett_master.exe";
+pub fn validate_game(path: &Path) -> Result<()> {
+    ensure!(
+        path.is_absolute() && path.join(GAME).is_file(),
+        "请选择包含 {GAME} 的游戏目录"
+    );
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Spec {
+    pub id: String,
+    name: String,
+    version: String,
+    exe: String,
+    prefix: String,
+    #[serde(default)]
+    amd_only: bool,
+    amd_exe: Option<String>,
+}
+pub fn specs() -> &'static [Spec] {
+    static ENGINES: OnceLock<Vec<Spec>> = OnceLock::new();
+    ENGINES
+        .get_or_init(|| serde_json::from_str(include_str!("../../adapters/engines.json")).unwrap())
+}
+#[derive(Clone, Deserialize, Serialize)]
+pub struct External {
+    pub path: PathBuf,
+    pub sha: String,
+    pub base: String,
+    #[serde(default)]
+    pub managed_mods: bool,
+}
+#[derive(Serialize)]
+pub struct Core {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub base: String,
+    pub available: bool,
+    #[serde(skip)]
+    pub managed_mods: bool,
+    #[serde(skip)]
+    pub path: PathBuf,
+    #[serde(skip)]
+    pub expected: Option<String>,
+}
+impl Core {
+    pub fn data(&self, home: &Path) -> PathBuf {
+        self.instance(home).join("data")
+    }
+    pub fn instance(&self, home: &Path) -> PathBuf {
+        home.join("sessions").join(&self.id)
+    }
+}
+pub struct Host {
+    pub root: PathBuf,
+    pub home: PathBuf,
+    pub amd: bool,
+    pub extra: Vec<External>,
+}
+impl Host {
+    pub fn new(root: PathBuf, home: PathBuf, amd: bool) -> Result<Self> {
+        folder(&home)?;
+        let file = home.join("external.json");
+        let extra = if file.try_exists()? {
+            serde_json::from_slice(&fs::read(&file)?)?
+        } else {
+            vec![]
+        };
+        Ok(Self {
+            root,
+            home,
+            amd,
+            extra,
+        })
+    }
+    pub fn cores(&self) -> Vec<Core> {
+        let mut out = vec![];
+        for def in specs() {
+            let relative = if self.amd {
+                def.amd_exe.as_ref().unwrap_or(&def.exe)
+            } else {
+                &def.exe
+            };
+            let path = self.root.join("cores").join(&def.id).join(relative);
+            out.push(Core {
+                id: def.id.clone(),
+                base: def.id.clone(),
+                name: def.name.clone(),
+                version: def.version.clone(),
+                available: path.is_file() && (!def.amd_only || self.amd),
+                path,
+                expected: None,
+                managed_mods: true,
+            });
+        }
+        for custom in &self.extra {
+            let Some(def) = specs().iter().find(|s| s.id == custom.base) else {
+                continue;
+            };
+            if custom.sha.len() != 64 || !custom.sha.bytes().all(|v| v.is_ascii_hexdigit()) {
+                continue;
+            }
+            out.push(Core {
+                id: format!("local-{}", &custom.sha[..16]),
+                base: def.id.clone(),
+                name: format!("{} · 本地", def.name),
+                version: custom.sha[..8].into(),
+                available: custom.path.is_file() && (!def.amd_only || self.amd),
+                path: custom.path.clone(),
+                expected: Some(custom.sha.clone()),
+                managed_mods: custom.managed_mods,
+            });
+        }
+        out
+    }
+    pub fn core(&self, config: &Config) -> Result<Core> {
+        self.cores()
+            .into_iter()
+            .find(|c| c.id == config.core)
+            .context("没有找到所选核心")
+    }
+    pub fn import(&mut self, path: &Path) -> Result<()> {
+        ensure!(
+            path.is_absolute() && plain(path)?.is_file(),
+            "请选择本地核心文件"
+        );
+        let file = path.file_name().context("缺少文件名")?;
+        let spec = specs()
+            .iter()
+            .find(|d| file.eq_ignore_ascii_case(Path::new(&d.exe).file_name().unwrap()))
+            .context("只接受受支持的核心可执行文件")?;
+        let path = path.canonicalize()?;
+        let sha = exe_hash(&path)?;
+        // Standalone LarpCity searches its own and global mods directories.
+        // Only use the managed plugin selection when the engine accepts it.
+        let key = format!("{}_MODS_DIR", spec.prefix);
+        let managed_mods = fs::read(&path)?
+            .windows(key.len())
+            .any(|s| s == key.as_bytes());
+        ensure!(!self.extra.iter().any(|e| e.sha == sha), "该核心已经导入");
+        let mut list = self.extra.clone();
+        list.retain(|e| e.path != path);
+        list.push(External {
+            path,
+            sha,
+            base: spec.id.clone(),
+            managed_mods,
+        });
+        model::store(&self.home.join("external.json"), &list)?;
+        self.extra = list;
+        Ok(())
+    }
+}
+
+pub(crate) fn exe_hash(path: &Path) -> Result<String> {
+    let len = plain(path)?.len();
+    ensure!((64..=256 << 20).contains(&len), "核心文件大小异常");
+    let bytes = fs::read(path)?;
+    ensure!(bytes.starts_with(b"MZ"), "不是 Windows 程序");
+    let pe = u32::from_le_bytes(bytes[60..64].try_into()?) as usize;
+    ensure!(
+        bytes.get(pe..pe + 6) == Some(b"PE\0\0\x64\x86"),
+        "请选择 Windows x64 程序"
+    );
+    Ok(format!("{:x}", Sha256::digest(bytes)))
+}
+
+#[derive(Default)]
+struct Native {
+    ini: BTreeMap<String, Values>,
+    env: Values,
+    args: Values,
+    skipped: Vec<String>,
+}
+impl Native {
+    fn translate(base: &str, profile: &Values) -> Result<Self> {
+        let mut plan = Self::default();
+        if base == "larp" {
+            let controls = plan.ini.entry("controls".into()).or_default();
+            for (k, v) in [
+                ("profile", "custom"),
+                ("pad_layout", "classic"),
+                ("keyboard_driving", "1"),
+                ("map", "none"),
+                ("pause", "none"),
+                ("confirm", "none"),
+                ("cancel", "none"),
+            ] {
+                controls.insert(k.into(), v.into());
+            }
+        }
+        if base != "larp" {
+            plan.ini
+                .entry("controls".into())
+                .or_default()
+                .insert("Sensitivity".into(), "0.135".into());
+        }
+        for def in model::catalog() {
+            let value = def.value(profile);
+            let Some(raw) = def.raw(base, value) else {
+                if profile.contains_key(&def.id) {
+                    plan.skipped.push(def.label.clone());
+                }
+                continue;
+            };
+            if raw == "default" {
+                continue;
+            }
+            let Some(mapping) = def.maps.get(base) else {
+                continue;
+            };
+            let fields = match mapping.file.as_str() {
+                "env" => &mut plan.env,
+                "arg" => &mut plan.args,
+                "controls" | "menu" | "settings" => {
+                    plan.ini.entry(mapping.file.clone()).or_default()
+                }
+                _ => anyhow::bail!("不支持的设置类型 {}", mapping.file),
+            };
+            ensure!(!raw.contains(['\r', '\n', '\0']), "设置值含非法字符");
+            fields.insert(mapping.key.clone(), raw.to_owned());
+        }
+        Ok(plan)
+    }
+    fn write(&self, base: &str, title: &Path) -> Result<PathBuf> {
+        let bindings = if base == "larp" {
+            "controls.ini"
+        } else {
+            "bindings.ini"
+        };
+        for (kind, name) in [
+            ("settings", "settings.ini"),
+            ("controls", bindings),
+            ("menu", "menu_style.ini"),
+        ] {
+            if kind == "menu" && base != "larp" {
+                continue;
+            }
+            let mut body = String::new();
+            if kind == "settings" {
+                body.push_str("[picture]\r\n")
+            }
+            if let Some(fields) = self.ini.get(kind) {
+                for (key, value) in fields {
+                    body.push_str(&format!("{key} = {value}\r\n"))
+                }
+            }
+            // These are generated files in our private session. Original INIs,
+            // including those of standalone or imported engines, are untouched.
+            model::write(&title.join(name), body.as_bytes())?;
+        }
+        Ok(title.join(bindings))
+    }
+}
+
+pub struct Launch {
+    pub cmd: Command,
+    pub log: PathBuf,
+    pub changes: PathBuf,
+    pub skipped: Vec<String>,
+    pub base: String,
+    pub mirror: Option<crate::mirror::Mirror>,
+}
+pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
+    config.validate()?;
+    validate_game(&config.game_dir)?;
+    let core = host.core(config)?;
+    ensure!(core.available, "此核心未安装或不适用于当前显卡");
+    if let Some(sha) = &core.expected {
+        ensure!(
+            &exe_hash(&core.path)? == sha,
+            "外部核心发生更改，请重新导入确认"
+        );
+    }
+    let def = specs()
+        .iter()
+        .find(|d| d.id == core.base)
+        .context("未识别核心")?;
+    let base = core.base.as_str();
+    let prefix = &def.prefix;
+    let bin = core.path.parent().context("缺少核心目录")?;
+    let cwd = if base == "larp"
+        && bin
+            .file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case("bin"))
+    {
+        bin.parent().context("LARP 路径无效")?
+    } else {
+        bin
+    };
+    let instance = folder(&core.instance(&host.home))?;
+    let data = folder(&core.data(&host.home))?;
+    let title = folder(&data.join(TITLE))?;
+    let cache = folder(&instance.join(if host.amd { "cache-amd" } else { "cache" }))?;
+    folder(&cache.join("shaders"))?;
+    let shaders = bin.join("shader-replace");
+    if base != "bogdy" {
+        ensure!(
+            shaders.is_dir()
+                && fs::read_dir(&shaders)?
+                    .flatten()
+                    .any(|e| e.path().extension().is_some_and(|v| v == "dxil")),
+            "缺少核心配套的着色器，请完整解压"
+        );
+    }
+    let mut plan = Native::translate(base, config.values())?;
+    if base == "bogdy" {
+        plan.env.insert("BOGDY_MENU_EXPERT".into(), "0".into());
+        let settings = plan.ini.entry("settings".into()).or_default();
+        settings.insert(
+            "skip_intro".into(),
+            if config.skip_intro { "on" } else { "off" }.into(),
+        );
+        if let Some(res) = plan.env.get("BOGDY_RESOLUTION") {
+            settings.insert("resolution".into(), res.clone());
+            plan.env
+                .insert("VICTORY_RESOLUTION_SOURCE".into(), "picked".into());
+        }
+        if let Some(wide) = settings.get("ultrawide") {
+            plan.env.insert("VICTORY_ULTRAWIDE".into(), wide.clone());
+        }
+    }
+    let bindings = plan.write(base, &title)?;
+    let menu = model::menu(&instance, base, config.values())?;
+    let mut selection = config.clone();
+    selection.mods &= core.managed_mods;
+    let (active, mut paused) =
+        plugins::activate(&host.root, &host.home, &instance, base, &selection)?;
+    if config.mods && !core.managed_mods {
+        paused.push("此本地核心不支持独立模组目录，已关闭模组".into());
+    }
+    let mut cmd = Command::new(&core.path);
+    cmd.current_dir(cwd).stdin(Stdio::null());
+    for (k, _) in std::env::vars_os() {
+        let key = k.to_string_lossy().to_ascii_uppercase();
+        if [
+            "BOGDY_", "KOVAK_", "LARP_", "VICTORY_", "VODKA_", "UNIFIED_",
+        ]
+        .iter()
+        .any(|p| key.starts_with(p))
+        {
+            cmd.env_remove(k);
+        }
+    }
+    cmd.env("NO_COLOR", "1")
+        .env("VICEHOOK_GAME_DIR", &config.game_dir)
+        .env("VODKA_KEROSENE_LANGUAGE", "zh-CN")
+        .env("VODKA_LANGUAGE_EXPLICIT", "1")
+        .env("VODKA_OVERLAY_LANGUAGE", "zh-CN")
+        .env(
+            "LARP_OVERLAY_THEME",
+            if config.theme == "light" {
+                "paper"
+            } else {
+                "ember"
+            },
+        )
+        .env("UNIFIED_MENU_FILE", &menu);
+    for (key, path) in [
+        ("DATA_DIR", &data),
+        ("GAME_DIR", &config.game_dir),
+        ("CACHE_DIR", &cache),
+        ("MODS_DIR", &active),
+        (
+            if base == "larp" {
+                "CONTROLS_INI"
+            } else {
+                "MNK_BINDINGS"
+            },
+            &bindings,
+        ),
+    ] {
+        cmd.env(format!("{prefix}_{key}"), path);
+    }
+    if base == "kovak" {
+        cmd.env(
+            "KOVAK_OVERLAY_THEME",
+            if config.theme == "light" {
+                "paper"
+            } else {
+                "ember"
+            },
+        );
+    }
+    if base == "larp" && config.values().get("ds_input").is_some_and(|v| v == "sdl") {
+        ensure!(bin.join("sdl/SDL3.dll").is_file(), "缺少 SDL3 运行库");
+        cmd.env("LARP_SDL_PATH", bin.join("sdl"));
+    }
+    if base != "bogdy" && shaders.is_dir() {
+        cmd.env(format!("{prefix}_SHADER_REPLACE"), shaders);
+    }
+    if !selection.mods
+        || !fs::read_dir(&active)?.flatten().any(|entry| {
+            entry.path().extension().is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("dll") || ext.eq_ignore_ascii_case("asi")
+            })
+        })
+    {
+        cmd.env(format!("{prefix}_NO_MODS"), "1");
+    }
+    if config.mods && active.join("Kerosene.asi").is_file() {
+        cmd.env(format!("{prefix}_TRAINER"), "1");
+    }
+    for (key, dir, dll) in [
+        ("DLSS_PATH", "dlss", "nvngx_dlss.dll"),
+        ("FSR_PATH", "fsr", "amd_fidelityfx_loader_dx12.dll"),
+        ("XESS_PATH", "xess", "libxess.dll"),
+        ("STREAMLINE_DIR", "streamline", "sl.interposer.dll"),
+    ] {
+        if base == "larp" && key == "XESS_PATH" {
+            continue;
+        }
+        if let Some(path) = [
+            bin.join(dir),
+            host.root.join("runtimes").join(dir),
+            host.home.join("runtimes").join(dir),
+            config.game_dir.join("bin").join(dir),
+        ]
+        .into_iter()
+        .find(|p| p.join(dll).is_file())
+        {
+            cmd.env(format!("{prefix}_{key}"), path);
+        }
+    }
+    if base == "bogdy" && bin.join("SDL3.dll").is_file() {
+        cmd.env("BOGDY_SDL_PATH", bin);
+    }
+    cmd.envs(plan.env)
+        .arg("run")
+        .arg(config.game_dir.join(GAME))
+        .arg("--execute");
+    for (flag, value) in plan.args {
+        cmd.arg(flag).arg(value);
+    }
+    cmd.arg("--");
+    if config.skip_intro {
+        cmd.arg("-skipToIIS");
+    }
+    let log = folder(&host.home.join("logs"))?.join(format!("{}-{}.log", core.id, files::stamp()));
+    let writer = fs::File::create_new(&log)?;
+    cmd.stdout(writer.try_clone()?).stderr(writer);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    Ok(Launch {
+        cmd,
+        log,
+        changes: menu.with_file_name("changes.tsv"),
+        skipped: plan.skipped.into_iter().chain(paused).collect(),
+        mirror: (base == "bogdy")
+            .then(|| crate::mirror::Mirror::new(&title))
+            .transpose()?,
+        base: core.base,
+    })
+}
