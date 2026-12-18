@@ -66,9 +66,11 @@ strong { font-weight: 550 }
 small { color: var(--muted); font-size: 13px }
 p { color: var(--muted); line-height: 1.65 }
 aside { background: var(--rail); display: flex; flex-direction: column; padding: 0 13px 22px; border-right: 1px solid var(--line) }
-.brand { height: 99px; display: flex; align-items: center; gap: 5px; padding-left: 10px }
-.brand svg { width: 34px; color: var(--accent) }
-.brand b { font: italic 1000 25px/1 Arial, sans-serif; letter-spacing: -1.4px; transform: skewX(-4deg) }
+.brand { height: 99px; display: flex; align-items: center; gap: 6px; padding-left: 10px }
+.brand svg { width: 40px; height: 40px }
+.brand .tile { display: none }
+.brand g { fill: var(--accent) }
+.brand b { font: 800 20px/1 "Segoe UI Variable", "Segoe UI", Arial, sans-serif; letter-spacing: .045em }
 nav { display: grid; gap: 6px }
 nav button, .foot button { background: none; border: 0; border-radius: 8px; gap: 14px; justify-content: flex-start; padding: 0 15px; height: 45px; color: var(--muted) }
 nav button svg, .foot button svg { width: 20px; height: 20px }

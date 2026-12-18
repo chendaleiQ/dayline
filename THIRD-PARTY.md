@@ -1,4 +1,4 @@
-# VODKA Unified 组件来源
+# Dayline 组件来源
 
 本项目的启动器、统一菜单和适配代码使用 GPL-3.0-or-later。各上游组件按照各自许可条款使用。构建时不下载游戏本体。此构建供本地测试，未上传公共分发渠道。
 
@@ -6,12 +6,12 @@
 
 | 项目 | 构建依据 |
 | --- | --- |
-| [VODKA](https://github.com/chendaleiQ/vodka) | 126d8a15405d5e2e6d494ff5c95e31ff110cba0b，配套资源取自 v1.0.11 整合包 |
+| [VODKA](https://github.com/skuza-oss/vodka/releases/tag/v0.7.7) | 6a4f304a73eb96a7ba3504a956ec93f4d6527614，源码与配套资源来自同一发行版 |
 | [LarpCity](https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.4-rc.2) | d659cb9a8f767c9dcc6a5c412fabce8f62fdfca8，核对三种 FULL 包。AMD 变体基于相同源树启用 AMD 编译开关，未复刻上游历史分支的每个提交 |
 | [Kovak](https://github.com/Diegodevcpp/Kovak/releases/tag/v1.3.0) | 1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1 |
 | [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases/tag/v2.6.0) | 官方包的 victory-amd.exe，保留 build-info.json、NOTICE.md 与 LICENSE。发行版本的完整匹配源码尚未核实 |
 
-前三个程序由 scripts/cores.py 从源码重新构建。修改涉及菜单、文字绘制、输入、插件目录和 Windows 交叉编译。原始来源和提交号同时写在相应核心目录下的 SOURCE.txt。上游项目、移植和研究贡献者见各项目自带的 LICENSE、NOTICE、CREDITS 和 licenses 目录。
+中文界面补丁沿用 [原有移植](https://github.com/chendaleiQ/vodka/tree/126d8a15405d5e2e6d494ff5c95e31ff110cba0b) 中的绘制与输入适配，随本项目维护。前三个程序由 scripts/cores.py 从源码重新构建。修改涉及菜单、文字绘制、输入、插件目录和 Windows 交叉编译。原始来源和提交号同时写在相应核心目录下的 SOURCE.txt。上游项目、移植和研究贡献者见各项目自带的 LICENSE、NOTICE、CREDITS 和 licenses 目录。
 
 ## 插件
 

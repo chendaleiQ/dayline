@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="1024" height="1024" aria-hidden="true">
+  <rect class="tile" width="32" height="32" rx="7" fill="#101011"/>
+  <g fill="#ff843e">
+    <path d="M8 14a8 8 0 0 1 16 0Z"/>
+    <rect x="4" y="16" width="24" height="4" rx="2"/>
+    <rect x="10" y="22" width="12" height="2" rx="1"/>
+  </g>
+</svg>

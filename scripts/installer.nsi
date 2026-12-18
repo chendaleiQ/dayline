@@ -3,28 +3,28 @@ Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
 SetCompressor /SOLID zlib
-Name "VODKA Unified"
+Name "Dayline"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Programs\VODKA Unified"
-BrandingText "VODKA Unified ${VERSION}"
+InstallDir "$LOCALAPPDATA\Programs\Dayline"
+BrandingText "Dayline ${VERSION}"
 ShowInstDetails show
 ShowUninstDetails show
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=2052 "ProductName" "VODKA Unified"
-VIAddVersionKey /LANG=2052 "FileDescription" "VODKA Unified 安装程序"
+VIAddVersionKey /LANG=2052 "ProductName" "Dayline"
+VIAddVersionKey /LANG=2052 "FileDescription" "Dayline 安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${VERSION}"
-VIAddVersionKey /LANG=2052 "LegalCopyright" "VODKA Unified"
+VIAddVersionKey /LANG=2052 "LegalCopyright" "Dayline"
 
 !include "MUI2.nsh"
 !include "x64.nsh"
-!define ARP "Software\Microsoft\Windows\CurrentVersion\Uninstall\VODKA Unified"
+!define ARP "Software\Microsoft\Windows\CurrentVersion\Uninstall\Dayline"
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
-!define MUI_WELCOMEPAGE_TITLE "安装 VODKA Unified"
-!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 VODKA Unified ${VERSION}、四个核心和五个插件。游戏文件需自行准备。$\r$\n$\r$\n安装位置$\r$\n$INSTDIR$\r$\n$\r$\n安装前请关闭正在运行的启动器和游戏。"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\vodka-unified.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "启动 VODKA Unified"
+!define MUI_WELCOMEPAGE_TITLE "安装 Dayline"
+!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 Dayline ${VERSION}、四个核心和五个插件。游戏文件需自行准备。$\r$\n$\r$\n安装位置$\r$\n$INSTDIR$\r$\n$\r$\n安装前请关闭正在运行的启动器和游戏。"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\dayline.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "启动 Dayline"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -36,18 +36,18 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "VODKA Unified"
 
 Function .onInit
     ${IfNot} ${RunningX64}
-        MessageBox MB_ICONSTOP "VODKA Unified 需要 64 位 Windows。" /SD IDOK
+        MessageBox MB_ICONSTOP "Dayline 需要 64 位 Windows。" /SD IDOK
         Abort
     ${EndIf}
     SetShellVarContext current
     SetRegView 64
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\VODKA Unified"
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Dayline"
 FunctionEnd
 
 Function un.onInit
     SetShellVarContext current
     SetRegView 64
-    StrCmp $INSTDIR "$LOCALAPPDATA\Programs\VODKA Unified" +3
+    StrCmp $INSTDIR "$LOCALAPPDATA\Programs\Dayline" +3
     MessageBox MB_ICONSTOP "卸载路径与当前用户的安装目录不符，已停止卸载。" /SD IDOK
     Abort
 FunctionEnd
@@ -64,20 +64,20 @@ FunctionEnd
     ${EndIf}
 !macroend
 
-Section "VODKA Unified"
+Section "Dayline"
     !include "${GUARDS}"
     SetOverwrite on
     !include "${INSTALL_FILES}"
     SetOutPath "$INSTDIR"
     WriteUninstaller "$INSTDIR\Uninstall.exe"
-    CreateShortcut "$DESKTOP\VODKA Unified.lnk" "$INSTDIR\vodka-unified.exe"
-    CreateDirectory "$SMPROGRAMS\VODKA Unified"
-    CreateShortcut "$SMPROGRAMS\VODKA Unified\VODKA Unified.lnk" "$INSTDIR\vodka-unified.exe"
-    CreateShortcut "$SMPROGRAMS\VODKA Unified\卸载 VODKA Unified.lnk" "$INSTDIR\Uninstall.exe"
-    WriteRegStr HKCU "${ARP}" "DisplayName" "VODKA Unified"
+    CreateShortcut "$DESKTOP\Dayline.lnk" "$INSTDIR\dayline.exe"
+    CreateDirectory "$SMPROGRAMS\Dayline"
+    CreateShortcut "$SMPROGRAMS\Dayline\Dayline.lnk" "$INSTDIR\dayline.exe"
+    CreateShortcut "$SMPROGRAMS\Dayline\卸载 Dayline.lnk" "$INSTDIR\Uninstall.exe"
+    WriteRegStr HKCU "${ARP}" "DisplayName" "Dayline"
     WriteRegStr HKCU "${ARP}" "DisplayVersion" "${VERSION}"
     WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
-    WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\vodka-unified.exe"
+    WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\dayline.exe"
     WriteRegStr HKCU "${ARP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
     WriteRegStr HKCU "${ARP}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
     WriteRegDWORD HKCU "${ARP}" "EstimatedSize" ${SIZE_KB}
@@ -93,10 +93,10 @@ Section "Uninstall"
     IfErrors 0 +3
     MessageBox MB_ICONSTOP "部分文件正被使用，请退出启动器和游戏后重试。" /SD IDOK
     Abort
-    Delete "$DESKTOP\VODKA Unified.lnk"
-    Delete "$SMPROGRAMS\VODKA Unified\VODKA Unified.lnk"
-    Delete "$SMPROGRAMS\VODKA Unified\卸载 VODKA Unified.lnk"
-    RMDir "$SMPROGRAMS\VODKA Unified"
+    Delete "$DESKTOP\Dayline.lnk"
+    Delete "$SMPROGRAMS\Dayline\Dayline.lnk"
+    Delete "$SMPROGRAMS\Dayline\卸载 Dayline.lnk"
+    RMDir "$SMPROGRAMS\Dayline"
     DeleteRegKey HKCU "${ARP}"
     Delete "$INSTDIR\Uninstall.exe"
     !include "${REMOVE_DIRS}"

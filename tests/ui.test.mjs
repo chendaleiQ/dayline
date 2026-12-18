@@ -26,6 +26,19 @@ function fixture() {
   }
 }
 
+test('启动器使用 Dayline 品牌，VODKA 仍作为独立的游戏核心显示', () => {
+  assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /<title>Dayline<\/title>/)
+  const v = fixture()
+  v.boot.cores = cores.map(c => c.id === 'vodka' ? { ...c, name: 'VODKA' } : c)
+  for (const theme of ['dark', 'light']) {
+    v.boot.config.theme = theme
+    const html = render(v)
+    assert.match(html, /aria-label="Dayline"><svg[^>]*>[\s\S]*?<\/svg>\s*<b>DAYLINE<\/b>/)
+    assert.doesNotMatch(html.split('</aside>')[0], /vodka/i)
+    assert.match(html, /data-core="vodka"[^>]*>VODKA<\/button>/)
+  }
+})
+
 test('切换核心保留全部页面、分组、选项、键位和方案', () => {
   const v = fixture()
   const current = v.boot.config

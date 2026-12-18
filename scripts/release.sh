@@ -5,7 +5,10 @@ cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1
 pnpm install --frozen-lockfile
 python3 scripts/fetch.py
-python3 scripts/cores.py
+for core in vodka larp kovak; do
+    python3 scripts/cores.py "$core"
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then rm -rf "build/$core-target"; fi
+done
 python3 scripts/catalog.py
 python3 scripts/dependencies.py --local-dir build/local-runtimes
 python3 scripts/plugins.py
@@ -13,7 +16,8 @@ sh scripts/chaos.sh
 pnpm test
 pnpm run build
 python3 adapters/menu/test_menu.py
-(cd src-tauri && cargo +1.98.1 test --locked -- --include-ignored)
+python3 scripts/panel.py
+(cd src-tauri && cargo +1.98.1 test --locked --features panel-test -- --include-ignored)
 sh scripts/windows.sh build --locked
 sh scripts/stage.sh
 python3 scripts/dependencies.py --check --local-dir build/local-runtimes

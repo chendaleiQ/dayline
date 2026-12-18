@@ -10,6 +10,7 @@ use std::{
 pub struct Mirror {
     title: PathBuf,
     initial: [Values; 2],
+    protected: std::collections::BTreeSet<String>,
 }
 
 fn read(path: &Path) -> Result<Values> {
@@ -73,13 +74,23 @@ impl Mirror {
         Ok(Self {
             title: title.to_owned(),
             initial: Self::snapshot(title)?,
+            protected: Default::default(),
         })
+    }
+    pub fn protect(&mut self, id: &str) {
+        self.protected.insert(id.to_owned());
+    }
+    pub fn sync_controls(&self, config: &Config) -> Result<()> {
+        crate::engine::sync_bindings(config, &self.title)
     }
     pub fn apply(&self, config: &mut Config) -> Result<bool> {
         let after = Self::snapshot(&self.title)?;
         let mut changed = false;
         let profile = config.profiles.get_mut(&config.profile).unwrap();
         for item in model::catalog() {
+            if self.protected.contains(&item.id) {
+                continue;
+            }
             let Some(map) = item.maps.get("bogdy") else {
                 continue;
             };

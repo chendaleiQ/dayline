@@ -1,10 +1,10 @@
-# VODKA Unified 0.1.0
+# Dayline 0.1.0
 
-独立的 Windows x64 多核心启动器。可以和旧版 VODKA 并存。安装包和免安装包内容相同，无需重复安装。
+Dayline 是独立的 Windows x64 多核心启动器。名字取自清晨地平线上第一道天光。无论下方切换哪个核心，玩家都从同一套界面出发。安装版和免安装版二选一即可。
 
 ## 第一次启动
 
-1. 运行 VODKA-Unified-Setup.exe，或完整解压 VODKA-Unified-Win64.zip 后打开 vodka-unified.exe。需要 Windows x64、WebView2 运行时、支持 DirectX 12 的显卡和合适的驱动。
+1. 运行 Dayline-Setup.exe，或完整解压 Dayline-Win64.zip 后打开 dayline.exe。需要 Windows x64、WebView2 运行时、支持 DirectX 12 的显卡和合适的驱动。
 2. 选择自己已有的游戏目录，里面应有 game_scarlett_master.exe。安装包不含游戏文件和存档。
 3. 在底部选择核心，按「开始游戏」。第一次进入各核心时可能需要编译着色器。保存进度后再退出游戏。
 4. 在「游戏设置」和「按键绑定」调整同一份方案。切换核心不会换页面。不可用的选项会保留，切回支持它的核心后恢复。只支持一个键的动作会使用第一个键。
@@ -12,7 +12,7 @@
 
 ## 游戏内按 F10
 
-VODKA、LARP 和 Kovak 共用简体中文菜单。按 Tab 或手柄肩键翻页，上下选项目，左右预览，Enter 或手柄 A 确认，Esc 或手柄 B 返回。改键时按 Del 清除。菜单标明立即生效、重置画面或重启生效。启动器会在后台保存已确认的更改。
+四个内置核心共用同一份简体中文菜单、按键操作和界面布局。按 Tab 或手柄肩键翻页，上下选项目，左右预览，Enter 或手柄 A 确认，Esc 或手柄 B 返回。改键时按 Del 清除。菜单标明立即生效、重置画面或重启生效。启动器会在后台保存已确认的更改。
 
 | 分组 | 常用项目 |
 | --- | --- |
@@ -31,19 +31,25 @@ VODKA、LARP 和 Kovak 共用简体中文菜单。按 Tab 或手柄肩键翻页�
 | VODKA | 0.7.7 | 从固定源码构建，使用统一 F10 |
 | LARP | 1.4-rc.2 | 采用预发布版。AMD 使用独立编译的默认值，NVIDIA 和 Intel Arc 共用主程序，保留配套着色器 |
 | Kovak | 1.3.0 | 从固定源码构建，使用统一 F10 |
-| VIctory Bogdy | 2.6.0 | 原版 AMD x86-64-v3 程序，要求相应 CPU 指令集。公开源码标签与发行程序的 15b36804 提交不符，保留原生 F10，关闭专家选项。正常退出后回读能识别的画面设置和按键，不保证组合预设和所有高级项双向同步 |
+| VIctory Bogdy | 2.6.0 | 原版 AMD x86-64-v3 程序，要求相应 CPU 指令集。发行程序标注的提交为 15b36804。Dayline 在游戏窗口上方显示统一 F10，支持窗口化和无边框模式 |
+
+Bogdy 的 F10 由 Dayline 单独绘制。游戏或菜单在前台时，启动器只接管 F10，切到其他应用后会解除快捷键。键位、鼠标灵敏度等写入按键配置文件，画质和分辨率等在下次启动时应用。请保持启动器运行。系统若阻止该窗口或不支持快捷键接管，可能仍会看到原生菜单。正常退出时会回读原生菜单中可识别的选项，优先保留已在 Dayline 中确认的修改。独占全屏、特殊手柄和输入法仍需实机验证。
 
 本地导入的核心保留各自的界面和能力。文件变化后需要重新导入。不支持指定模组目录的本地核心默认关闭模组。用于确定文件是否变化的摘要不能证明来源可信。
 
-需要 NVIDIA DLSS / Streamline 时，可将单独的本地组件包解压到 %LOCALAPPDATA%\VODKA Unified，得到 runtimes\dlss 和 runtimes\streamline。是否可用仍取决于核心、显卡和驱动。AMD 不需要安装此包。
+需要 NVIDIA DLSS / Streamline 时，可将单独的本地组件包解压到 %LOCALAPPDATA%\Dayline，得到 runtimes\dlss 和 runtimes\streamline。是否可用仍取决于核心、显卡和驱动。AMD 不需要安装此包。
 
 ## 模组与数据
 
 - 默认启用 Kerosene。可改选 ViceMenu，使用 Bogdy 时还可选择 Bogdy Menu。一次只加载一套修改器和它的 ViceHook。关闭总开关会暂停所有受管插件。
 - Chaos 随机事件依赖 Kerosene。Garage 私人车库依赖 ViceMenu。请在离线故事模式使用，先备份存档。
 - 可导入顶层含 .asi 或 .dll 的本地文件夹。导入后默认关闭。原生插件拥有当前用户的权限，请确认来源。运行时出现同名文件冲突会阻止本次启动。
-- 用户数据放在 %LOCALAPPDATA%\VODKA Unified。config.json 存放共享方案，sessions\核心编号 下分别保存 data、缓存、插件状态和 F10 会话，backups 存放备份，logs 保存运行日志。卸载保留这些文件。
+- 用户数据放在 %LOCALAPPDATA%\Dayline。config.json 存放共享方案，sessions\核心编号 下分别保存 data、缓存、插件状态和 F10 会话，backups 存放备份，logs 保存运行日志。卸载保留这些文件。
 - 游戏运行时关闭启动器窗口会最小化。点击「停止游戏」先请求正常关闭。十秒后仍未退出可再次点击并确认强制结束，可能丢失未保存进度或触发核心的安全模式。
+
+## 更新与验证
+
+[Dayline 仓库](https://github.com/chendaleiQ/dayline)直接跟踪四个核心和两个插件项目的发行版，包括预发布版。服务器每 10 分钟检查一次，发现更新后触发 [兼容性检查](https://github.com/chendaleiQ/dayline/actions/workflows/upstream.yml)。通过构建、测试和人工验收后才能发布给玩家。
 
 ## 验证范围
 

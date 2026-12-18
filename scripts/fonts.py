@@ -34,8 +34,13 @@ def unpack(data):
 
 
 def extend(path):
+    # The Dayline overlay patch supplies a fresh base on every extraction.
+    # Keep it beside the generated atlas so --font never reads a fork checkout.
     old = path.read_bytes()
-    all_glyphs = unpack(old)
+    base = path.with_suffix(".base.bin")
+    if not base.exists():
+        base.write_bytes(old)
+    all_glyphs = unpack(base.read_bytes())
     all_glyphs.update(unpack(zlib.decompress(EXTRA.read_bytes())))
     missing = required() - all_glyphs.keys()
     if missing:
@@ -47,7 +52,7 @@ def extend(path):
 
 
 def bake(font, original):
-    # Reuse the upstream font format, SIL OFL font pin and rasterizer.
+    # Reuse the Dayline renderer font format, SIL OFL font pin and rasterizer.
     spec = importlib.util.spec_from_file_location("bake_chinese", OVERLAY / "bake_chinese.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -63,12 +68,5 @@ if __name__ == "__main__":
     args = cli.parse_args()
     path = OVERLAY / "chinese.bin"
     if args.font:
-        import subprocess
-        import os
-        repo = Path(os.getenv("VODKA_SOURCE", ROOT.parent / "vodka"))
-        if not repo.exists():
-            repo = ROOT / "build/git-vodka"
-        source = subprocess.check_output(["git", "-C", repo, "show",
-            "126d8a15405d5e2e6d494ff5c95e31ff110cba0b:crates/larp-gpu/src/overlay/chinese.bin"])
-        bake(args.font, source)
+        bake(args.font, path.with_suffix(".base.bin").read_bytes())
     extend(path)

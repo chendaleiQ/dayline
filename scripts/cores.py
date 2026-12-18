@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,12 +22,12 @@ BUILD = ROOT / 'build'
 OUTPUT = BUILD / 'payload' / 'cores'
 DOWNLOADS = BUILD / 'downloads'
 PINS = {
-    'vodka': ('https://github.com/chendaleiQ/vodka.git', '126d8a15405d5e2e6d494ff5c95e31ff110cba0b'),
+    'vodka': ('https://github.com/skuza-oss/vodka.git', '6a4f304a73eb96a7ba3504a956ec93f4d6527614'),
     'larp': (larpcity.REPO + '.git', 'd659cb9a8f767c9dcc6a5c412fabce8f62fdfca8'),
     'kovak': ('https://github.com/Diegodevcpp/Kovak.git', '1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1'),
 }
 ARCHIVES = {
-    'vodka': '16534ec8e23caf621787fc8a3498278618fa689e5797096b0b722a99a0235231',
+    'vodka': '33adef9bf127396137a40876e6ff0eae59da65ca95745c61224234db10961971',
     'kovak': 'edab0eba82748708d43809d496384960b266c5275af329de1fa42c62f0a5c106'
 }
 TARGET = 'x86_64-pc-windows-' + ('msvc' if os.name == 'nt' else 'gnu')
@@ -37,10 +38,13 @@ def checkout(name):
     BUILD.mkdir(exist_ok=True)
     DOWNLOADS.mkdir(exist_ok=True)
     url, sha = PINS[name]
-    default = {'vodka': ROOT.parent / 'vodka', 'larp': ROOT.parent / 'vodka-dual/dist/larpcity/nvidia',
+    default = {'vodka': BUILD / 'git-vodka', 'larp': ROOT.parent / 'vodka-dual/dist/larpcity/nvidia',
                'kovak': BUILD / 'kovak'}[name]
     source = Path(os.getenv(name.upper() + '_SOURCE', default))
-    if not source.exists():
+    # A developer checkout may lag the candidate pin. Fetch into the build
+    # cache only and never reset or fetch inside the developer's repositories.
+    if not source.is_dir() or subprocess.run(
+            ['git', '-C', str(source), 'cat-file', '-e', sha], stderr=subprocess.DEVNULL).returncode:
         source = BUILD / ('git-' + name)
         subprocess.run(['git', 'init', '-q', str(source)], check=True)
         if subprocess.run(['git', '-C', str(source), 'cat-file', '-e', sha], stderr=subprocess.DEVNULL).returncode:
@@ -79,6 +83,10 @@ def runtime(name):
 
 def patch(name, tree, files):
     if name == 'vodka':
+        # Dayline owns the shared F9/F10 renderer and font assets. Apply it
+        # only to this build's clean extraction of the official VODKA tag.
+        subprocess.run(['git', 'apply', '--binary', '--directory=' + tree.relative_to(ROOT).as_posix(),
+                        'adapters/renderer/vodka-ui.patch'], cwd=ROOT, check=True)
         fonts.extend(tree / 'crates/larp-gpu/src/overlay/chinese.bin')
     if name == 'larp':
         renderer.apply(tree)
@@ -158,7 +166,12 @@ fn unified_input() -> bool {
 def compile_core(name, tree, amd=False):
     env = dict(os.environ, CARGO_PROFILE_RELEASE_DEBUG='0', CARGO_PROFILE_RELEASE_STRIP='symbols')
     env.pop('VODKA_BUILD_AMD', None)
-    env['LARP_COMMIT'] = PINS[name][1][:12] + '-unified' + ('-amd' if amd else '')
+    # Keep local checkout paths and user names out of release diagnostics.
+    flags = env.get('CARGO_ENCODED_RUSTFLAGS')
+    args = flags.split('\x1f') if flags else env.get('RUSTFLAGS', '').split()
+    args.extend([f'--remap-path-prefix={Path.home()}=/builder', f'--remap-path-prefix={ROOT}=/dayline'])
+    env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join(args)
+    env['LARP_COMMIT'] = PINS[name][1][:12] + '-dayline' + ('-amd' if amd else '')
     if amd:
         env['VODKA_BUILD_AMD'] = '1'
     if TARGET.endswith('-gnu'):
@@ -186,13 +199,31 @@ def main(name):
     files = runtime(name)
     patch(name, tree, files)
     exe = ('bin/' if name == 'larp' else '') + name + '.exe'
-    files[exe] = compile_core(name, tree)
+    # Upstream's source-directory guard embeds CARGO_MANIFEST_DIR literally.
+    # Keep the guard intact while avoiding personal paths in local Mac builds.
+    if name == 'vodka' and sys.platform == 'darwin':
+        with tempfile.TemporaryDirectory(dir='/tmp', prefix='dayline-') as work:
+            clean = shutil.copytree(tree, Path(work) / 'source')
+            files[exe] = compile_core(name, clean)
+    else:
+        files[exe] = compile_core(name, tree)
     if name == 'larp':
         files['bin/larp-amd.exe'] = compile_core(name, tree, True)
         if files[exe] == files['bin/larp-amd.exe']:
             raise ValueError('AMD-specific translator defaults missing')
-    files['SOURCE.txt'] = (f'Modified for VODKA Unified. Build adapter: scripts/cores.py + adapters/menu.\n'
+    files['SOURCE.txt'] = (f'Modified for Dayline. Build adapter: scripts/cores.py + adapters/menu + adapters/renderer.\n'
                            f'Source: {PINS[name][0]}\nRevision: {PINS[name][1]}\n').encode()
+    if name == 'vodka':
+        # The baked display face is part of Dayline's renderer.
+        files['licenses/Archivo-OFL.txt'] = (ROOT / 'adapters/renderer/Archivo-OFL.txt').read_bytes()
+        # These two folders are owned by this stage. Retire superseded
+        # shaders and notices without affecting separately staged runtimes.
+        for folder in ('shader-replace', 'licenses'):
+            for old in (OUTPUT / name / folder).rglob('*'):
+                if old.is_file() and old.relative_to(OUTPUT / name).as_posix() not in files:
+                    if not old.resolve().is_relative_to(OUTPUT.resolve() / name / folder):
+                        raise ValueError(f'Unexpected staged path: {old}')
+                    old.unlink()
     for path, body in files.items():
         dest = OUTPUT / name / path
         if not dest.resolve().is_relative_to(OUTPUT.resolve()):

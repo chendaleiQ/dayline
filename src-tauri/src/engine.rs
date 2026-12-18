@@ -271,6 +271,17 @@ impl Native {
     }
 }
 
+/// Only bindings.ini is monitored by the upstream input service. Display
+/// settings are kept in the shared profile until the next game launch.
+pub fn sync_bindings(config: &Config, title: &Path) -> Result<()> {
+    let plan = Native::translate("bogdy", config.values())?;
+    let mut body = String::new();
+    for (key, value) in &plan.ini["controls"] {
+        body.push_str(&format!("{key} = {value}\r\n"));
+    }
+    model::write(&title.join("bindings.ini"), body.as_bytes())
+}
+
 pub struct Launch {
     pub cmd: Command,
     pub log: PathBuf,

@@ -115,7 +115,7 @@ pub fn start() -> Result<()> {
         .context("无法定位启动器")?
         .to_owned();
     let home = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("无法定位本地应用数据")?)
-        .join("VODKA Unified");
+        .join("Dayline");
     let host = Host::new(root, home, is_amd())?;
     let data = Arc::new(Mutex::new(Session::new(host)?));
     let agent = Arc::downgrade(&data);

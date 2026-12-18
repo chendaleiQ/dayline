@@ -74,6 +74,17 @@ def inject(engine, source, check=False, vodka=None):
     text = patch(text, hook, poll + hook)
     plan[menu] = text.encode()
 
+    # Keep the game's own caption and performance counters. The VODKA
+    # fork still calls itself "larp" in the upstream caption.
+    caption = gpu / "host.rs"
+    original, engine_name = {
+        "vodka": ("larp", "VODKA"),
+        "larp": ("LarpCity {}", "LarpCity {}"),
+        "kovak": ("kovak", "Kovak"),
+    }[engine]
+    plan[caption] = patch(read(caption), 'format!(" | ' + original + ' {fps:',
+                          'format!(" | DAYLINE [' + engine_name + '] {fps:').encode()
+
     # Shared panel geometry and full Unicode coverage for catalogue labels.
     if engine != "larp":  # LarpCity's renderer already calls fit().
         path = renderer.with_suffix(".rs")
@@ -82,6 +93,14 @@ def inject(engine, source, check=False, vodka=None):
                            tail + (HERE / "fit.rs").read_text(encoding="utf-8")).encode()
     paint = renderer / "paint.rs"
     text = read(paint)
+    # Face::Logo is a single pre-baked VODKA bitmap regardless of the
+    # supplied string. Measure real letters and leave two cells of padding.
+    text = patch(text, 'Font(Logo, px(30)).draw(&mut pic, "VODKA", [left, edge(13), mid], Left, p.fg);',
+                 '''let mut brand = Font(Body, px(30));
+                while brand.1 > 1 && brand.width("DAYLINE") > edge(11) - left {
+                    brand.1 -= 1;
+                }
+                brand.draw(&mut pic, "DAYLINE", [left, edge(11), mid], Left, p.fg);''')
     text = patch(text, "let r = edge(tab.column + 9);", "let r = edge((tab.column + 12).min(panel.columns));")
     text = patch(text, "edge(15), edge(40), mid", "edge(15), edge(spans.get(1).map_or(panel.columns, |tab| tab.column)), mid")
     plan[paint] = text.encode()

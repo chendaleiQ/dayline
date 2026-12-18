@@ -1,0 +1,28 @@
+[Unit]
+Description=Check Dayline upstream releases and queue isolated compatibility checks
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=dayline-watch
+StateDirectoryMode=0700
+LoadCredentialEncrypted=dayline-git:/etc/credstore.encrypted/dayline-git
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/dayline-watch/watch.py
+TimeoutStartSec=230
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryMax=240M
+UMask=0077

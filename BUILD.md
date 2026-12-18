@@ -29,8 +29,10 @@ scripts/fetch.py 只在构建时获取固定版本的归档，下载后校验 SH
 ```sh
 pnpm test
 pnpm run build
+python3 -B -m unittest discover -s tests -p "test_*.py"
+python3 -B scripts/panel.py
 python3 -B adapters/menu/test_menu.py
-(cd src-tauri && cargo +1.98.1 test --locked --offline -- --include-ignored)
+(cd src-tauri && cargo +1.98.1 test --locked --offline --features panel-test -- --include-ignored)
 python3 -B scripts/dependencies.py --check --local-dir build/local-runtimes
 python3 -B scripts/package.py --verify
 ```
@@ -48,3 +50,24 @@ uv run --no-project --with pillow==12.2.0 --with fonttools==4.64.0 python -B scr
 ## Windows 验收
 
 在独立用户目录分别测试安装、免安装和卸载。逐个核心检查首次启动、进入游戏、F10 切页、实时调整、重启生效、改键和恢复默认。正常退出后重新打开启动器并核对当前方案。检查 AMD 与非 AMD 选择、手柄导航及按键提示。离线验证修改器互斥、车库状态保留、模组总开关和关闭后的启动。使用备份副本测试存档导入与重复导入保护。签名、更新通道和公开发布不属于本地构建流程。
+
+
+## Dayline 的 Bogdy 适配
+
+scripts/panel.py 从编译时的同一份软件渲染器中提取字库、画笔和主题。启动器编译前需要先准备 VODKA 源树，scripts/windows.sh 会执行提取。src-tauri/src/panel.rs 与另外三个核心使用同样的 adapters/menu/model.rs 和 paint.rs。Bogdy 的官方程序保持上游摘要，Dayline 单独创建菜单窗口，按前台游戏进程号匹配 F10。用户按键只在菜单窗口获得焦点且主动进入改键时用于绑定。切到其他应用时菜单隐藏，游戏退出时窗口与快捷键释放。
+
+## 跟进上游
+
+在根目录执行 `sh scripts/refresh.sh`。脚本用 Python 3.11+ 和 Git 核对六个公开发行源，生成 build/upstream.json 和 build/update.patch 并检查能否应用。只读取元数据，不改变当前固定版本。遇到 GitHub 匿名请求限额时可用 `DAYLINE_GITHUB_TOKEN="$(gh auth token)" sh scripts/refresh.sh`。令牌仅用于 GitHub API 的直接请求。
+
+- VODKA 直接使用 skuza-oss/vodka 的同一发行版源码与资源包。adapters/renderer/vodka-ui.patch 保留中文绘制与交互适配，无需旧整合版仓库或镜像。LarpCity 核对包含预发布版在内的三套 FULL 文件。Kovak、Bogdy、Kerosene、ViceHook 和随附 Garage 分别核对发布文件与摘要。Bogdy 的启动器和引擎版本分开处理。
+- 相同版本摘要变化、发布物不全、网络故障及接口变化会明确报告。受影响的组件保持原版本，其他已验证的组件可单独生成候选。只信任本地检查生成的报告。scripts/sync_sources.py 的 --trusted 只用于补入独立核对过的缺失摘要。
+- .github/workflows/upstream.yml 收到服务器信号后在临时机器检查版本。有可用补丁时，独立作业应用补丁、编译、重建设置清单、测试菜单和模组、校验安装包。只保留检查结果、补丁和摘要，候选构建没有发布权限。手动运行可选择 rebuild 复核构建。发布前需在 Windows 实机检查画面、手柄、存档及插件兼容性。
+
+## 服务器定时器
+
+腾讯云运行 dayline-watch.timer，每小时第 2、12、22、32、42、52 分钟检查公开元数据。发行版或附件变化时立即派发，另在每天 UTC 零点后首次成功轮询时复核一次。检查状态在 /var/lib/dayline-watch/last.json。派发失败不记录成功，下个周期会重试。单一来源失败不会清空其上次记录。
+
+服务器只运行经审核的 deploy/watch.py 和 scripts/release_feed.py。使用 systemd-creds 加密的 Dayline 专用可写部署密钥，路径 /etc/credstore.encrypted/dayline-git，凭据名 dayline-git。SSH 使用 443 端口并验证 deploy/known_hosts。脚本仅获取提交对象，向 automation/upstream 追加一个文件树与 main 一致的触发提交，不执行仓库里的构建代码。密钥具有仓库写权限，应限制服务器管理权限，停用时可在仓库撤销该密钥。
+
+更新部署时将 deploy/ 和 scripts/release_feed.py 复制到服务器的临时目录，审核后在该目录运行 `sudo sh deploy/install.sh`。用 `systemctl list-timers dayline-watch.timer` 查看下次时间，用 `journalctl -u dayline-watch.service` 查看上次运行。停用时运行 `sudo systemctl disable --now dayline-watch.timer` 并停止正在运行的 dayline-watch.service。不要删除历史下载目录。

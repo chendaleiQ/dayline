@@ -14,7 +14,7 @@ import plugins
 CACHE = cores.DOWNLOADS
 BOGDY = plugins.BOGDY
 SOURCES = {
-    "vodka-win64.zip": "https://codex-reset.opentunnel.asia/vodka-updates/v1.0.11/",
+    "vodka-win64.zip": "https://github.com/skuza-oss/vodka/releases/download/v0.7.7/",
     "kovak-win64.zip": "https://github.com/Diegodevcpp/Kovak/releases/download/v1.3.0/",
 }
 for name in plugins.HASHES:
@@ -34,7 +34,9 @@ def download(url, path):
 
 def fetch(name, prefix, expected, check):
     path = CACHE / name
-    if not path.exists() and not check:
+    # Upstream reuses vodka-win64.zip and kovak-win64.zip across releases.
+    # Replace a stale cache only after the candidate matches its reviewed pin.
+    if not check and (not path.exists() or larpcity.digest(path) != expected):
         with tempfile.TemporaryDirectory(dir=CACHE) as work:
             temp = Path(work) / name
             if name == BOGDY:

@@ -14,6 +14,8 @@ use std::{
 };
 
 struct Running {
+    #[cfg(windows)]
+    _panel: Option<crate::bogdy_window::Companion>,
     child: Child,
     log: PathBuf,
     changes: PathBuf,
@@ -108,7 +110,26 @@ impl Session {
                 plan.skipped.join("、")
             ));
         }
+        #[cfg(windows)]
+        let panel = if plan.mirror.is_some() {
+            match crate::bogdy_window::Companion::open(
+                child.id(),
+                &plan.changes.with_file_name("menu.tsv"),
+                self.config.theme == "light",
+            ) {
+                Ok(handle) => Some(handle),
+                Err(error) => {
+                    self.messages
+                        .push(format!("Dayline 菜单不可用，保留原生 F10，{error:#}"));
+                    None
+                }
+            }
+        } else {
+            None
+        };
         self.playing = Some(Running {
+            #[cfg(windows)]
+            _panel: panel,
             child,
             log: plan.log,
             changes: plan.changes,
@@ -148,31 +169,47 @@ impl Session {
         };
         let exit = active.child.try_wait()?;
         let result = (|| -> Result<()> {
-            if let Some(mirror) = &active.mirror {
-                if exit.is_some_and(|s| s.success()) {
-                    let mut next = self.config.clone();
-                    if mirror.apply(&mut next)? {
-                        next.save(&self.host.home)?;
-                        self.config = next;
-                        self.revision += 1;
-                    }
-                }
-                return Ok(());
-            }
             let mut f = fs::File::open(&active.changes)?;
             f.seek(SeekFrom::Start(active.offset))?;
             let mut bytes = Vec::new();
             f.take(256 << 10).read_to_end(&mut bytes)?;
-            let Some(end) = bytes.iter().rposition(|&b| b == b'\n') else {
-                ensure!(bytes.len() < 256 << 10, "菜单同步文件异常");
+            let len = bytes
+                .iter()
+                .rposition(|&b| b == b'\n')
+                .map_or(0, |end| end + 1);
+            ensure!(len > 0 || bytes.len() < 256 << 10, "菜单同步文件异常");
+            let merge_native = active.mirror.is_some() && exit.is_some_and(|s| s.success());
+            if len == 0 && !merge_native {
                 return Ok(());
-            };
+            }
             let mut next = self.config.clone();
             let mut changed = false;
-            for line in String::from_utf8_lossy(&bytes[..=end]).lines() {
+            let mut controls = false;
+            for line in String::from_utf8_lossy(&bytes[..len]).lines() {
                 match model::apply_record(&mut next, &active.base, line) {
-                    Ok(ok) => changed |= ok,
+                    Ok(ok) => {
+                        changed |= ok;
+                        if let Some(mirror) = &mut active.mirror
+                            && let Some((id, _)) = line.split_once('\t')
+                        {
+                            mirror.protect(id);
+                            controls |= ok
+                                && model::catalog()
+                                    .iter()
+                                    .find(|r| r.id == id)
+                                    .and_then(|r| r.maps.get("bogdy"))
+                                    .is_some_and(|m| m.file == "controls");
+                        }
+                    }
                     Err(e) => self.messages.push(format!("已忽略无效菜单更改，{e}")),
+                }
+            }
+            if let Some(mirror) = &active.mirror {
+                if controls && exit.is_none() {
+                    mirror.sync_controls(&next)?;
+                }
+                if merge_native {
+                    changed |= mirror.apply(&mut next)?;
                 }
             }
             if changed {
@@ -180,7 +217,7 @@ impl Session {
                 self.config = next;
                 self.revision += 1;
             }
-            active.offset += end as u64 + 1;
+            active.offset += len as u64;
             Ok(())
         })();
         if let Some(status) = exit {

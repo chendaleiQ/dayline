@@ -21,12 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT.parent / "vodka-dual/dist/larpcity"
 BUILD = ROOT / "build"
 VERSION = "0.1.0"
-PORTABLE = "VODKA-Unified-Win64.zip"
-SETUP = "VODKA-Unified-Setup.exe"
-PRIVATE = "VODKA-Unified-NVIDIA-Local.zip"
+PORTABLE = "Dayline-Win64.zip"
+SETUP = "Dayline-Setup.exe"
+PRIVATE = "Dayline-NVIDIA-Local.zip"
 SUMS = "SHA256SUMS.txt"
 OUTPUTS = (PORTABLE, SETUP, PRIVATE)
-ROOT_FILES = {"vodka-unified.exe", "WebView2Loader.dll", "LICENSE", "README.md", "THIRD-PARTY.md"}
+ROOT_FILES = {"dayline.exe", "WebView2Loader.dll", "LICENSE", "README.md", "THIRD-PARTY.md"}
 CORES = {
     "vodka": "vodka.exe", "kovak": "kovak.exe",
     "larp": "bin/larp.exe", "bogdy": "victory-amd.exe",
@@ -110,7 +110,7 @@ def safe_file(name, local):
                 or (name.startswith("plugins/") and name.endswith("/themes/keys.json")),
                 f"Private JSON: {name}")
     elif ext == ".exe":
-        require(name in {"vodka-unified.exe", "cores/larp/bin/larp-amd.exe"}
+        require(name in {"dayline.exe", "cores/larp/bin/larp-amd.exe"}
                 or name in {f"cores/{core}/{exe}" for core, exe in CORES.items()},
                 f"Unexpected executable: {name}")
     else:

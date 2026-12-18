@@ -10,6 +10,8 @@ BUILD = ROOT / 'build'
 OUT = BUILD / 'payload'
 PLUGINS = OUT / 'plugins'
 BOGDY = 'victory-bogdy-v2.6.0-windows-x64-x86-64-v3.zip'
+BOGDY_COMMIT = '15b36804'
+BOGDY_EXE_SHA256 = '8c6a7cb6ed12abf28eaeeb76273eddf9e7939765c4cc6cdb3addc8f69da16e4c'
 HASHES = {
     BOGDY: '39dfd057279f78d2184d2d18f9f8643fd68af7bb7513c41a2aa6b3a80ac99b2a',
     'Kerosene-0.13.5-alpha-larp.zip': '4b45ec4afcd5e666e7fafe6f1897ec344801c5c8ebd1540f3af5f7274aa3d30e',
@@ -36,6 +38,11 @@ def put(root, path, data):
 
 def stage():
     with verified(BOGDY) as z:
+        manifest = json.loads(z.read("build-info.json").decode("utf-8-sig"))
+        if (manifest.get("commit") != BOGDY_COMMIT or manifest.get("profile") != "amd"
+                or manifest.get("sha256", "").lower() != BOGDY_EXE_SHA256
+                or sha256(z.read("victory-amd.exe")).hexdigest() != BOGDY_EXE_SHA256):
+            raise ValueError("Bogdy engine metadata or binary does not match the pinned build")
         for name in z.namelist():
             if name.endswith('/'):
                 continue

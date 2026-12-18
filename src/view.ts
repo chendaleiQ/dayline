@@ -1,3 +1,4 @@
+import sunrise from './dayline.svg?raw'
 import { escapeHtml as e, icon, type Icon } from './icons'
 import { matches, requiresTrainer, splitKeys, supported, trainers, valuesOf, type Bootstrap, type Setting, type Status } from './model'
 
@@ -219,7 +220,7 @@ export function render(view: View) {
   const light = config.theme === 'light'
   const shortcuts = view.pad ? 'LB / RB 切页　A 确认　B 返回' : 'Ctrl 1 – 6 切换页面'
   return `<aside>
-    <div class="brand"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M0 3h10l7 14L28 3h11L16 31Z" fill="currentColor"/><path d="M14 3h9l-5.5 7Z" fill="currentColor"/></svg><b>VODKA</b></div>
+    <div class="brand" role="img" aria-label="Dayline">${sunrise}<b>DAYLINE</b></div>
     <nav aria-label="主导航">${tabs.map(([id, title]) => `<button data-tab="${id}" title="${title}" aria-current="${view.tab === id ? 'page' : 'false'}">${icon(id)}<span>${title}</span></button>`).join('')}</nav>
     <div class="foot">${button('theme', light ? '深色模式' : '浅色模式', light ? 'moon' : 'sun', running, 'plain')}
     <small>${shortcuts}</small></div>
@@ -233,7 +234,7 @@ export function render(view: View) {
         ${cores.map(c => `<button data-core="${e(c.id)}" title="${e(c.name + ' ' + c.version)}" aria-pressed="${c.id === config.core}"
           ${running || !c.available ? 'disabled' : ''}>${e(c.name)}${c.available ? '' : ' · 未安装'}</button>`).join('')}
       </div>${button('import', '添加本地核心', 'plus', running, 'square plain')}</div>
-      <div class="launch"><small title="${e(core?.name + ' ' + core?.version)}">${core?.base === 'bogdy' ? '仅支持 AMD · 原生 F10' : core?.id.startsWith('local-') ? '本地核心 · 自带菜单' : running ? '运行中' : e(core?.version)}</small>
+      <div class="launch"><small title="${e(core?.name + ' ' + core?.version)}">${core?.base === 'bogdy' ? '仅支持 AMD · Dayline F10' : core?.id.startsWith('local-') ? '本地核心 · 自带菜单' : running ? '运行中' : e(core?.version)}</small>
       ${button(running ? 'stop' : 'play', running ? '停止游戏' : '开始游戏', running ? 'stop' : 'play',
         !running && !core?.available, running ? 'stop' : 'primary')}</div>
     </footer>

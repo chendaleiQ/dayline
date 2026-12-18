@@ -501,3 +501,63 @@ exit {code}
     }
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn bogdy_companion_updates_bindings_and_preserves_confirmed_choices_on_exit() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir()?;
+    let h = host(temp.path(), true)?;
+    let mut c = config(temp.path())?;
+    c.core = "bogdy".into();
+    let core = h.core(&c)?;
+    let exe = &core.path;
+    let mut session = Session::new(h)?;
+    // The stand-in engine can only observe the new binding after the launcher
+    // synchronizes the journal. It then writes back an older graphics setting.
+    fs::write(
+        exe,
+        r#"#!/bin/sh
+n=0
+until grep -q 'X = Mouse4' "$BOGDY_MNK_BINDINGS"; do
+    n=$((n+1))
+    if [ "$n" -gt 130 ]; then exit 5; fi
+    sleep .02
+done
+printf '\nresolution=1280x720\nframe_rate=30\n' >> "$BOGDY_DATA_DIR/7952987A/settings.ini"
+"#,
+    )?;
+    fs::set_permissions(exe, fs::Permissions::from_mode(0o755))?;
+    session.play(c)?;
+    let resolution = model::catalog()
+        .iter()
+        .find(|r| r.id == "resolution")
+        .unwrap();
+    let pos = resolution
+        .choices
+        .iter()
+        .position(|r| r.value == "2560x1440")
+        .unwrap();
+    fs::write(
+        core.instance(&session.host.home).join("changes.tsv"),
+        format!("resolution\t{pos}\ncontrol.jump\tkey\tMouse4\n"),
+    )?;
+    for _ in 0..320 {
+        session.poll()?;
+        if !session.running() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(!session.running());
+    let saved = Config::load(&session.host.home)?;
+    assert_eq!(saved.values()["resolution"], "2560x1440");
+    assert_eq!(saved.values()["frame_rate"], "30");
+    assert_eq!(saved.values()["control.jump"], "Mouse4");
+    let next = engine::prepare(&session.host, &saved)?;
+    assert_eq!(
+        env(&next.cmd, "BOGDY_RESOLUTION").as_deref(),
+        Some("2560x1440")
+    );
+    Ok(())
+}

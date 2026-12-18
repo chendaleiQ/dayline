@@ -1,0 +1,100 @@
+name: Dayline upstream compatibility
+on:
+  push:
+    branches: [automation/upstream]
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Verify the pinned build even without an update
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: dayline-upstream
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.refresh.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s tests -p 'test_*.py'
+      - id: refresh
+        env:
+          DAYLINE_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          status=0
+          sh scripts/refresh.sh || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+          test -s build/upstream.json
+          test -f build/update.patch
+          if [ -s build/update.patch ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-inputs
+          path: |
+            build/upstream.json
+            build/update.patch
+          retention-days: 14
+      - name: Flag any unavailable or changed release format
+        if: steps.refresh.outputs.status == '2'
+        run: exit 2
+  candidate:
+    needs: check
+    if: |
+      !cancelled() && (needs.check.outputs.changed == 'true' || (inputs.rebuild && needs.check.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-inputs
+          path: build
+      - name: Apply only the validated version changes to this disposable checkout
+        run: |
+          if [ -s build/update.patch ]; then
+            git apply --check build/update.patch
+            git apply build/update.patch
+          fi
+          git diff --binary HEAD -- . ':(exclude)catalog.json' > "$RUNNER_TEMP/expected.diff"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare the Windows cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis 7zip
+          npm install -g pnpm@10
+          rustup toolchain install 1.98.1 --profile minimal --target x86_64-pc-windows-gnu
+          rustup default 1.98.1
+          url=https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz
+          curl -fsSL --proto '=https' --retry 3 "$url" -o "$RUNNER_TEMP/cross.tar.xz"
+          echo "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  $RUNNER_TEMP/cross.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/mingw"
+          tar -xf "$RUNNER_TEMP/cross.tar.xz" --strip-components=1 -C "$RUNNER_TEMP/mingw"
+          echo "LLVM_MINGW=$RUNNER_TEMP/mingw" >> "$GITHUB_ENV"
+      - name: Compile adapters and exercise the new engines, menus and packages
+        run: |
+          sh scripts/release.sh
+          python3 -B scripts/package.py --verify
+          git diff --check HEAD
+          git diff --binary HEAD -- . ':(exclude)catalog.json' | cmp - "$RUNNER_TEMP/expected.diff"
+          git diff --binary HEAD -- . > build/verified.patch
+      # Upstream executables, private runtimes and game files are never published.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-changes
+          path: |
+            build/verified.patch
+            build/release/SHA256SUMS.txt
+          retention-days: 14
