@@ -169,7 +169,7 @@ fn game_session() {
     s.menu.open = true;
     unified::show(&mut s);
     let groups = ["显示", "画质", "镜头", "操作", "键位"];
-    for (i, count) in [5, 7, 3, 5, 6].into_iter().enumerate() {
+    for (i, count) in [5, 7, 3, 5, 7].into_iter().enumerate() {
         let page = panel();
         let tabs: Vec<_> = page.rows[0].spans.iter().skip(1).map(|s|s.text.as_str()).collect();
         assert_eq!(tabs, groups);
@@ -185,6 +185,18 @@ fn game_session() {
                 data.extend_from_slice(pic.pixels.as_flattened());
                 fs::write(std::path::Path::new(&dir).join(name), data).unwrap();
             }
+        }
+        if groups[i] == "键位" {
+            assert_eq!(page.rows[3].spans[1].text, "Mouse1");
+            assert_eq!(page.rows[4].spans[1].text, "Mouse2");
+            let mut views = std::collections::HashSet::new();
+            for button in 1..=5 {
+                let mut example = panel();
+                example.rows[3].spans[1].text = format!("Mouse{button}, G");
+                assert!(views.insert(overlay::render(&example, 1280, 720).pixels));
+            }
+            for _ in 0..7 { press(&mut s, DOWN); }
+            assert!(panel().rows[1].spans[1].text.contains("8 / 8"));
         }
         press(&mut s, NEXT_PAGE);
     }

@@ -158,7 +158,16 @@ impl Config {
             );
             for (id, value) in values {
                 if let Some(item) = catalog().iter().find(|r| &r.id == id) {
-                    ensure!(item.valid(value), "{} 的值无效", item.label);
+                    // Old profiles may contain choices unique to a retired core.
+                    // Preserve them like unknown rows. Native mappings still
+                    // reject unsupported values and never pass them to engines.
+                    let retired = matches!(
+                        (id.as_str(), value.as_str()),
+                        ("frame_rate", "120" | "unlimited")
+                            | ("resolution", "3840x1600" | "2560x1080")
+                            | ("ultrawide" | "hdr", "auto")
+                    );
+                    ensure!(retired || item.valid(value), "{} 的值无效", item.label);
                 }
             }
         }
@@ -169,7 +178,7 @@ impl Config {
         );
         let enabled = |key: &str| self.plugins.get(key).copied().unwrap_or(key == "kerosene");
         ensure!(
-            ["kerosene", "vicemenu", "bogdymenu"]
+            ["kerosene", "vicemenu"]
                 .into_iter()
                 .filter(|key| enabled(key))
                 .count()
@@ -250,10 +259,11 @@ pub fn menu(dir: &Path, base: &str, profile: &Values) -> Result<PathBuf> {
         descriptions.push_str(&format!("{id}\t{}\n", clean(&item.description)));
         if item.kind == "key" {
             rows.push('\t');
-            rows.push_str(if current.is_empty() {
+            let active = item.raw(base, current).unwrap_or("none");
+            rows.push_str(if active == "none" {
                 "未绑定"
             } else {
-                current
+                active
             });
         } else {
             for choice in &item.choices {
@@ -282,16 +292,33 @@ pub fn apply_record(config: &mut Config, base: &str, record: &str) -> Result<boo
         .find_map(|(_, item)| (item.id == id).then_some(item))
         .context("未知菜单项")?;
     let value = if item.kind == "key" {
-        entry.strip_prefix("key\t").context("无效按键")?
+        let token = entry.strip_prefix("key\t").context("无效按键")?;
+        ensure!(!token.contains(','), "一次只能录入一个按键");
+        // F10 on a single-key core only shows and edits the first key.
+        // Keep hidden alternatives for other cores unless explicitly cleared.
+        let mut keys = token.to_owned();
+        if !token.is_empty() && item.maps.get(base).is_some_and(|m| m.single) {
+            let current = item.value(config.values());
+            if item.raw(base, current) == Some(token) {
+                return Ok(false);
+            }
+            for other in current.split(',').skip(1).map(str::trim) {
+                if !other.eq_ignore_ascii_case(token) {
+                    keys.push_str(", ");
+                    keys.push_str(other);
+                }
+            }
+        }
+        keys
     } else {
-        &item
-            .choices
+        item.choices
             .get(entry.parse::<usize>()?)
             .context("未知菜单值")?
             .value
+            .clone()
     };
     ensure!(
-        item.valid(value) && item.raw(base, value).is_some(),
+        item.valid(&value) && item.raw(base, &value).is_some(),
         "当前核心不支持这项更改"
     );
     let profile = config
@@ -304,7 +331,7 @@ pub fn apply_record(config: &mut Config, base: &str, record: &str) -> Result<boo
     if value == item.default {
         profile.remove(id);
     } else {
-        profile.insert(id.into(), value.into());
+        profile.insert(id.into(), value);
     }
     Ok(true)
 }

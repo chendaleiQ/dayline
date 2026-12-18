@@ -83,8 +83,10 @@ def input_data():
     keys = {k: (label, about, '' if val == 'none' else val)
             for k, label, about, val in re.findall(
                 r'key: "(\w+)",\s*aliases: &\[[^\]]*\],\s*label: "(.*?)",\s*about: "(.*?)",\s*default_text: "(.*?)",', controls)}
+    ini_only = re.findall(r'"(\w+)"', between(mouse, 'pub(crate) const INI_ONLY_BINDINGS:', '];'))
     assert (len(actions), len(single), len(keys)) == (39, 11, 45), (len(actions), len(single), len(keys))
-    return actions, single, keys
+    assert set(ini_only) == set(LARP_AUXILIARY) and keys.keys().isdisjoint(ini_only), ini_only
+    return actions, single, keys, ini_only
 
 WORDS = {
     'max': '最高', 'sdl': 'SDL', 'hardware': '硬件', 'lite': '轻量',
@@ -161,13 +163,13 @@ ABOUT = {
 }
 GROUP_KEYS = {
     '显示': 'console resolution display_mode frame_rate vsync sync_interval allow_tearing ultrawide stretch hdr hdr_peak_brightness hdr_brightness hdr_black_level hdr_paper_white gamma exposure',
-    '画质': 'graphics_quality_preset fps_mode texture_detail anisotropy host_ray_tracing ray_tracing draw_scale crowd_density traffic_density texture_quality directional_shadow_quality local_shadow_quality lighting_quality global_illumination_quality reflection_quality water_quality volumetrics_quality mirror_quality particle_quality tessellation subsurface_scatter_quality taa scaling_mode mip_bias',
-    '超分与帧生成': 'upscaler fsr_version upscaler_mode upscaler_sharpening upscaler_sharpener ray_reconstruction frame_generation frame_generator fsr_hudless fg_backend mfg_unlocker reflex antilag2 antilag2_max_fps frame_warp frame_warp_reach dlss_preset dlss_int8 neural_rendering neural_rendering_scale',
+    '画质': 'graphics_quality_preset texture_detail draw_scale crowd_density traffic_density texture_quality directional_shadow_quality local_shadow_quality lighting_quality global_illumination_quality reflection_quality water_quality volumetrics_quality mirror_quality particle_quality tessellation subsurface_scatter_quality taa scaling_mode mip_bias',
+    '超分与帧生成': 'upscaler upscaler_mode upscaler_sharpening upscaler_sharpener ray_reconstruction frame_generation frame_generator fg_backend mfg_unlocker reflex antilag2 frame_warp frame_warp_reach dlss_preset dlss_int8 neural_rendering neural_rendering_scale',
     '镜头与特效': 'first_person first_person_fov fov_first_vehicle fov_third_on_foot fov_third_vehicle motion_blur motion_blur_limit motion_blur_scale depth_of_field vignette aim_vignette dark_edges heat_haze film_grain lens_flares weather_fix rain_fix',
-    '手柄': 'controls prompts ds_triggers ds_trigger_strength ds_strength_left ds_strength_right ds_lightbar ds_haptics haptics_gain left_stick_sensitivity left_stick_curve right_stick_sensitivity right_stick_curve ds_input',
+    '手柄': 'controls prompts ds_triggers ds_trigger_strength ds_lightbar ds_haptics haptics_gain left_stick_sensitivity left_stick_curve right_stick_sensitivity right_stick_curve ds_input',
     '键鼠设置': 'enabled sensitivity native_aim aim_sensitivity invert_y wheel_invert menu_mouse keyboard_driving vehicle_auto_center native_actions auto_pad_layout wheel_weapon_switch sprint_mode ads_sensitivity lmb_melee walk_scale soft_trigger_scale smooth_steering wheel_phone_back wheel_radial_panels flight_mouse stick_drag_range',
-    '菜单': 'language game_language hud_placement hud_scale perf_overlay panel_scale panel_corner panel_opacity panel_color panel_small_detail perf_alerts advisor hide_pipeline_banner discord_presence',
-    '性能与内存': 'stream_budget card_budget vram_target kept_mips_mb inflate_cache_mb dstorage_cache_gb subrender_workers preload_threads keep_graphics_pipelines lazy_pipelines async_compute gpu_crash_diagnostics nvapi_cvv',
+    '菜单': 'language game_language hud_placement hud_scale perf_overlay panel_scale panel_corner panel_opacity panel_color panel_small_detail perf_alerts advisor hide_pipeline_banner',
+    '性能与内存': 'stream_budget card_budget kept_mips_mb inflate_cache_mb dstorage_cache_gb subrender_workers preload_threads keep_graphics_pipelines lazy_pipelines async_compute gpu_crash_diagnostics nvapi_cvv',
 }
 INDEX = {k: (group, i) for group, keys in GROUP_KEYS.items() for i, k in enumerate(keys.split())}
 BINARY = set('ds_triggers ds_haptics mfg_unlocker advisor panel_small_detail stretch vehicle_auto_center enabled keyboard_driving invert_y wheel_invert'.split())
@@ -182,7 +184,7 @@ def title(key, value):
         return value + ' GB'
     if key == 'haptics_gain':
         return value + ' dB'
-    if key in {'panel_opacity', 'vram_target'}:
+    if key == 'panel_opacity':
         return value + '%'
     if key == 'perf_overlay':
         return {'0': '关闭', 'mini': '小型', '1': '完整'}[value]
@@ -198,9 +200,7 @@ def title(key, value):
         return value + ' ms'
     if key in ('sensitivity', 'ads_sensitivity'):
         return value + '×'
-    if key == 'frame_rate' and value == 'unlimited':
-        return '不限帧（目标 240 FPS）'
-    if key in ('frame_rate', 'antilag2_max_fps') and value.isdigit():
+    if key == 'frame_rate' and value.isdigit():
         return value + ' FPS'
     return WORDS.get(value, value)
 
@@ -375,8 +375,19 @@ BINDINGS = {
 }
 
 
+# LARP's build_bindings reads these additional keys from controls.ini. They
+# emit the same pad buttons as existing actions, without context filtering.
+LARP_AUXILIARY = {
+    'melee': ('近战（附加键）', '按下手柄 X，和跳跃键相同。实际动作取决于游戏内的手柄布局和场景。'),
+    'confirm': ('确认（附加键）', '按下手柄 A。在菜单中确认，游戏中也会触发奔跑键的动作。'),
+    'cancel': ('取消（附加键）', '按下手柄 B。在菜单中返回，游戏中也会触发装弹键的动作。'),
+    'pause': ('暂停（附加键）', '按下手柄 Menu，和暂停菜单键相同。'),
+    'map': ('地图（附加键）', '按下手柄 View，和地图 / 视角键相同。'),
+}
+
+
 def bindings(model, tr):
-    actions, single, keys = input_data()
+    actions, single, keys, ini_only = input_data()
     assert set(actions) == set(BINDINGS)
     for action, (other, label) in BINDINGS.items():
         uid = 'control.auto_sprint' if action == 'Sprint' else 'control.' + (other or re.sub(r'(?<!^)(?=[A-Z])', '_', action).lower())
@@ -408,6 +419,14 @@ def bindings(model, tr):
         }.get(key) or tr[about]
         model[uid] = dict(id=uid, label=tr[label], group='键位', description=description, kind='key',
                           default=default, choices=[], larp=dict(file='controls', key=key, single=False))
+    # Keep Dayline's existing defaults, including Enter and Backspace on the
+    # shared A/B rows. Explicit "none" suppresses LARP's implicit shortcuts.
+    for key in ini_only:
+        uid = 'control.' + key
+        assert uid not in model
+        label, description = LARP_AUXILIARY[key]
+        model[uid] = dict(id=uid, label=label, group='键位', description=description, kind='key',
+                          default='', choices=[], larp=dict(file='controls', key=key, single=False))
 
 
 def kovak(model, data):
@@ -449,22 +468,17 @@ def catalog():
     engine(model)
     bindings(model, tr)
     kovak(model, data)
-    if __package__:
-        from .catalog_bogdy import add_bogdy
-    else:
-        from catalog_bogdy import add_bogdy
-    add_bogdy(model)
     attach(model['ds_input'], 'larp', 'env', 'LARP_DS_SDL', {'default':'default','sdl':'1','native':'0'})
     for key in ('frame_rate', 'sensitivity', 'panel_opacity', 'haptics_gain'):
         choices = model[key]['choices']
-        choices[1:] = sorted(choices[1:], key=lambda c: float('inf') if c['value'] == 'unlimited' else float(c['value']))
+        choices[1:] = sorted(choices[1:], key=lambda c: float(c['value']))
     sizes = model['resolution']['choices']
     sizes[1:] = sorted(sizes[1:], key=lambda c: tuple(map(int, c['value'].split('x'))), reverse=True)
     presets = model['dlss_preset']['choices']
     presets[1:] = sorted(presets[1:], key=lambda c: c['value'], reverse=True)
     result = sorted(model.values(), key=lambda r: (GROUPS.index(r['group']), INDEX.get(r['id'], ('', 999))[1]))
     for row in result:
-        for core in ('vodka', 'larp', 'kovak', 'bogdy'):
+        for core in ('vodka', 'larp', 'kovak'):
             if core not in row or row['kind'] == 'key':
                 continue
             values = row[core]['values']
@@ -477,4 +491,4 @@ def catalog():
 if __name__ == '__main__':
     rows = catalog()
     (ROOT / 'catalog.json').write_bytes((json.dumps(rows, ensure_ascii=False, indent=2) + '\n').encode())
-    print(len(rows), 'items,', {k: sum(k in r for r in rows) for k in ('vodka', 'larp', 'kovak', 'bogdy')})
+    print(len(rows), 'items,', {k: sum(k in r for r in rows) for k in ('vodka', 'larp', 'kovak')})

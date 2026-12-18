@@ -1,5 +1,5 @@
 export type Values = Record<string, string>
-export type Base = 'vodka' | 'larp' | 'kovak' | 'bogdy'
+export type Base = 'vodka' | 'larp' | 'kovak'
 export interface Mapping {
   file: string
   key: string
@@ -17,7 +17,6 @@ export interface Setting {
   vodka?: Mapping
   larp?: Mapping
   kovak?: Mapping
-  bogdy?: Mapping
 }
 export interface Config {
   core: string
@@ -41,6 +40,7 @@ export interface Bootstrap {
   config: Config
   cores: Core[]
   dataDir: string
+  previousSaves?: string[]
   modsDir: string
   plugins: {id: string; name: string; description: string; version: string; compatible: boolean; enabled: boolean}[]
 }
@@ -122,7 +122,7 @@ export function editProfile(config: Config, action: 'copy' | 'rename' | 'delete'
   if (action !== 'copy') delete config.profiles[previous]
 }
 
-export const trainers = new Set(['kerosene', 'vicemenu', 'bogdymenu'])
+export const trainers = new Set(['kerosene', 'vicemenu'])
 export const requiresTrainer = new Map([['chaos', 'kerosene'], ['garage', 'vicemenu']])
 
 export function togglePlugin(config: Config, plugins: Bootstrap['plugins'], id: string) {
@@ -152,8 +152,8 @@ export function togglePlugin(config: Config, plugins: Bootstrap['plugins'], id: 
   config.plugins[id] = enable
 }
 
-export function matches(def: Setting, query: string) {
-  const content = [def.id, def.label, def.group, def.description, ...def.choices.map(o => o.label)].join(' ').toLowerCase()
+export function matches(def: Setting, query: string, description = def.description) {
+  const content = [def.id, def.label, def.group, description, ...def.choices.map(o => o.label)].join(' ').toLowerCase()
   return query.trim().toLowerCase().split(/\s+/).every(word => content.includes(word))
 }
 
@@ -162,7 +162,7 @@ const named: Values = {
   ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl',
   AltLeft: 'Alt', AltRight: 'Alt', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down',
   NumpadEnter: 'Enter', NumpadMultiply: '0x6A', NumpadAdd: '0x6B', NumpadSubtract: '0x6D',
-  NumpadDecimal: '0x6E', NumpadDivide: '0x6F', PageUp: '0x21', PageDown: '0x22', Insert: '0x2D',
+  NumpadDecimal: '0x6E', NumpadDivide: '0x6F', PageUp: '0x21', PageDown: '0x22', Insert: '0x2D', Delete: '0x2E',
   Home: '0x24', End: '0x23', Semicolon: '0xBA', Equal: '0xBB', Comma: '0xBC', Minus: '0xBD',
   Period: '0xBE', Slash: '0xBF', Backquote: '0xC0', BracketLeft: '0xDB', Backslash: '0xDC',
   BracketRight: '0xDD', Quote: '0xDE',
@@ -177,14 +177,44 @@ export function keyName(code: string, key: string) {
   return named[code]
 }
 
+// Native menus can save Windows virtual-key codes. Use the name for display and comparison only.
+const virtual: Record<number, string> = {
+  1: 'Mouse1', 2: 'Mouse2', 4: 'Mouse3', 5: 'Mouse4', 6: 'Mouse5',
+  8: 'Backspace', 9: 'Tab', 13: 'Enter', 16: 'Shift', 17: 'Ctrl', 18: 'Alt', 20: 'CapsLock',
+  27: 'Esc', 32: 'Space', 33: 'Page Up', 34: 'Page Down', 35: 'End', 36: 'Home',
+  37: 'Left', 38: 'Up', 39: 'Right', 40: 'Down', 45: 'Insert', 46: 'Delete',
+  0x6A: '小键盘 *', 0x6B: '小键盘 +', 0x6D: '小键盘 -', 0x6E: '小键盘 .', 0x6F: '小键盘 /',
+  0xA0: '左 Shift', 0xA1: '右 Shift', 0xA2: '左 Ctrl', 0xA3: '右 Ctrl', 0xA4: '左 Alt', 0xA5: '右 Alt',
+  0xBA: ';', 0xBB: '=', 0xBC: ',', 0xBD: '-', 0xBE: '.', 0xBF: '/', 0xC0: '`',
+  0xDB: '[', 0xDC: '\\', 0xDD: ']', 0xDE: "'",
+}
+
+export function decodeKey(token: string) {
+  if (!/^0x[0-9a-f]{2}$/i.test(token)) return token
+  const vk = Number(token)
+  if (vk >= 0x60 && vk <= 0x69) return '小键盘 ' + (vk - 0x60)
+  if (vk >= 0x70 && vk <= 0x87) return 'F' + (vk - 0x6F)
+  if ((vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90)) return String.fromCharCode(vk)
+  return virtual[vk] ?? token
+}
+
 export function splitKeys(value: string) {
   return value.split(',').map(k => k.trim()).filter(Boolean)
 }
 
 export function replaceBinding(value: string, index: number, token: string, single: boolean) {
-  if (single && token) return token
   const keys = splitKeys(value)
+  // A single-key core can only bind slot zero. Removing a visible key still
+  // targets its own slot, so removing the first promotes the next one.
+  if (index < 0 || index > keys.length || (single && token && index !== 0)) return value
   if (token) keys[index] = token
   else keys.splice(index, 1)
-  return [...new Set(keys)].join(',')
+  const seen = new Set<string>()
+  const unique = keys.filter(key => {
+    const id = decodeKey(key).toLowerCase()
+    if (seen.has(id)) return false
+    seen.add(id)
+    return true
+  })
+  return unique.join(value.includes(', ') ? ', ' : ',')
 }

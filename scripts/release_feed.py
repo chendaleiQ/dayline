@@ -10,7 +10,6 @@ REPOS = {
     'vodka': 'https://github.com/skuza-oss/vodka',
     'larp': 'https://git.larpcity.xyz/larpcity/larp',
     'kovak': 'https://github.com/Diegodevcpp/Kovak',
-    'bogdy': 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy',
     'kerosene': 'https://github.com/ACDevkit/Kerosene',
     'vicehook': 'https://github.com/0x000NULL/vicehook',
 }

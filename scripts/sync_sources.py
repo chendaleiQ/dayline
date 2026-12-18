@@ -3,8 +3,7 @@
 No downloads, builds, imports of project code, or changes to the working tree.
 Archive hashes become build-time checks in fetch.py. Supply independent pins via
 --trusted pins.json, e.g. {"kovak":{"tag":"v1.4.0","sha256":{"kovak-win64.zip":"..."}}}.
-Only missing digests may be supplied, never conflicting ones. For Bogdy pin the
-combined ZIP and victory-amd.exe. Exit 2 means blocked components were omitted,
+Only missing digests may be supplied, never conflicting ones. Exit 2 means blocked components were omitted,
 1 means invalid input, 0 means all components current or proposed.
 """
 import argparse
@@ -110,16 +109,7 @@ def propose(files, key, item, trusted):
         asset = assets.pop(name)
         if variant:
             require(asset['variant'] == variant, 'unexpected GPU variant')
-        if key == 'bogdy':
-            require(asset['url'] is None, 'expected a split ZIP')
-            parts = asset['parts']
-            require(len(parts) == 4, 'expected four Bogdy parts')
-            for i, part in enumerate(parts, 1):
-                expected = f'{name}.{i:03d}'
-                digest(expected, part['sha256'])
-                require(part['name'] == expected and part['url'] == after + expected, 'unexpected Bogdy part')
-        else:
-            require(asset['url'] == after + name, f'unexpected URL for {name}')
+        require(asset['url'] == after + name, f'unexpected URL for {name}')
         start, previous = capture(files, path, '(' + re.escape(marker) + r"\s*)'([a-f0-9]{64})'")
         sha = digest(name, asset['sha256'])
         # Multiple archives may intentionally have the same digest.
@@ -133,7 +123,6 @@ def propose(files, key, item, trusted):
 
     if key in ('vodka', 'larp', 'kovak'):
         revision(files, key, item)
-    if key in ('vodka', 'larp', 'kovak', 'bogdy'):
         engine_version(old, new)
     if key == 'larp':
         replace(files, LARP, f"VERSION = '{old}'", f"VERSION = '{new}'")
@@ -151,9 +140,8 @@ def propose(files, key, item, trusted):
     elif key == 'kovak':
         archive(CORES, "'kovak':", 'kovak-win64.zip')
     elif key == 'kerosene':
-        for suffix in ('larp', 'victory-darner'):
-            archive(PLUGINS, f"'Kerosene-{old}-{suffix}.zip':", f'Kerosene-{new}-{suffix}.zip')
-        replace(files, PLUGINS, f'Kerosene-{old}-', f'Kerosene-{new}-', 3)
+        archive(PLUGINS, f"'Kerosene-{old}-larp.zip':", f'Kerosene-{new}-larp.zip')
+        replace(files, PLUGINS, f'Kerosene-{old}-', f'Kerosene-{new}-', 2)
         plugin_version(key, old, new)
         replace(files, CREDITS, f'[Kerosene {old}]', f'[Kerosene {new}]')
     elif key == 'vicehook':
@@ -170,29 +158,10 @@ def propose(files, key, item, trusted):
         replace(files, PLUGINS, f'garage-{garage}.zip', filename, 2)
         plugin_version('garage', garage, match[1])
         replace(files, CREDITS, f'Garage {garage}', f'Garage {match[1]}')
-    elif key == 'bogdy':
-        archive(PLUGINS, 'BOGDY:', f'victory-bogdy-{tag}-windows-x64-x86-64-v3.zip')
-        replace(files, PLUGINS, f'victory-bogdy-{pin}-', f'victory-bogdy-{tag}-')
-        plugin_version('bogdymenu', '随核心 ' + old, '随核心 ' + new)
-        commit = checked_hex(item['commit'], 40 if len(item['commit']) == 40 else 8, 'Bogdy build commit')
-        exe = digest('victory-amd.exe', item['exe_sha256'])
-        previous = capture(files, PLUGINS, r"""^BOGDY_COMMIT = ['"]([a-f0-9]{8}|[a-f0-9]{40})['"]""")
-        previous_exe = capture(files, PLUGINS, r"""^BOGDY_EXE_SHA256 = ['"]([a-f0-9]{64})['"]""")
-        replace(files, PLUGINS, previous, commit)
-        for path in (PLUGINS, 'scripts/catalog_bogdy.py', 'src-tauri/src/tests.rs'):
-            replace(files, path, previous_exe, exe)
-        replace(files, 'scripts/catalog_bogdy.py', f'Bogdy {pin}', f'Bogdy {tag}')
-        files['scripts/catalog_bogdy.py'] = files['scripts/catalog_bogdy.py'].replace(
-            'Checked against the release\'s settings table', 'Recheck against the release\'s settings table')
-        files['README.md'] = files['README.md'].replace(
-            f'公开源码标签与发行程序的 {previous} 提交不符', f'发行程序标注的提交为 {previous}')
-        if previous in files['README.md']:
-            replace(files, 'README.md', previous, commit)
     require(not assets, f'unexpected assets: {list(assets)}')
 
 
-INPUTS = (CORES, FETCH, PLUGINS, LARP, RUST, ENGINES, CREDITS, 'README.md',
-          'scripts/catalog_bogdy.py', 'src-tauri/src/tests.rs')
+INPUTS = (CORES, FETCH, PLUGINS, LARP, RUST, ENGINES, CREDITS, 'README.md')
 
 
 def generate(root, report, trusted):

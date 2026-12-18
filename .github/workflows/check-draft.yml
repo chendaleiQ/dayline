@@ -6,6 +6,10 @@ on:
         type: boolean
         description: Exercise the signed public update using the actual Windows helper
         default: false
+      previous:
+        type: string
+        description: Optional previous release for a live cross-version upgrade
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -20,16 +24,28 @@ jobs:
       - name: Retrieve the private candidate for this version
         shell: pwsh
         env:
+          PREVIOUS: ${{ inputs.previous }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = 'v' + (Get-Content -Raw package.json | ConvertFrom-Json).version
-          gh release download $tag --pattern Dayline-Win64.zip --pattern Dayline-Setup.exe --pattern SHA256SUMS.txt --dir release
-          if ($LASTEXITCODE -ne 0) { throw 'Release unavailable' }
-          foreach ($name in @('Dayline-Setup.exe','Dayline-Win64.zip')) {
-            $sha = (Get-FileHash "release/$name").Hash.ToLower()
-            if ("$sha  $name" -notin (Get-Content release/SHA256SUMS.txt)) { throw 'Release hash mismatch' }
+          function Download-Build([string]$version, [string]$out) {
+            if ($version -notmatch '^v[0-9]+[.][0-9]+[.][0-9]+$') { throw 'Invalid release tag' }
+            gh release download $version --pattern Dayline-Win64.zip --pattern Dayline-Setup.exe --pattern SHA256SUMS.txt --dir $out
+            if ($LASTEXITCODE -ne 0) { throw 'Release unavailable' }
+            foreach ($name in @('Dayline-Setup.exe','Dayline-Win64.zip')) {
+              $sha = (Get-FileHash "$out/$name").Hash.ToLower()
+              if ("$sha  $name" -notin (Get-Content "$out/SHA256SUMS.txt")) { throw 'Release hash mismatch' }
+            }
           }
+          Download-Build $tag 'release'
+          if ($env:PREVIOUS) { Download-Build $env:PREVIOUS 'previous' }
       - if: inputs.live
         run: ./scripts/check-live.ps1 -Directory release
       - if: inputs.live == false
         run: ./scripts/check-install.ps1 -Directory release
+      - name: Test the custom title bar with Windows UI Automation
+        if: inputs.live == false
+        run: |
+          Set-Content -LiteralPath "$env:LOCALAPPDATA/Dayline/auto-update" -Value 'false' -NoNewline
+          Set-Content -LiteralPath "$env:LOCALAPPDATA/Dayline/config.json" -Value '{"core":"bogdy","plugins":{"kerosene":false,"bogdymenu":true}}' -NoNewline
+          ./scripts/check-window.ps1 -App "$env:RUNNER_TEMP/portable/dayline.exe"

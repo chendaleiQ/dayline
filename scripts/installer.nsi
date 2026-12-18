@@ -22,7 +22,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Dayline"
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
 !define MUI_WELCOMEPAGE_TITLE "安装 Dayline"
-!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 Dayline ${VERSION}、四个核心和五个插件。游戏文件需自行准备。$\r$\n$\r$\n安装位置$\r$\n$INSTDIR$\r$\n$\r$\n安装前请关闭正在运行的启动器和游戏。"
+!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 Dayline ${VERSION}、三个核心和四个插件。游戏文件需自行准备。$\r$\n$\r$\n安装位置$\r$\n$INSTDIR$\r$\n$\r$\n安装前请关闭正在运行的启动器和游戏。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\dayline.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "启动 Dayline"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED

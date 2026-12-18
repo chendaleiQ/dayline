@@ -22,7 +22,8 @@ def inspect(key):
     tag, row = release(REPOS[key] + '/releases')
     # Catch late uploads to a release that previously lacked assets.
     parts = sorted((item['name'], item.get('id'), item.get('size'), item.get('digest'),
-                    item.get('updated_at')) for item in row['assets'])
+                    item.get('updated_at')) for item in row['assets']
+                    if key != 'kerosene' or item['name'] == f'Kerosene-{tag[1:]}-larp.zip')
     contents = [tag, row.get('id'), row.get('target_commitish'), parts]
     digest = hashlib.sha256(json.dumps(contents, ensure_ascii=True).encode()).hexdigest()
     return {'tag': tag, 'digest': digest}
@@ -59,7 +60,7 @@ def dispatch():
 
 def run(state, today):
     old = json.loads(state.read_text()) if state.is_file() else {}
-    current = old.get('releases', {}).copy()
+    current = {k: v for k, v in old.get('releases', {}).items() if k in REPOS}
     failed = []
     with ThreadPoolExecutor(max_workers=len(REPOS)) as pool:
         requests = {k: pool.submit(inspect, k) for k in REPOS}

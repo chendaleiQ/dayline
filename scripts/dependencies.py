@@ -88,9 +88,6 @@ def archive(downloads, name, check):
 
 def contents(payload, local):
     cores = payload / "cores"
-    # The stock Bogdy executable also imports the VC++ runtime directly.
-    for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
-        yield LARP, "Larp/bin/" + name, cores / "bogdy" / name
     for core in ("vodka", "larp/bin", "kovak"):
         dest = cores / core
         for name in SHARED:

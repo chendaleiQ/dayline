@@ -19,8 +19,9 @@ python3 - <<'PY'
 import json
 import os
 from pathlib import Path
+from scripts.release_feed import REPOS
 report = json.loads(Path("build/upstream.json").read_text())
-if report["schema"] != 1 or len(report["components"]) != 6:
+if report["schema"] != 1 or set(report["components"]) != set(REPOS):
     raise SystemExit("Incomplete metadata")
 labels = {"current": "当前", "update": "有更新", "offline": "离线", "unknown": "未核实"}
 lines = ["| 组件 | 已固定 | 检测到 | 状态 |", "| --- | --- | --- | --- |"]

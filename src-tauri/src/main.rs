@@ -4,18 +4,7 @@
 mod desktop;
 mod engine;
 mod files;
-mod mirror;
 mod model;
-#[cfg(any(windows, feature = "panel-test"))]
-extern crate self as larp_gpu;
-#[cfg(any(windows, feature = "panel-test"))]
-#[rustfmt::skip]
-#[path = "../../build/dayline-panel/mod.rs"]
-mod overlay;
-#[cfg(windows)]
-mod bogdy_window;
-#[cfg(any(windows, feature = "panel-test"))]
-mod panel;
 mod plugins;
 mod session;
 #[cfg(test)]

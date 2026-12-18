@@ -1,6 +1,7 @@
 import { version } from '../package.json'
 import sunrise from './dayline.svg?raw'
 import { escapeHtml as e, icon, type Icon } from './icons'
+import { keycap, keyLabel } from './keycaps'
 import { matches, newer, requiresTrainer, splitKeys, supported, trainers, valuesOf, type Bootstrap, type Setting, type Status, type UpdateState } from './model'
 
 export const tabs = [
@@ -81,12 +82,21 @@ function toggle(field: string, label: string, checked: boolean, disabled: boolea
 
 function keyButtons(def: Setting, value: string, single: boolean, locked: boolean) {
   const keys = splitKeys(value)
-  return `<div class="keys">${keys.map((token, index) =>
-    `<span class="key"><button data-bind="${e(def.id)}" data-index="${index}" aria-label="${e(def.label + ' · ' + token)}" ${locked ? 'disabled' : ''}>${e(token)}</button>
-     <button data-unbind="${e(def.id)}" data-index="${index}" title="移除 ${e(token)}" ${locked ? 'disabled' : ''}>${icon('close')}</button></span>`).join('')}
-    <button data-bind="${e(def.id)}" data-index="${keys.length}" class="add-key" ${locked || (keys.length && single) ? 'disabled' : ''}
+  return `<div class="keys">${keys.map((token, index) => {
+    const label = keyLabel(token)
+    const inactive = single && index > 0
+    const title = (label === token ? label : `${label}（${token}）`) + (inactive ? ' · 当前核心不使用此键' : '')
+    const remove = '移除 ' + label + (single && !index && keys.length > 1 ? '，下一键将生效' : '')
+    return `<span class="key"><button data-bind="${e(def.id)}" data-index="${index}" aria-label="${e(def.label + ' · ' + label)}" title="${e(title)}" ${locked || inactive ? 'disabled' : ''}>${keycap(token)}</button>
+     <button data-unbind="${e(def.id)}" data-index="${index}" title="${e(remove)}" ${locked ? 'disabled' : ''}>${icon('close')}</button></span>`
+  }).join('')}
+    <button data-bind="${e(def.id)}" data-index="${keys.length}" class="add-key" aria-label="${keys.length ? '添加' : '绑定'} · ${e(def.label)}" ${locked || (keys.length && single) ? 'disabled' : ''}
       ${keys.length && single ? 'title="当前核心仅支持单键"' : ''}>${icon('plus')}${keys.length ? '添加' : '绑定'}</button>
   </div>`
+}
+
+function genericKeyDescription(def: Setting) {
+  return def.kind === 'key' && def.description === '设置“' + def.label + '”的键盘或鼠标按键。'
 }
 
 function settingRow(view: View, def: Setting, quick = false) {
@@ -95,17 +105,23 @@ function settingRow(view: View, def: Setting, quick = false) {
   const base = currentCore(view)?.base ?? 'vodka'
   const mapping = def[base]
   const disabled = view.status.running || !mapping
-  const warning = !mapping ? '当前核心不支持' : mapping.single && value.includes(',') ? '当前核心只使用第一个键，其他按键已保留' : !supported(def, base, value) ? '此值不支持，已保留' : ''
   const options = def.choices.map(o => ({ ...o, disabled: !supported(def, base, o.value) }))
-  if (def.kind === 'choice' && !options.some(o => o.value === value)) options.unshift({ value, label: value, disabled: true })
+  const legacy = def.kind === 'choice' && !options.some(o => o.value === value)
+  if (legacy) {
+    const label = value === 'auto' ? '自动' : value === 'unlimited' ? '不限' : value.replace(/^(\d+)x(\d+)$/, '$1 × $2')
+    options.unshift({ value, label, disabled: true })
+  }
+  const warning = !mapping && !legacy ? '当前核心不支持'
+    : mapping?.single && value.includes(',') ? '当前核心只使用第一个键，移除后下一键生效'
+    : legacy || !supported(def, base, value) ? '此值不支持，已保留' : ''
   const segmented = (options.length <= 4 && options.every(o => o.label.length <= 9)) ||
     ['frame_rate', 'frame_generation', 'upscaler', 'frame_generator'].includes(def.id)
-  const description = def.kind === 'key' && def.description === '设置“' + def.label + '”的键盘或鼠标按键。'
-    ? '默认按键 · ' + (def.default || '未绑定') : def.description
+  const description = genericKeyDescription(def)
+    ? '默认按键 · ' + (splitKeys(def.default).map(keyLabel).join('、') || '未绑定') : def.description
   const control = def.kind === 'key' ? keyButtons(def, value, !!mapping?.single, disabled)
     : segmented && options.length
     ? `<div class="segments" role="group" aria-label="${e(def.label)}">${options.map(o => `<button data-choice="${e(def.id)}" value="${e(o.value)}"
-          aria-pressed="${o.value === value}" ${disabled || o.disabled ? 'disabled' : ''} title="${e(o.label)}${o.disabled ? ' · 当前核心不支持' : ''}">${e(def.id === 'frame_rate' && o.value === 'unlimited' ? '不限' : o.label.replace(/ FPS$/, '').replace(/^(\d+)x$/, '$1×'))}</button>`).join('')}</div>`
+          aria-pressed="${o.value === value}" ${disabled || o.disabled ? 'disabled' : ''} title="${e(o.label)}${o.disabled ? ' · 当前核心不支持' : ''}">${e(o.label.replace(/ FPS$/, '').replace(/^(\d+)x$/, '$1×'))}</button>`).join('')}</div>`
     : select(def.id, def.label, value, options, disabled)
   return `<div class="row ${mapping ? '' : 'unavailable'}">
     <div class="info"><strong>${e(def.label)}</strong>${value !== def.default ? '<i class="changed" title="已更改"></i>' : ''}
@@ -129,7 +145,10 @@ export function visibleRows(view: View) {
     if (inKeys !== (d.kind === 'key')) return false
     if (view.changedOnly && (values[d.id] ?? d.default) === d.default) return false
     if (!inKeys && !view.query.trim() && !view.changedOnly && d.group !== view.group) return false
-    return matches(d, view.query) || (inKeys && (values[d.id] ?? d.default).toLowerCase().includes(view.query.toLowerCase()))
+    if (!inKeys || !view.query.trim()) return matches(d, view.query)
+    const value = values[d.id] ?? d.default
+    const labels = splitKeys(value).map(keyLabel).join(' ') || '未绑定'
+    return matches(d, view.query, [genericKeyDescription(d) ? '' : d.description, value, labels, labels.replaceAll(' ', '')].join(' '))
   })
 }
 
@@ -145,7 +164,7 @@ function settings(view: View) {
     <button data-action="changed" aria-pressed="${view.changedOnly}">仅看已改</button>
     ${button('reset', '恢复默认', 'back', view.status.running || !rows.length)}
   </div>
-  ${keys ? '<p class="hint">点击按键重新绑定，支持键盘和鼠标侧键。按 Esc 取消录入。</p>' :
+  ${keys ? '<p class="hint">点击按键重新绑定，点击 × 移除。录入时按 Esc 取消。</p>' :
     `<div class="categories">${groups.map(group => `<button data-group="${e(group)}" aria-pressed="${!filtered && group === view.group}">${e(group)}</button>`).join('')}</div>`}
   <div class="rows">${body || '<p class="empty">没有符合条件的项目</p>'}</div>`
 }
@@ -162,7 +181,6 @@ export function logsText(status: Status) {
 function mods(view: View) {
   const { config, plugins, modsDir } = view.boot
   const locked = view.status.running
-  const isBogdy = currentCore(view)?.base === 'bogdy'
   function group(label: string, hint: string, entries: Bootstrap['plugins']) {
     if (!entries.length) return ''
     return `<div class="heading"><h2>${label}</h2><small>${hint}</small></div>
@@ -171,8 +189,7 @@ function mods(view: View) {
         const selected = config.plugins[id] ?? plugin.enabled
         const ownerId = requiresTrainer.get(id)
         const owner = plugins.find(p => p.id === ownerId)
-        const reason = id === 'bogdymenu' && !isBogdy ? '仅支持 Bogdy 核心'
-          : !plugin.compatible ? '当前核心不支持'
+        const reason = !plugin.compatible ? '当前核心不支持'
           : ownerId && !owner?.compatible ? '所需修改器不可用' : ''
         const warning = reason && (reason + (selected ? '，已保留选择，当前不加载' : ''))
         return `<div class="row"><div class="info"><strong>${e(name)}</strong> <small>${e(plugin.version)}</small>
@@ -237,6 +254,8 @@ function content(view: View) {
     case 'keyboard': return settings(view)
     case 'mods': return mods(view)
     case 'saves': return `<div class="heading"><h2>${e(currentCore(view)?.name)} · 本地数据</h2>${button('saves', '导入本地存档', 'folder', view.status.running)}</div><div class="rows">
+      ${(view.boot.previousSaves ?? []).map((path, i) => `<div class="row"><div class="info"><strong>旧版存档</strong><p>${e(path)}</p></div>
+        <button data-action="previous-saves" value="${i}"${view.status.running ? ' disabled' : ''}>导入到当前核心</button></div>`).join('')}
       ${folder('data', '存档与设置目录', dataDir)}
       <div class="row"><div class="info"><strong>手动备份</strong><p>备份完成后打开备份文件夹。</p></div>
         ${button('backup', '立即备份', 'snapshot', view.status.running)}</div>
@@ -256,13 +275,13 @@ export function render(view: View) {
   const installing = view.update.installing
   const inert = installing ? 'inert' : ''
   return `<aside ${inert}>
-    <div class="brand" role="img" aria-label="Dayline">${sunrise}<b>DAYLINE</b></div>
+    <div class="brand" data-tauri-drag-region="deep" role="img" aria-label="Dayline">${sunrise}<b>DAYLINE</b></div>
     <nav aria-label="主导航">${tabs.map(([id, title]) => id === 'updates' ? '' : `<button data-tab="${id}" title="${title}" aria-current="${view.tab === id ? 'page' : 'false'}">${icon(id)}<span>${title}</span></button>`).join('')}</nav>
     <div class="foot">${updateLink(view)}${button('theme', light ? '深色模式' : '浅色模式', light ? 'moon' : 'sun', running, 'plain')}
     <small>${shortcuts}</small></div>
   </aside>
   <main ${inert}>
-    <header><h1>${tabs.find(([id]) => id === view.tab)?.[1]}</h1>${profile(view)}</header>
+    <header data-tauri-drag-region="deep"><h1>${tabs.find(([id]) => id === view.tab)?.[1]}</h1>${profile(view)}</header>
     ${running && view.tab === 'updates' ? '<div class="notice">退出游戏后才能安装或回滚版本。</div>' : running && view.tab !== 'home' ? '<div class="notice">游戏运行中，按 F10 调整游戏内设置。</div>' : ''}
     <section id="page">${content(view)}</section>
     <footer>
@@ -270,7 +289,7 @@ export function render(view: View) {
         ${cores.map(c => `<button data-core="${e(c.id)}" title="${e(c.name + ' ' + c.version)}" aria-pressed="${c.id === config.core}"
           ${running || !c.available ? 'disabled' : ''}>${e(c.name)}${c.available ? '' : ' · 未安装'}</button>`).join('')}
       </div>${button('import', '添加本地核心', 'plus', running, 'square plain')}</div>
-      <div class="launch"><small title="${e(core?.name + ' ' + core?.version)}">${core?.base === 'bogdy' ? '仅支持 AMD · Dayline F10' : core?.id.startsWith('local-') ? '本地核心 · 自带菜单' : running ? '运行中' : e(core?.version)}</small>
+      <div class="launch"><small title="${e(core?.name + ' ' + core?.version)}">${core?.id.startsWith('local-') ? '本地核心 · 自带菜单' : running ? '运行中' : e(core?.version)}</small>
       ${button(running ? 'stop' : 'play', running ? '停止游戏' : '开始游戏', running ? 'stop' : 'play',
         !running && !core?.available, running ? 'stop' : 'primary')}</div>
     </footer>

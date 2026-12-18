@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "dayline"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "hex",
@@ -696,8 +696,6 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "windows 0.61.3",
- "windows-core 0.61.2",
- "windows-sys 0.61.2",
  "zip",
 ]
 

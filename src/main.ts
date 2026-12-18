@@ -1,4 +1,6 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { mountTitlebar } from './titlebar'
 import { open } from '@tauri-apps/plugin-dialog'
 import catalog from '../catalog.json'
 import { escapeHtml as e } from './icons'
@@ -8,6 +10,7 @@ import { currentCore, groupNames, logsText, render, tabs, updateLink, visibleRow
 import './style.css'
 
 const root = document.querySelector<HTMLElement>('#app')!
+const titlebar = document.querySelector<HTMLElement>('#titlebar')!
 const definitions = catalog as Setting[]
 const byId = new Map(definitions.map(def => [def.id, def]))
 let view: View
@@ -34,6 +37,7 @@ function draw(reset = false) {
   const cursor = focus instanceof HTMLInputElement ? focus.selectionStart : null
   const slot = focus ? [...root.querySelectorAll('button,select,input')].indexOf(focus) : -1
   document.documentElement.dataset.theme = view.boot.config.theme
+  titlebar.inert = !!view.update.installing
   root.innerHTML = render(view)
   document.querySelector('#page')!.scrollTop = top
   root.querySelector('.cores [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -202,6 +206,15 @@ async function profiles() {
   await save(config => editProfile(config, action, name))
 }
 
+async function importProgress(path: string) {
+  const [confirmed] = await promptAction('确认导入', `将「${path}」的存档复制到 ${currentCore(view)?.name} 的「${view.boot.dataDir}」。保留原存档，目标已有进度时会停止。`, [['confirm', '导入存档']])
+  if (!confirmed) return
+  await invoke('import_saves', {path})
+  view.boot.previousSaves = []
+  draw()
+  message('存档已导入')
+}
+
 async function perform(name: string) {
   const {config} = view.boot
   if (name.startsWith('open-')) return invoke<void>('open_folder', {kind: name.slice(5)})
@@ -224,12 +237,7 @@ async function perform(name: string) {
       if (!pick) return
       const path = await open({directory: true, multiple: false, title: '选择原 data 文件夹'})
       if (typeof path !== 'string') return
-      const [confirmed] = await promptAction('确认导入', `将「${path}」的存档导入 ${currentCore(view)?.name}。目标目录为「${view.boot.dataDir}」。`, [['confirm', '导入存档']])
-      if (confirmed) {
-        await invoke('import_saves', {path})
-        message('存档已导入')
-      }
-      return
+      return importProgress(path)
     }
     case 'backup': {
       const location = await invoke<string>('backup')
@@ -244,7 +252,7 @@ async function perform(name: string) {
     case 'import': case 'plugin': {
       const plugin = name === 'plugin'
       const title = plugin ? '导入插件目录' : '添加本地核心'
-      const body = plugin ? '选择含 .asi 或 .dll 及所需资源的目录。插件将以关闭状态导入。' : '支持的文件名为 vodka.exe、larp.exe、kovak.exe 和 victory-amd.exe。'
+      const body = plugin ? '选择含 .asi 或 .dll 及所需资源的目录。插件将以关闭状态导入。' : '支持的文件名为 vodka.exe、larp.exe 和 kovak.exe。'
       const [yes] = await promptAction(title, body + '原生程序可以访问本机文件，请只选择可信来源。', [['pick','选择文件' + (plugin ? '夹' : '')]])
       if (!yes) return
       const path = await open({title, directory: plugin, multiple: false, filters: plugin ? undefined : [{name:'可执行程序',extensions:['exe']}]})
@@ -288,11 +296,6 @@ async function onButton(button: HTMLButtonElement) {
   if (core) {
     if (core === view.boot.config.core) return
     await save(config => { config.core = core }, true)
-    const { config, plugins } = view.boot
-    if (config.mods && currentCore(view)?.base !== 'bogdy' &&
-      plugins.some(p => p.id === 'bogdymenu' && (config.plugins[p.id] ?? p.enabled))) {
-      message('BogdyMenu 仅支持 Bogdy 核心。已保留选择，当前不会加载。')
-    }
   } else if (plugin) {
     await save(c => togglePlugin(c, view.boot.plugins, plugin))
   } else if (choice) await changeValue(byId.get(choice)!, button.value)
@@ -303,7 +306,11 @@ async function onButton(button: HTMLButtonElement) {
     if (bind && !token) return
     const current = valuesOf(view.boot.config)[def.id] ?? def.default
     const single = !!def[currentCore(view)!.base]?.single
-    await changeValue(def, replaceBinding(current, Number(index), token, single))
+    const next = replaceBinding(current, Number(index), token, single)
+    if (next !== current) await changeValue(def, next)
+  } else if (action === 'previous-saves') {
+    const path = view.boot.previousSaves?.[Number(button.value)]
+    if (path) await importProgress(path)
   } else if (action === 'rollback') await installUpdate(button.value)
   else if (action) await perform(action)
 }
@@ -361,6 +368,7 @@ async function start() {
     view.group = groupNames(view)[0]
     await checkGame()
     draw()
+    if (boot.previousSaves?.length) message('找到旧版存档，可在「存档管理」中导入。')
     inputs(i => navigate(tabs[i][0]), delta => {
       const index = tabs.findIndex(([tab]) => view.tab === tab)
       navigate(tabs[(index + delta + tabs.length) % tabs.length][0])
@@ -372,4 +380,5 @@ async function start() {
     root.innerHTML = `<div class="startup"><h1>未能加载启动器</h1><p>${e(error)}</p><button data-action="retry">重试</button></div>`
   }
 }
+if (isTauri()) mountTitlebar(titlebar, getCurrentWindow(), error => message(error, true))
 void start()

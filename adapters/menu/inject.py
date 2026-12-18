@@ -103,6 +103,21 @@ def inject(engine, source, check=False, vodka=None):
                 brand.draw(&mut pic, "DAYLINE", [left, edge(11), mid], Left, p.fg);''')
     text = patch(text, "let r = edge(tab.column + 9);", "let r = edge((tab.column + 12).min(panel.columns));")
     text = patch(text, "edge(15), edge(40), mid", "edge(15), edge(spans.get(1).map_or(panel.columns, |tab| tab.column)), mid")
+    draw = """body.draw(
+                            &mut pic,
+                            &value.text,
+                            [l + px(12), r - px(12), mid],
+                            Left,
+                            fg,
+                        );"""
+    text = patch(text, draw, """if value.text.split(',').any(|token| mouse_key(token).is_some()) {
+                            binding_value(&mut pic, look, &value.text,
+                                [l + px(12), r - px(12), mid], fg, bg);
+                        } else {
+                            """ + draw + """
+                        }""")
+    text = patch(text, "type Rgb = [u8; 3];",
+                 "type Rgb = [u8; 3];\n" + (HERE / "mouse.rs").read_text(encoding="utf-8"))
     plan[paint] = text.encode()
     font = renderer / "font.rs"
     text = read(font)

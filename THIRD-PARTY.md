@@ -9,16 +9,14 @@
 | [VODKA](https://github.com/skuza-oss/vodka/releases/tag/v0.7.7) | 6a4f304a73eb96a7ba3504a956ec93f4d6527614，源码与配套资源来自同一发行版 |
 | [LarpCity](https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.4-rc.2) | d659cb9a8f767c9dcc6a5c412fabce8f62fdfca8，核对三种 FULL 包。AMD 变体基于相同源树启用 AMD 编译开关，未复刻上游历史分支的每个提交 |
 | [Kovak](https://github.com/Diegodevcpp/Kovak/releases/tag/v1.3.0) | 1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1 |
-| [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases/tag/v2.6.0) | 官方包的 victory-amd.exe，保留 build-info.json、NOTICE.md 与 LICENSE。发行版本的完整匹配源码尚未核实 |
 
-中文界面补丁沿用 [原有移植](https://github.com/chendaleiQ/vodka/tree/126d8a15405d5e2e6d494ff5c95e31ff110cba0b) 中的绘制与输入适配，随本项目维护。前三个程序由 scripts/cores.py 从源码重新构建。修改涉及菜单、文字绘制、输入、插件目录和 Windows 交叉编译。原始来源和提交号同时写在相应核心目录下的 SOURCE.txt。上游项目、移植和研究贡献者见各项目自带的 LICENSE、NOTICE、CREDITS 和 licenses 目录。
+中文界面补丁沿用 [原有移植](https://github.com/chendaleiQ/vodka/tree/126d8a15405d5e2e6d494ff5c95e31ff110cba0b) 中的绘制与输入适配，随本项目维护。三个程序由 scripts/cores.py 从源码重新构建。修改涉及菜单、文字绘制、输入、插件目录和 Windows 交叉编译。VODKA 和 Kovak 的鼠标图标与组合键绘制采用上述 LarpCity 提交中的 prompts.rs 和 prompts/mouse_icons.rs，按 GPL-3.0-or-later 随源码提供。原始来源和提交号同时写在相应核心目录下的 SOURCE.txt。上游项目、移植和研究贡献者见各项目自带的 LICENSE、NOTICE、CREDITS 和 licenses 目录。
 
 ## 插件
 
-- [Kerosene 0.13.5-alpha](https://github.com/ACDevkit/Kerosene/releases/tag/v0.13.5-alpha) 的 larp 与 victory-darner 变体，附带各自版本的 ViceHook。
+- [Kerosene 0.13.5-alpha](https://github.com/ACDevkit/Kerosene/releases/tag/v0.13.5-alpha) 的 larp 变体，附带各自版本的 ViceHook。
 - [Kerosene 本地源码](https://github.com/chendaleiQ/Kerosene) 的 examples/chaos-addon，基于 2fb1ef09278750566e2e7bf2823b3fd85e072bb1 构建。声明见 licenses/chaos。
 - [ViceHook 0.15.0](https://github.com/0x000NULL/vicehook/releases/tag/v0.15.0) 提供 ViceMenu、ViceHook.dll 和 Ethan Aldrich 的 Garage 1.2.0。声明见 licenses/vicehook。
-- Bogdy Menu 和配套加载器来自上述 VIctory Bogdy 发行包。构建排除了随包的临时状态和恢复点。
 
 ## 库与字体
 

@@ -20,7 +20,6 @@ def digest(text):
 
 def fixture(root):
     fetch = (root / sync.FETCH).read_text()
-    cores = (root / sync.CORES).read_text()
     items = {}
     for key, url in sync.SOURCES.items():
         item = items[key] = dict(status='update', source_url=url, tag='v90.3.1',
@@ -38,12 +37,8 @@ def fixture(root):
         if key == 'larp':
             for variant, name in sync.larp_names(tag[1:]).items():
                 item['assets'].append(dict(asset(name), variant=variant))
-        elif key == 'bogdy':
-            name = f'victory-bogdy-{tag}-windows-x64-x86-64-v3.zip'
-            item['assets'] = [dict(asset(name), url=None, parts=[asset(f'{name}.{i:03d}') for i in range(1, 5)])]
-            item.update(commit='55aa55aa', exe_sha256=digest('bogdy exe'))
         elif key == 'kerosene':
-            item['assets'] = [asset(f'Kerosene-90.3.1-{s}.zip') for s in ('larp', 'victory-darner')]
+            item['assets'] = [asset('Kerosene-90.3.1-larp.zip')]
         elif key == 'vicehook':
             item['assets'] = [asset('ViceHook-90.3.1-windows-x64.zip'), asset('garage-80.0.1.zip')]
         else:
@@ -79,8 +74,7 @@ class TestSync(unittest.TestCase):
         for item in self.items.values():
             for asset in item['assets']:
                 self.assertIn(asset['sha256'], patch)
-        for name in (sync.PLUGINS, 'scripts/catalog_bogdy.py', 'src-tauri/src/tests.rs'):
-            self.assertIn(digest('bogdy exe'), (self.root / name).read_text())
+        self.assertEqual((self.root / sync.PLUGINS).read_text().count('Kerosene-90.3.1-larp.zip'), 2)
         self.assertIn('garage-80.0.1.zip', (self.root / sync.PLUGINS).read_text())
         versions = {e['id']: e['version'] for e in json.loads((self.root / sync.ENGINES).read_text())}
         self.assertEqual(versions['vodka'], '90.3.1')
@@ -94,9 +88,8 @@ class TestSync(unittest.TestCase):
 
     def test_incomplete_sets_and_unverified_data_are_atomic(self):
         self.items['larp']['assets'].pop()
-        self.items['kerosene']['assets'][1]['sha256'] = None
+        self.items['kerosene']['assets'][0]['sha256'] = None
         self.items['vicehook']['assets'][1]['url'] = 'https://example.org/garage.zip'
-        self.items['bogdy']['assets'][0]['parts'].pop()
         self.items['vodka']['commit'] = 'bad\ncode'
         patch = self.run_cli(2)
         self.assertIn('kovak', patch)
@@ -140,7 +133,6 @@ class TestSync(unittest.TestCase):
         self.items['larp']['assets'][0]['variant'] = 'arc'
         self.items['kerosene']['assets'] *= 2
         self.items['vicehook']['tag'] = "v90.3.1'\nprint('untrusted')"
-        self.items['bogdy']['exe_sha256'] = None
         patch, blocked = sync.generate(self.root, self.report, {})
         self.assertFalse(patch)
         self.assertEqual(set(blocked), set(self.items))

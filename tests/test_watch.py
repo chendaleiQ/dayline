@@ -22,6 +22,22 @@ class WatchTests(unittest.TestCase):
         self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         self.enterContext(contextlib.redirect_stderr(io.StringIO()))
 
+    def test_watch_only_active_components_and_variant(self):
+        self.assertEqual(set(self.items), {'vodka', 'larp', 'kovak', 'kerosene', 'vicehook'})
+        self.file.write_text(json.dumps({'releases': {'retired': {'tag': 'v1.0'}}}))
+        with patch.object(watch, 'inspect', side_effect=self.items.__getitem__), patch.object(
+                watch, 'dispatch', return_value='abcdef'):
+            self.assertEqual(watch.run(self.file, '2026-12-18'), 0)
+        self.assertEqual(json.loads(self.file.read_text())['releases'], self.items)
+
+        assets = [{'name': 'Kerosene-1.2.3-larp.zip', 'size': 1}]
+        with patch.object(watch, 'release', return_value=('v1.2.3', {'assets': assets})):
+            base = watch.inspect('kerosene')
+            assets.append({'name': 'Kerosene-1.2.3-other.zip', 'size': 2})
+            self.assertEqual(watch.inspect('kerosene'), base)
+            assets[0]['size'] += 1
+            self.assertNotEqual(watch.inspect('kerosene'), base)
+
     def test_once_per_change_and_daily(self):
         with patch.object(watch, 'inspect', side_effect=self.items.__getitem__), patch.object(
                 watch, 'dispatch', return_value='abcdef') as send:

@@ -13,7 +13,7 @@ const {
 } = await server.ssrLoadModule('/src/model.ts')
 const { groupNames, render, visibleRows } = await server.ssrLoadModule('/src/view.ts')
 const catalog = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url)))
-const cores = ['vodka', 'larp', 'kovak', 'bogdy'].map(base => ({ id: base, base, name: base, version: '1', available: true }))
+const cores = ['vodka', 'larp', 'kovak'].map(base => ({ id: base, base, name: base, version: '1', available: true }))
 function fixture() {
   const config = {
     gameDir: 'D:/game', profiles: { '默认': {} }, profile: '默认', core: 'vodka',
@@ -83,6 +83,32 @@ test('某核心不支持的值仍显示为已选，且禁用', () => {
   assert.deepEqual(valuesOf(v.boot.config), {})
 })
 
+test('旧方案已移除的选项仅在选中时显示，不能重新选用，恢复默认后消失', () => {
+  const v = fixture()
+  v.changedOnly = true
+  const values = valuesOf(v.boot.config)
+  for (const { id: core } of cores) {
+    v.boot.config.core = core
+    for (const [resolution, rate, label] of [['3840x1600', '120', '120'], ['2560x1080', 'unlimited', '不限']]) {
+      const old = { resolution, frame_rate: rate, ultrawide: 'auto', hdr: 'auto' }
+      Object.assign(values, old)
+      const html = render(v)
+      assert.equal(html.match(/此值不支持，已保留/g)?.length, 4)
+      assert.ok(html.includes(`value="${resolution}" disabled selected>${resolution.replace('x', ' × ')} · 不支持</option>`))
+      for (const [id, text] of [['frame_rate', label], ['ultrawide', '自动'], ['hdr', '自动']]) {
+        assert.match(html, new RegExp(`data-choice="${id}" value="${old[id]}"\\s+aria-pressed="true" disabled[^>]*>${text}</button>`))
+      }
+      assert.deepEqual(values, old)
+      for (const def of visibleRows(v)) {
+        assert.equal(supported(def, core, values[def.id]), false)
+        assignValue(v.boot.config, def, def.default)
+      }
+      assert.deepEqual(values, {})
+      assert.doesNotMatch(render(v), /此值不支持，已保留/)
+    }
+  }
+})
+
 test('设置与按键可跨组搜索，也能只显示有改动的项目', () => {
   const v = fixture()
   v.query = '分辨率'
@@ -116,7 +142,7 @@ test('录入按键、单键替换、添加、删除、去重和解绑', () => {
   assert.equal(keyName('F12', 'F12'), 'F12')
   assert.equal(keyName('Numpad3', '3'), '0x63')
   assert.equal(keyName('KeyA', 'a'), 'A')
-  assert.equal(replaceBinding('P,Q', 0, 'Mouse4', true), 'Mouse4')
+  assert.equal(replaceBinding('P,Q', 0, 'Mouse4', true), 'Mouse4,Q')
   assert.equal(replaceBinding('P,Q', 0, '', true), 'Q')
   assert.equal(replaceBinding('P', 1, 'Mouse5', false), 'P,Mouse5')
   assert.equal(replaceBinding('P,Q', 1, 'P', false), 'P')
@@ -152,11 +178,10 @@ test('运行时可以停止、查看日志和打开目录，不能修改设置�
   assert.doesNotMatch(render(v), /<script>/)
 })
 
-const builtins = ['kerosene', 'vicemenu', 'bogdymenu', 'chaos', 'garage']
+const builtins = ['kerosene', 'vicemenu', 'chaos', 'garage']
 function modFixture() {
   const v = fixture()
   v.tab = 'mods'
-  v.boot.config.core = 'bogdy'
   v.boot.plugins = [...builtins, 'user:local'].map(id => ({
     id, name: id, version: '1', description: '', compatible: true, enabled: id === 'kerosene',
   }))
@@ -164,7 +189,7 @@ function modFixture() {
   return v
 }
 
-test('三个修改器互斥，开关扩展会联动对应的修改器，不影响其他插件', () => {
+test('两个修改器互斥，开关扩展会联动对应的修改器，不影响其他插件', () => {
   const { config, plugins } = modFixture().boot
   const change = (id, ...expected) => {
     togglePlugin(config, plugins, id)
@@ -177,9 +202,6 @@ test('三个修改器互斥，开关扩展会联动对应的修改器，不影�
   change('chaos', 'kerosene', 'chaos')
   change('vicemenu', 'vicemenu')
   change('garage', 'vicemenu', 'garage')
-  change('chaos', 'kerosene', 'chaos')
-  change('bogdymenu', 'bogdymenu')
-  change('bogdymenu')
   change('chaos', 'kerosene', 'chaos')
   change('chaos', 'kerosene')
   change('kerosene')
@@ -194,19 +216,34 @@ test('缺少必需的修改器时，打开扩展失败且保持原选择', () =>
   assert.deepEqual(config, before)
 })
 
-test('在其他核心下保留 BogdyMenu 的选择，说明暂停原因，仍可手动关闭', () => {
+test('旧配置回落后使用后端选定的核心，不显示已移除的插件，保留现有方案', () => {
+  const v = modFixture()
+  const { config } = v.boot
+  config.core = 'vodka'
+  config.plugins.retired = true
+  valuesOf(config)['control.move_up'] = 'P,Mouse4'
+  const before = structuredClone(config)
+  const html = render(v)
+  assert.deepEqual([...html.matchAll(/data-core="([^"]+)"/g)].map(m => m[1]), ['vodka', 'larp', 'kovak'])
+  assert.match(html, /data-core="vodka"[^>]+aria-pressed="true"/)
+  assert.match(html, /data-action="play"[^>]*>/)
+  assert.doesNotMatch(html, /data-action="play"[^>]*disabled/)
+  assert.doesNotMatch(html, /data-plugin="retired"/)
+  assert.deepEqual(config, before)
+})
+
+test('在其他核心下保留不兼容插件的选择，说明暂停原因，仍可手动关闭', () => {
   const v = modFixture()
   const { config, plugins } = v.boot
-  togglePlugin(config, plugins, 'bogdymenu')
   config.core = 'larp'
-  plugins.find(p => p.id === 'bogdymenu').compatible = false
+  plugins.find(p => p.id === 'user:local').compatible = false
   const before = structuredClone(config)
-  assert.match(render(v), /仅支持 Bogdy 核心，已保留选择，当前不加载/)
-  assert.match(render(v), /data-plugin="bogdymenu"\s+aria-checked="true"/)
+  assert.match(render(v), /当前核心不支持，已保留选择，当前不加载/)
+  assert.match(render(v), /data-plugin="user:local"\s+aria-checked="true"/)
   assert.deepEqual(config, before)
-  togglePlugin(config, plugins, 'bogdymenu')
-  assert.match(render(v), /data-plugin="bogdymenu"\s+aria-checked="false" disabled/)
-  assert.throws(() => togglePlugin(config, plugins, 'bogdymenu'))
+  togglePlugin(config, plugins, 'user:local')
+  assert.match(render(v), /data-plugin="user:local"\s+aria-checked="false" disabled/)
+  assert.throws(() => togglePlugin(config, plugins, 'user:local'))
 })
 
 test('取消选择、重复选择当前方案和同名重命名都不改变设置', () => {
@@ -301,4 +338,15 @@ test('检查更新不锁住游戏，离线错误仅在更新页面显示，仍�
   assert.match(offline, /检查更新失败&lt;script&gt;/)
   assert.match(offline, /data-action="automatic" aria-checked="true"/)
   assert.doesNotMatch(offline, /data-action="automatic"[^>]+disabled|data-action="install-update"/)
+})
+
+test('旧进度由用户确认导入，默认不出现入口，路径按文本显示', () => {
+  const v = fixture()
+  v.tab = 'saves'
+  assert.doesNotMatch(render(v), /previous-saves/)
+  v.boot.previousSaves = ['D:/A&B/old/data']
+  assert.match(render(v), /D:\/A&amp;B\/old\/data/)
+  assert.match(render(v), /data-action="previous-saves" value="0">/)
+  v.status.running = true
+  assert.match(render(v), /data-action="previous-saves" value="0" disabled>/)
 })

@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'build'
 PROJECT = ['LICENSE', 'README.md', 'THIRD-PARTY.md', 'BUILD.md', 'package.json', 'pnpm-lock.yaml',
            'index.html', 'tsconfig.json', 'adapters', 'catalog.json', 'src', 'src-tauri', 'scripts',
-           'deploy/index.pub', 'tests/ui.test.mjs', 'tests/catalog.test.mjs']
+           'deploy/index.pub', 'tests/ui.test.mjs', 'tests/catalog.test.mjs',
+           'tests/titlebar.test.mjs', 'tests/keycaps.test.mjs']
 
 
 def inputs():
