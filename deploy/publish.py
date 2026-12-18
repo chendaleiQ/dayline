@@ -1,7 +1,11 @@
 """Publish a signed Dayline index and the newest release over pinned SSH."""
 import argparse
 import asyncio
+import hashlib
 import json
+import mmap
+import struct
+import tempfile
 from pathlib import Path
 import re
 import subprocess
@@ -9,7 +13,7 @@ from threading import Timer
 
 from receive import FILES, INDEX_LIMIT, LANES, PARALLEL_MIN, copy_exact, matches, verify
 
-PART_TIMEOUT = 900
+PART_TIMEOUT = 5400
 REPLY_TIMEOUT = 600  # The origin re-hashes retained archives before accepting new ones.
 
 
@@ -68,8 +72,55 @@ async def send_parts(cmd, token, path, size):
     await asyncio.gather(*(send(lane) for lane in range(LANES)))
 
 
-def upload(process, index, assets, cmd):
-    process.stdin.write(b'PARALLEL\n' + index)
+def blocks(file):
+    # Seek a content boundary in the compressed stream. A resized file near
+    # the beginning of a ZIP should not shift every subsequent block.
+    with file.open('rb') as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        start = 0
+        while start < len(data):
+            limit = min(start + 524288, len(data))
+            split = data.find(b'\xb1\xea', start + 8192, limit)
+            end = split + 2 if split >= 0 else limit
+            block = data[start:end]
+            yield start, hashlib.sha256(block).digest(), block
+            start = end
+
+
+def make_delta(old, new, output):
+    positions = {digest: pos for pos, digest, _ in blocks(old)}
+    with output.open('wb') as patch:
+        for _, digest, block in blocks(new):
+            patch.write(struct.pack('>II', positions.get(digest, 0xffffffff), len(block)))
+            if digest not in positions:
+                patch.write(block)
+
+
+def optimize(index, assets, tmp):
+    rows = verify(index)
+    deltas = {}
+    if len(rows) < 2:
+        return deltas
+    for name in ['Dayline-Win64.zip', 'Dayline-Source.zip']:
+        key = rows[0]['tag'] + '/' + name
+        path, size = assets[key]
+        previous = rows[1]
+        old = path.parent.parent / previous['tag'] / name
+        length, digest = FILES[name]
+        if not matches(old, previous[length], previous[digest]):
+            continue
+        patch = tmp / name
+        make_delta(old, path, patch)
+        length = patch.stat().st_size
+        if length < size:
+            deltas[name] = length
+            assets[key] = patch, length
+            print('Reusing verified blocks:', name, size, '->', length, flush=True)
+    return deltas
+
+
+def upload(process, index, assets, cmd, deltas=None):
+    header = b'DELTA ' + json.dumps(deltas).encode() + b'\n' if deltas else b'PARALLEL\n'
+    process.stdin.write(header + index)
     process.stdin.flush()
     pending = assets.copy()
     while True:
@@ -101,9 +152,16 @@ def upload(process, index, assets, cmd):
 
 
 def transfer(cmd, index, assets):
+    with tempfile.TemporaryDirectory() as folder:
+        assets = assets.copy()
+        deltas = optimize(index, assets, Path(folder))
+        send(cmd, index, assets, deltas)
+
+
+def send(cmd, index, assets, deltas):
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
         try:
-            upload(process, index, assets, cmd)
+            upload(process, index, assets, cmd, deltas)
             process.stdin.close()
             require(process.wait(timeout=20) == 0, 'Origin rejected publication')
         except BaseException:

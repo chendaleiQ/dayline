@@ -161,6 +161,38 @@ class DeliveryTests(unittest.TestCase):
         self.assertFalse((self.origin / 'index.json').exists())
         self.assertEqual(list(self.origin.glob('.parts-*')), [work])
 
+    def test_delta_rejects_out_of_range_reads_and_extra_bytes(self):
+        import struct
+        base = self.local / 'base'
+        base.write_bytes(b'hello')
+        for bad in [struct.pack('>II', 2, 5), struct.pack('>II', 0, 0),
+                    struct.pack('>II', 0, 5) + b'x', struct.pack('>II', 0xffffffff, 5) + b'hi']:
+            with self.assertRaises(ValueError):
+                receive.restore_blocks(io.BytesIO(bad), base, io.BytesIO(), 5, hashlib.sha256())
+
+    def test_delta_from_retained_version(self):
+        cmd = [sys.executable, '-I', '-B', '-c',
+               "import runpy, sys, pathlib; receiver = runpy.run_path(sys.argv[1]); "
+               "receiver['handle'](pathlib.Path(sys.argv[2]), sys.stdin.buffer, sys.stdout)",
+               str(self.receiver), str(self.origin)]
+        history = []
+        log = io.StringIO()
+        for n in range(1, 4):
+            self.data['Dayline-Win64.zip'] = b'x' * (3 << 20) + bytes([n]) * ((2 << 20) if n == 3 else 12345)
+            head = self.release('v0.1.' + str(n))
+            history.insert(0, head)
+            local = self.local / head['tag']
+            local.mkdir()
+            for name, data in self.data.items():
+                (local / name).write_bytes(data)
+            (self.local / 'index.json').write_bytes(self.sign(history))
+            with contextlib.redirect_stdout(log):
+                publish.transfer(cmd, *publish.manifest(self.local))
+            self.assertEqual(receive.verify((self.origin / 'index.json').read_bytes()), history)
+            for name, data in self.data.items():
+                self.assertEqual((self.origin / head['tag'] / name).read_bytes(), data)
+        self.assertEqual(log.getvalue().count('Reusing verified blocks: Dayline-Win64.zip'), 2)
+
     def test_parallel_round_trip(self):
         # Local processes stand in for the forced SSH command, including all eight lanes.
         cmd = [sys.executable, '-I', '-B', '-c',

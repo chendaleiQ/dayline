@@ -77,6 +77,6 @@ scripts/panel.py 从编译时的同一份软件渲染器中提取字库、画笔
 - 定时器的 automation/upstream 分支只触发 pulse.yml。upstream.yml 从默认分支检出代码和固定版本，忽略信号分支的源码与附件。手动运行时，sync 检查更新，release 在没有上游变化时也将当前版本的修订号加一，mirror 只核对并补发当前正式版。
 - check 生成可应用的版本补丁。candidate 和 windows 都只有读取权限。promote 在新的机器上应用 check 输出的补丁，只接收候选包和生成的设置清单，生成源码包、校验文件及草稿。在分支和标签原子推送成功后将草稿转为正式版。主分支已经变化时停止，防止旧任务覆盖新版本。
 - 签名任务单独使用 GitHub 的 tencent-release 环境，仅 main 可部署。DAYLINE_SIGNING_KEY 保存 Ed25519 私钥，DAYLINE_SSH_KEY 是仅限接收命令的 SSH 私钥，DAYLINE_HOST 是主机，DAYLINE_KNOWN_HOSTS 固定 dayline-origin 的 SSH 主机公钥。密钥不能写进 Git 或构建产物。仓库中的 deploy/index.pub 必须与客户端内置公钥一致。
-- 在腾讯云的 HTTPS 站点上，用 root 运行 `sh deploy/install-publisher.sh /绝对路径/上传公钥 /绝对路径/站点配置文件`。服务器通过签名清单接收四份文件，保留最近 10 个版本，完成长度和 SHA-256 校验后原子替换 index.json。遇到中断时重跑 mirror。不要覆盖同版已签文件。如需修复已发布的版本，使用 release 发布新的修订号。
+- 在腾讯云的 HTTPS 站点上，用 root 运行 `sh deploy/install-publisher.sh /绝对路径/上传公钥 /绝对路径/站点配置文件`。服务器通过签名清单接收四份文件，保留最近 10 个版本，完成长度和 SHA-256 校验后原子替换 index.json。更新服务器可从上一版复用两个 ZIP 中的相同数据块，重建后按完整文件摘要再次验证。玩家端仍下载完整的签名安装包或免安装包。遇到中断时重跑 mirror，手动运行会对当前版本再做一次完整核对。不要覆盖同版已签文件。如需修复已发布的版本，使用 release 发布新的修订号。
 - 玩家端以 WinHTTP 访问 https://codex-reset.opentunnel.asia/dayline-updates/ 。首次从 0.1.0 升级要手动安装。0.1.1 及以后可在启动器左下角管理自动更新和回滚。升级失败后的更新助手会保留必要的恢复信息。
 - 公开的 Dayline-Source.zip 中 dayline/ 为该版程序源码和构建脚本，upstreams/ 中保存三个自行编译核心的固定源码与 Chaos 插件构建输入。独立源码包没有包含服务器凭据或运维工作流。Bogdy 使用原版发行程序，来源和匹配源码核对情况见 THIRD-PARTY.md。

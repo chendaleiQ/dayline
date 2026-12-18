@@ -164,8 +164,10 @@ jobs:
       - id: probe
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUEST: ${{ inputs.mode }}
         run: |
           mode=$(python3 -B deploy/probe.py)
+          if [ "$REQUEST" = mirror ] && [ "$mode" = current ]; then mode=sync; fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "Tencent: $mode" >> "$GITHUB_STEP_SUMMARY"
@@ -176,7 +178,7 @@ jobs:
       (needs.probe.outputs.mode == 'sync' || needs.probe.outputs.mode == 'first')
     environment: tencent-release
     runs-on: ubuntu-24.04
-    timeout-minutes: 85
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
