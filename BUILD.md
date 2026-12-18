@@ -18,9 +18,9 @@ scripts/fetch.py 只在构建时获取固定版本的归档，下载后校验 SH
 
 ## 构建步骤
 
-1. scripts/cores.py 在 build/ 下解出固定版本源树，安装适配代码，使用配套的预编译着色器。按 VODKA、LARP、Kovak 的顺序构建，后两者依赖第一份源树中的绘制函数和字库。源树可重新生成，修改请落到 adapters/ 和 scripts/ 中。
+1. scripts/cores.py 在 build/ 下解出固定版本源树，安装适配代码，使用配套的预编译着色器。adapters/prepare 接入 prepare-shaders，adapters/replay.py 为三个核心增加 dayline-pipelines，沿用每个核心自己的队列和缓存写入器。按 VODKA、LARP、Kovak 的顺序构建，后两者依赖第一份源树中的绘制函数和字库。源树可重新生成，修改请落到 adapters/ 和 scripts/ 中。
 2. scripts/catalog.py 生成 catalog.json。每一行有稳定的设置 ID，映射到各自的配置文件、环境变量或启动参数。adapters/quick-menu.json 单独定义 F10 中显示的分组与顺序。新增设置时同步更新映射测试和菜单用例。
-3. scripts/plugins.py 只从已校验的压缩包提取需要的内容，scripts/chaos.sh 从固定的 Kerosene 提交编译随机事件扩展。scripts/dependencies.py 准备运行库。NVIDIA 的本地组件与主包分开。
+3. scripts/plugins.py 只从已校验的压缩包提取需要的内容，scripts/chaos.sh 从固定的 Kerosene 提交编译随机事件扩展。scripts/dependencies.py 将相同的 FSR 和 XeSS 运行库放在 cores/common，其余按可执行文件的加载要求分别准备。NVIDIA 的本地组件与主包分开。
 4. pnpm run build 生成前端。scripts/windows.sh 交叉编译启动器。scripts/stage.sh 把启动器、WebView2Loader 和说明放入 build/payload。
 5. scripts/package.py 生成按用户安装的 NSIS 程序、免安装 ZIP、本地 NVIDIA ZIP 和 SHA256SUMS.txt。它将解包比对每个归档的文件名与内容。只在验证通过后替换 build/release 中的文件。
 

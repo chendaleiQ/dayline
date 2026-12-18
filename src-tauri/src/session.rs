@@ -2,7 +2,7 @@ use crate::{
     engine::{self, Host},
     files,
     model::{self, Config},
-    plugins,
+    plugins, precompile,
 };
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
@@ -25,7 +25,9 @@ pub struct Session {
     pub host: Host,
     pub config: Config,
     playing: Option<Running>,
+    preparation: Option<precompile::Task>,
     pub updating: bool,
+    pub downloading: bool,
     last_log: Option<PathBuf>,
     revision: u64,
     messages: Vec<String>,
@@ -44,6 +46,7 @@ pub struct Bootstrap {
 #[derive(Serialize)]
 pub struct Status {
     pub running: bool,
+    precompile: Option<precompile::Progress>,
     logs: Vec<String>,
     revision: u64,
 }
@@ -66,7 +69,9 @@ impl Session {
             host,
             config,
             playing: None,
+            preparation: None,
             updating: false,
+            downloading: false,
             last_log: None,
             revision: 0,
             messages: vec![],
@@ -117,7 +122,25 @@ impl Session {
     pub fn running(&self) -> bool {
         self.playing.is_some()
     }
+    pub fn compiling(&self) -> bool {
+        self.preparation.as_ref().is_some_and(|t| t.progress.active)
+    }
+    pub fn start_precompile(&mut self, all: bool) -> Result<Status> {
+        self.idle()?;
+        self.preparation = Some(precompile::Task::start(&self.host, &self.config, all)?);
+        self.last_log = None;
+        self.messages.clear();
+        Ok(self.status())
+    }
+    pub fn cancel_precompile(&mut self) -> Result<Status> {
+        if let Some(task) = &mut self.preparation {
+            task.cancel()?;
+        }
+        Ok(self.status())
+    }
     pub fn idle(&self) -> Result<()> {
+        ensure!(!self.compiling(), "请等预编译完成或先取消");
+        ensure!(!self.downloading, "正在下载更新，请完成或取消后再试");
         ensure!(!self.updating, "即将更新，请稍后再试");
         ensure!(!self.running(), "请先退出游戏，游戏中可用 F10 调整设置");
         Ok(())
@@ -127,6 +150,7 @@ impl Session {
         self.host.core(&config)?;
         config.save(&self.host.home)?;
         self.config = config;
+        self.preparation = None;
         Ok(())
     }
     pub fn play(&mut self, config: Config) -> Result<()> {
@@ -180,6 +204,15 @@ impl Session {
         Ok(false)
     }
     pub fn poll(&mut self) -> Result<()> {
+        if let Some(task) = self.preparation.as_mut().filter(|t| t.progress.active) {
+            self.last_log = task.log().cloned();
+            task.poll(&self.host)?;
+            if !task.progress.active {
+                self.messages.extend(task.progress.results.clone());
+                self.messages.push(task.progress.stage.clone());
+            }
+            return Ok(());
+        }
         let Some(active) = self.playing.as_mut() else {
             return Ok(());
         };
@@ -230,6 +263,7 @@ impl Session {
             .playing
             .as_ref()
             .map(|p| &p.log)
+            .or_else(|| self.preparation.as_ref().and_then(|t| t.log()))
             .or(self.last_log.as_ref())
             && let Ok(mut f) = fs::File::open(path)
         {
@@ -250,6 +284,7 @@ impl Session {
         }
         Status {
             running: self.running(),
+            precompile: self.preparation.as_ref().map(|task| task.progress.clone()),
             logs,
             revision: self.revision,
         }

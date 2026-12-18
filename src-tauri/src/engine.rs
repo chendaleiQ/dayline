@@ -276,7 +276,17 @@ pub struct Launch {
     pub skipped: Vec<String>,
     pub base: String,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preparation {
+    Shaders,
+    Pipelines,
+}
+
 pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
+    command(host, config, None)
+}
+
+pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Result<Launch> {
     config.validate()?;
     validate_game(&config.game_dir)?;
     let core = host.core(config)?;
@@ -304,7 +314,14 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
         bin
     };
     let instance = folder(&core.instance(&host.home))?;
-    let data = folder(&core.data(&host.home))?;
+    // Keep the preparation process away from saves, F10 and mod folders.
+    // Its translated settings and actual GPU cache match a normal launch.
+    let data = if offline.is_some() {
+        ensure!(core.expected.is_none(), "预编译仅支持内置核心");
+        folder(&instance.join("preparation"))?
+    } else {
+        folder(&core.data(&host.home))?
+    };
     let title = folder(&data.join(TITLE))?;
     let cache = folder(&instance.join(if host.amd { "cache-amd" } else { "cache" }))?;
     folder(&cache.join("shaders"))?;
@@ -318,13 +335,6 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
     );
     let plan = Native::translate(base, config.values())?;
     let bindings = plan.write(base, &title)?;
-    let menu = model::menu(&instance, base, config.values())?;
-    let mut selection = config.clone();
-    selection.mods &= core.managed_mods;
-    let (active, mut paused) = plugins::activate(&host.root, &host.home, &instance, &selection)?;
-    if config.mods && !core.managed_mods {
-        paused.push("此本地核心不支持独立模组目录，已关闭模组".into());
-    }
     let mut cmd = Command::new(&core.path);
     cmd.current_dir(cwd).stdin(Stdio::null());
     for (k, _) in std::env::vars_os() {
@@ -337,7 +347,80 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
         }
     }
     cmd.env("NO_COLOR", "1")
-        .env("VICEHOOK_GAME_DIR", &config.game_dir)
+        .env(format!("{prefix}_DATA_DIR"), &data)
+        .env(format!("{prefix}_GAME_DIR"), &config.game_dir)
+        .env(format!("{prefix}_CACHE_DIR"), &cache)
+        .env(format!("{prefix}_SHADER_REPLACE"), shaders)
+        .envs(plan.env);
+    let kind = match offline {
+        None => core.id.clone(),
+        Some(Preparation::Shaders) => format!("{}-shaders", core.id),
+        Some(Preparation::Pipelines) => format!("{}-pipelines", core.id),
+    };
+    let log = folder(&host.home.join("logs"))?.join(format!("{}-{}.log", kind, files::stamp()));
+    let writer = fs::File::create_new(&log)?;
+    cmd.stdout(writer.try_clone()?).stderr(writer);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    for (key, dir, dll) in [
+        ("DLSS_PATH", "dlss", "nvngx_dlss.dll"),
+        ("FSR_PATH", "fsr", "amd_fidelityfx_loader_dx12.dll"),
+        ("XESS_PATH", "xess", "libxess.dll"),
+        ("STREAMLINE_DIR", "streamline", "sl.interposer.dll"),
+    ] {
+        if base == "larp" && key == "XESS_PATH" {
+            continue;
+        }
+        // A previous installation may still contain outdated local copies.
+        // Keep imported cores on their own runtimes and cache paths.
+        let common = host.root.join("cores/common").join(dir);
+        if core.expected.is_none() && matches!(dir, "fsr" | "xess") && common.join(dll).is_file() {
+            cmd.env(format!("{prefix}_{key}"), common);
+            continue;
+        }
+        if let Some(path) = [
+            bin.join(dir),
+            host.root.join("runtimes").join(dir),
+            host.home.join("runtimes").join(dir),
+            config.game_dir.join("bin").join(dir),
+        ]
+        .into_iter()
+        .find(|p| p.join(dll).is_file())
+        {
+            cmd.env(format!("{prefix}_{key}"), path);
+        }
+    }
+    if let Some(pass) = offline {
+        cmd.env(format!("{prefix}_NO_MODS"), "1");
+        match pass {
+            Preparation::Shaders => {
+                cmd.arg("prepare-shaders")
+                    .arg(&config.game_dir)
+                    .args(["--prepare-mode", "full"]);
+            }
+            Preparation::Pipelines => {
+                cmd.arg("dayline-pipelines");
+            }
+        }
+        return Ok(Launch {
+            cmd,
+            log,
+            base: core.base,
+            changes: PathBuf::new(),
+            skipped: vec![],
+        });
+    }
+    let menu = model::menu(&instance, base, config.values())?;
+    let mut selection = config.clone();
+    selection.mods &= core.managed_mods;
+    let (active, mut paused) = plugins::activate(&host.root, &host.home, &instance, &selection)?;
+    if config.mods && !core.managed_mods {
+        paused.push("此本地核心不支持独立模组目录，已关闭模组".into());
+    }
+    cmd.env("VICEHOOK_GAME_DIR", &config.game_dir)
         .env("VODKA_KEROSENE_LANGUAGE", "zh-CN")
         .env("VODKA_LANGUAGE_EXPLICIT", "1")
         .env("VODKA_OVERLAY_LANGUAGE", "zh-CN")
@@ -351,9 +434,6 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
         )
         .env("UNIFIED_MENU_FILE", &menu);
     for (key, path) in [
-        ("DATA_DIR", &data),
-        ("GAME_DIR", &config.game_dir),
-        ("CACHE_DIR", &cache),
         ("MODS_DIR", &active),
         (
             if base == "larp" {
@@ -380,7 +460,6 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
         ensure!(bin.join("sdl/SDL3.dll").is_file(), "缺少 SDL3 运行库");
         cmd.env("LARP_SDL_PATH", bin.join("sdl"));
     }
-    cmd.env(format!("{prefix}_SHADER_REPLACE"), shaders);
     if !selection.mods
         || !fs::read_dir(&active)?.flatten().any(|entry| {
             entry.path().extension().is_some_and(|ext| {
@@ -393,29 +472,7 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
     if config.mods && active.join("Kerosene.asi").is_file() {
         cmd.env(format!("{prefix}_TRAINER"), "1");
     }
-    for (key, dir, dll) in [
-        ("DLSS_PATH", "dlss", "nvngx_dlss.dll"),
-        ("FSR_PATH", "fsr", "amd_fidelityfx_loader_dx12.dll"),
-        ("XESS_PATH", "xess", "libxess.dll"),
-        ("STREAMLINE_DIR", "streamline", "sl.interposer.dll"),
-    ] {
-        if base == "larp" && key == "XESS_PATH" {
-            continue;
-        }
-        if let Some(path) = [
-            bin.join(dir),
-            host.root.join("runtimes").join(dir),
-            host.home.join("runtimes").join(dir),
-            config.game_dir.join("bin").join(dir),
-        ]
-        .into_iter()
-        .find(|p| p.join(dll).is_file())
-        {
-            cmd.env(format!("{prefix}_{key}"), path);
-        }
-    }
-    cmd.envs(plan.env)
-        .arg("run")
+    cmd.arg("run")
         .arg(config.game_dir.join(GAME))
         .arg("--execute");
     for (flag, value) in plan.args {
@@ -424,14 +481,6 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
     cmd.arg("--");
     if config.skip_intro {
         cmd.arg("-skipToIIS");
-    }
-    let log = folder(&host.home.join("logs"))?.join(format!("{}-{}.log", core.id, files::stamp()));
-    let writer = fs::File::create_new(&log)?;
-    cmd.stdout(writer.try_clone()?).stderr(writer);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000);
     }
     Ok(Launch {
         cmd,

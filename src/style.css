@@ -97,7 +97,12 @@ header { height: 94px; padding-top: 28px }
 .hero button { border-color: color-mix(in srgb, var(--muted) 30%, transparent) }
 .heading, .row, .tools { display: flex; justify-content: space-between; align-items: center; gap: 16px }
 .heading { margin-bottom: 5px }
-.hero + .heading, .rows + .heading { margin-top: 20px }
+.precompile + .heading, .rows + .heading { margin-top: 20px }
+.precompile .info { flex: 1 }
+.precompile strong + small { margin-left: 7px }
+.precompile p + #precompile-progress { margin-top: 8px }
+#precompile-progress { font-variant-numeric: tabular-nums }
+#precompile-progress progress { display: block; width: 100%; margin-top: 5px; accent-color: var(--accent) }
 .rows { margin-top: 5px }
 .row { padding: 16px 0; border-bottom: 1px solid var(--line) }
 .quick .row { min-height: 52px; padding: 7px 0 }
@@ -180,8 +185,11 @@ dialog .actions { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap }
 @media (max-height: 710px) {
   header { height: 84px }
   footer { height: 68px }
-  .hero { height: 87px }
-  .hero + .heading { margin-top: 12px }
+}
+@media (max-height: 875px) {
+  .hero { height: clamp(87px, 12vh, 105px) }
+  .precompile + .heading { margin-top: 10px }
+  .row.precompile { padding-block: 9px }
   .quick .row { padding-block: 4px; min-height: 45px }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
@@ -196,6 +204,7 @@ dialog .actions { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap }
 .foot .available { position: relative; color: var(--accent) }
 .foot .available::after { content: ''; position: absolute; top: 9px; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
 .installing { position: fixed; inset: 0; z-index: 1; background: var(--bg); display: grid; place-content: center; justify-items: center; gap: 14px }
+.installing .transfer { display: grid; gap: 12px; text-align: center; min-width: 360px; font-variant-numeric: tabular-nums }
 .installing progress { width: 100%; accent-color: var(--accent) }
 
 /* Overlay the rail and header so their theme colors continue to the window edge. */

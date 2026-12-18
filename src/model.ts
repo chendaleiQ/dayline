@@ -44,10 +44,27 @@ export interface Bootstrap {
   modsDir: string
   plugins: {id: string; name: string; description: string; version: string; compatible: boolean; enabled: boolean}[]
 }
+export interface Precompile {
+  active: boolean
+  stopping: boolean
+  current: number
+  total: number
+  core: string
+  stage: string
+  done: number
+  count: number
+  elapsed: number
+  results: string[]
+}
 export interface Status {
   running: boolean
   logs: string[]
   revision: number
+  precompile?: Precompile | null
+}
+
+export function sessionLocked(status: Status) {
+  return status.running || !!status.precompile?.active
 }
 
 export interface UpdateInfo {
@@ -56,11 +73,19 @@ export interface UpdateInfo {
   versions: string[]
   automatic: boolean
 }
+export interface UpdateProgress {
+  phase: 'checking' | 'downloading' | 'verifying' | 'preparing' | 'cancelled'
+  downloaded: number
+  total: number
+  retries: number
+  speed?: number
+}
 export interface UpdateState {
   info?: UpdateInfo
   checking?: boolean
   pending?: boolean
   installing?: string
+  progress?: UpdateProgress
   error?: string
 }
 
@@ -75,9 +100,9 @@ export function newer(tag: string, base: string) {
   return false
 }
 
-export function autoUpdateTarget(state: UpdateState, automatic: boolean, running: boolean) {
+export function autoUpdateTarget(state: UpdateState, automatic: boolean, locked: boolean) {
   const { info, pending, checking, installing } = state
-  if (!pending || !automatic || running || checking || installing || !info?.automatic) return
+  if (!pending || !automatic || locked || checking || installing || !info?.automatic) return
   if (newer(info.latest, info.current)) return info.latest
 }
 

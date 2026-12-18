@@ -2,7 +2,7 @@ import { version } from '../package.json'
 import sunrise from './dayline.svg?raw'
 import { escapeHtml as e, icon, type Icon } from './icons'
 import { keycap, keyLabel } from './keycaps'
-import { matches, newer, requiresTrainer, splitKeys, supported, trainers, valuesOf, type Bootstrap, type Setting, type Status, type UpdateState } from './model'
+import { matches, newer, requiresTrainer, sessionLocked, splitKeys, supported, trainers, valuesOf, type Bootstrap, type Precompile, type Setting, type Status, type UpdateState } from './model'
 
 export const tabs = [
   ['home', '启动游戏'], ['settings', '游戏设置'], ['keyboard', '按键绑定'],
@@ -35,10 +35,11 @@ function select(name: string, label: string, current: string, options: {value: s
 
 function profile(view: View) {
   const { config } = view.boot
+  const locked = sessionLocked(view.status)
   const names = Object.keys(config.profiles).map(value => ({ value, label: value }))
   return `<div class="profile"><small>设置方案</small>
-    ${select('profile', '设置方案', config.profile, names, view.status.running)}
-    ${button('profiles', '管理方案', 'edit', view.status.running, 'square')}</div>`
+    ${select('profile', '设置方案', config.profile, names, locked)}
+    ${button('profiles', '管理方案', 'edit', locked, 'square')}</div>`
 }
 
 function contour() {
@@ -56,21 +57,55 @@ export function currentCore(view: View) {
   return view.boot.cores.find(core => core.id === view.boot.config.core)
 }
 
+export function precompileProgress(task: Precompile) {
+  const { core, current, total, stage, count, done, elapsed, results } = task
+  const summary = results.map(line => `<p>${e(line)}</p>`).join('')
+  if (!task.active) return `<strong>${e(stage)}</strong> <small>已保存的缓存可复用</small>${summary}`
+  const order = total > 1 && current > 0 ? `（${current}/${total}）` : ''
+  const amount = count > 0 ? `${done} / ${count} · ` : done > 0 ? `已处理 ${done} 项 · ` : ''
+  const time = elapsed >= 60 ? `${Math.floor(elapsed / 60)} 分 ${elapsed % 60} 秒` : `${elapsed} 秒`
+  return `<strong>${e(core)}${order}${core ? ' · ' : ''}${e(stage)}</strong>
+    <small>${amount}本阶段已用 ${time}</small>
+    <progress aria-label="当前阶段进度" ${count > 0 ? `value="${done}" max="${count}"` : ''}></progress>${summary}`
+}
+
+function precompile(view: View) {
+  const task = view.status.precompile
+  const core = currentCore(view)
+  const locked = view.status.running || !view.boot.config.gameDir || !!view.invalidPath
+  const local = core?.id !== core?.base
+  const available = view.boot.cores.some(c => c.id === c.base && c.available)
+  return `<div class="row precompile">
+    <div class="info">
+      ${task?.active ? '' : `<strong>着色器与管线预编译</strong> <small>可选</small>
+        <p>默认进游戏时编译。提前编译本机已知管线后仍可能补编。</p>
+        ${local ? '<p>仅支持内置核心。</p>' : ''}`}
+      ${task ? `<div id="precompile-progress">${precompileProgress(task)}</div>` : ''}
+    </div>
+    <div class="actions">${task?.active
+      ? button('cancel-precompile', task.stopping ? '正在取消…' : '取消预编译', undefined, task.stopping)
+      : button('precompile', '预编译当前核心', undefined, locked || local || !core?.available)
+        + button('precompile-all', '预编译全部内置核心', undefined, locked || !available)}
+    </div></div>`
+}
+
 function home(view: View) {
   const { config } = view.boot
   const running = view.status.running
+  const locked = sessionLocked(view.status)
   const ids = ['console', 'resolution', 'upscaler', 'upscaler_mode', 'frame_generation', 'frame_generator', 'frame_rate']
   const quick = ids.map(id => view.catalog.find(d => d.id === id)).filter((d): d is Setting => !!d)
-  const title = running ? '游戏运行中' : view.invalidPath ? '检查游戏目录' : !config.gameDir ? '选择游戏目录'
+  const title = view.status.precompile?.active ? '正在预编译' : running ? '游戏运行中' : view.invalidPath ? '检查游戏目录' : !config.gameDir ? '选择游戏目录'
     : !currentCore(view)?.available ? '请选择已安装的核心' : '准备就绪'
   const detail = running ? '游戏内按 F10 调整设置' : view.invalidPath || config.gameDir || '选择包含 game_scarlett_master.exe 的文件夹'
   return `<div class="hero">${contour()}
     <div class="hero-text"><h2>${title}</h2><p title="${e(detail)}">${icon('folder')}<bdi>${e(detail)}</bdi></p></div>
-    ${button('game', config.gameDir ? '更改目录' : '选择目录', 'folder', running)}
+    ${button('game', config.gameDir ? '更改目录' : '选择目录', 'folder', locked)}
   </div>
+  ${precompile(view)}
   <div class="heading"><h2>快捷设置</h2>${button('all', '全部设置', 'right', false, 'link next')}</div>
   <div class="rows quick">${quick.map(d => settingRow(view, d, true)).join('')}
-    ${toggle('skipIntro', '跳过开场动画', config.skipIntro, running)}
+    ${toggle('skipIntro', '跳过开场动画', config.skipIntro, locked)}
   </div>`
 }
 
@@ -104,7 +139,7 @@ function settingRow(view: View, def: Setting, quick = false) {
   const value = valuesOf(config)[def.id] ?? def.default
   const base = currentCore(view)?.base ?? 'vodka'
   const mapping = def[base]
-  const disabled = view.status.running || !mapping
+  const disabled = sessionLocked(view.status) || !mapping
   const options = def.choices.map(o => ({ ...o, disabled: !supported(def, base, o.value) }))
   const legacy = def.kind === 'choice' && !options.some(o => o.value === value)
   if (legacy) {
@@ -162,7 +197,7 @@ function settings(view: View) {
     <label class="search">${icon('search')}<input type="search" id="search" autocomplete="off" value="${e(view.query)}"
       placeholder="${keys ? '搜索动作或按键' : '搜索全部设置'}" aria-label="搜索"><kbd>Ctrl K</kbd></label>
     <button data-action="changed" aria-pressed="${view.changedOnly}">仅看已改</button>
-    ${button('reset', '恢复默认', 'back', view.status.running || !rows.length)}
+    ${button('reset', '恢复默认', 'back', sessionLocked(view.status) || !rows.length)}
   </div>
   ${keys ? '<p class="hint">点击按键重新绑定，点击 × 移除。录入时按 Esc 取消。</p>' :
     `<div class="categories">${groups.map(group => `<button data-group="${e(group)}" aria-pressed="${!filtered && group === view.group}">${e(group)}</button>`).join('')}</div>`}
@@ -180,7 +215,7 @@ export function logsText(status: Status) {
 
 function mods(view: View) {
   const { config, plugins, modsDir } = view.boot
-  const locked = view.status.running
+  const locked = sessionLocked(view.status)
   function group(label: string, hint: string, entries: Bootstrap['plugins']) {
     if (!entries.length) return ''
     return `<div class="heading"><h2>${label}</h2><small>${hint}</small></div>
@@ -196,6 +231,7 @@ function mods(view: View) {
           ${owner ? `<small class="requires">依赖 ${e(owner.name)}</small>` : ''}
           ${warning ? `<small class="warning">${warning}</small>` : ''}
           <p>${e(plugin.description)}</p></div>
+          ${id === 'kerosene' && selected && !reason && config.mods ? button('restore-kr-menu', '恢复 F4 菜单键', undefined, locked) : ''}
           <button role="switch" class="toggle" aria-label="${e(name)}" data-plugin="${e(id)}"
             aria-checked="${selected}" ${locked || (reason && !selected) ? 'disabled' : ''}></button></div>`
       }).join('')}</div>`
@@ -223,21 +259,48 @@ export function updateLink(view: View) {
     class="${available ? 'available' : ''}">${icon('refresh')}<span>v${e(version)}</span></button>`
 }
 
+function byteSize(bytes: number) {
+  if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MiB'
+  if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KiB'
+  return Math.round(bytes) + ' B'
+}
+
+export function transferStatus(update: UpdateState) {
+  const p = update.progress
+  const phase = p?.phase ?? 'checking'
+  const title = {
+    checking: '正在检查更新清单', downloading: '正在下载', verifying: '正在校验',
+    preparing: '正在准备安装', cancelled: '正在取消更新',
+  }[phase]
+  const heading = `<h2>${title} · Dayline ${e(update.installing)}</h2>`
+  if (p?.phase === 'downloading' && p.total > 0) {
+    const percent = Math.floor(p.downloaded * 1000 / p.total) / 10
+    const speed = p.speed == null ? '正在测速…' : byteSize(p.speed) + '/s'
+    return `${heading}<progress aria-label="下载进度" value="${p.downloaded}" max="${p.total}"></progress>
+      <p>${percent}%　${byteSize(p.downloaded)} / ${byteSize(p.total)}　${speed}</p>
+      ${p.retries ? `<small>网络中断或分段不可用，已重试 ${p.retries} 次</small>` : ''}`
+  }
+  return `${heading}<progress aria-label="${title}"></progress>
+    <p>${phase === 'cancelled' ? '正在等待网络请求结束，当前版本会保留。' : '安装完成后会自动重启，请勿关闭启动器。'}</p>`
+}
+
 function updates(view: View) {
   const { checking, info, error, pending } = view.update
   const available = info && newer(info.latest, info.current)
   const history = info?.versions.filter(tag => newer(info.current, tag)) ?? []
-  const locked = view.status.running || !!checking
+  const compiling = !!view.status.precompile?.active
+  const locked = sessionLocked(view.status) || !!checking
+  const wait = compiling ? '，预编译结束后自动安装' : view.status.running ? '，游戏退出后自动安装' : ''
   const detail = checking ? '正在检查更新…' : error || (available
-    ? `发现新版本 ${info.latest}${pending && view.status.running ? '，游戏退出后自动安装' : ''}`
+    ? `发现新版本 ${info.latest}${pending ? wait : ''}`
     : info ? '暂无新版本' : '')
   return `<div class="heading"><h2>Dayline ${e(info?.current ?? 'v' + version)}</h2>
-      ${button('check-update', '检查更新', 'refresh', !!checking)}</div>
+      ${button('check-update', '检查更新', 'refresh', compiling || !!checking)}</div>
     <div class="rows">
       <div class="row"><div class="info"><strong>腾讯云镜像</strong>
         <p class="${error ? 'error' : ''}" role="status">${e(detail)}</p></div>
         ${available ? button('install-update', '更新并重启', 'snapshot', locked, 'primary') : ''}</div>
-      ${toggle('automatic', '自动更新', view.boot.automatic, false, '启动时自动安装新版本，完成后重启 Dayline。游戏运行时会等到退出后再安装。')}
+      ${toggle('automatic', '自动更新', view.boot.automatic, compiling, '启动时自动安装新版本，完成后重启 Dayline。游戏或预编译结束后才会安装。')}
     </div>
     ${info ? `<div class="heading"><h2>历史版本</h2></div>
       <div class="rows">${history.map(tag => `<div class="row"><strong>${e(tag)}</strong>
@@ -247,18 +310,19 @@ function updates(view: View) {
 
 function content(view: View) {
   const { dataDir } = view.boot
+  const locked = sessionLocked(view.status)
   switch (view.tab) {
     case 'home': return home(view)
     case 'updates': return updates(view)
     case 'settings':
     case 'keyboard': return settings(view)
     case 'mods': return mods(view)
-    case 'saves': return `<div class="heading"><h2>${e(currentCore(view)?.name)} · 本地数据</h2>${button('saves', '导入本地存档', 'folder', view.status.running)}</div><div class="rows">
+    case 'saves': return `<div class="heading"><h2>${e(currentCore(view)?.name)} · 本地数据</h2>${button('saves', '导入本地存档', 'folder', locked)}</div><div class="rows">
       ${(view.boot.previousSaves ?? []).map((path, i) => `<div class="row"><div class="info"><strong>旧版存档</strong><p>${e(path)}</p></div>
-        <button data-action="previous-saves" value="${i}"${view.status.running ? ' disabled' : ''}>导入到当前核心</button></div>`).join('')}
+        <button data-action="previous-saves" value="${i}"${locked ? ' disabled' : ''}>导入到当前核心</button></div>`).join('')}
       ${folder('data', '存档与设置目录', dataDir)}
       <div class="row"><div class="info"><strong>手动备份</strong><p>备份完成后打开备份文件夹。</p></div>
-        ${button('backup', '立即备份', 'snapshot', view.status.running)}</div>
+        ${button('backup', '立即备份', 'snapshot', locked)}</div>
       ${folder('backups', '历史备份', '')}</div>`
     case 'logs': return `<div class="heading"><h2>控制台</h2>
       <div class="actions">${button('copy', '复制日志', 'copy')}${button('open-logs', '打开文件夹', 'folder')}</div></div>
@@ -270,6 +334,8 @@ export function render(view: View) {
   const { config, cores } = view.boot
   const core = currentCore(view)
   const running = view.status.running
+  const locked = sessionLocked(view.status)
+  const compiling = !!view.status.precompile?.active
   const light = config.theme === 'light'
   const shortcuts = view.pad ? 'LB / RB 切页　A 确认　B 返回' : 'Ctrl 1 – 7 切换页面'
   const installing = view.update.installing
@@ -277,24 +343,26 @@ export function render(view: View) {
   return `<aside ${inert}>
     <div class="brand" data-tauri-drag-region="deep" role="img" aria-label="Dayline">${sunrise}<b>DAYLINE</b></div>
     <nav aria-label="主导航">${tabs.map(([id, title]) => id === 'updates' ? '' : `<button data-tab="${id}" title="${title}" aria-current="${view.tab === id ? 'page' : 'false'}">${icon(id)}<span>${title}</span></button>`).join('')}</nav>
-    <div class="foot">${updateLink(view)}${button('theme', light ? '深色模式' : '浅色模式', light ? 'moon' : 'sun', running, 'plain')}
+    <div class="foot">${updateLink(view)}${button('theme', light ? '深色模式' : '浅色模式', light ? 'moon' : 'sun', locked, 'plain')}
     <small>${shortcuts}</small></div>
   </aside>
   <main ${inert}>
     <header data-tauri-drag-region="deep"><h1>${tabs.find(([id]) => id === view.tab)?.[1]}</h1>${profile(view)}</header>
-    ${running && view.tab === 'updates' ? '<div class="notice">退出游戏后才能安装或回滚版本。</div>' : running && view.tab !== 'home' ? '<div class="notice">游戏运行中，按 F10 调整游戏内设置。</div>' : ''}
+    ${compiling && view.tab !== 'home' ? '<div class="notice">正在预编译，可在「启动游戏」查看进度或取消。</div>'
+      : running && view.tab === 'updates' ? '<div class="notice">退出游戏后才能安装或回滚版本。</div>' : running && view.tab !== 'home' ? '<div class="notice">游戏运行中，按 F10 调整游戏内设置。</div>' : ''}
     <section id="page">${content(view)}</section>
     <footer>
       <div class="engine"><small>游戏核心</small><div class="segments cores" role="group" aria-label="游戏核心">
         ${cores.map(c => `<button data-core="${e(c.id)}" title="${e(c.name + ' ' + c.version)}" aria-pressed="${c.id === config.core}"
-          ${running || !c.available ? 'disabled' : ''}>${e(c.name)}${c.available ? '' : ' · 未安装'}</button>`).join('')}
-      </div>${button('import', '添加本地核心', 'plus', running, 'square plain')}</div>
+          ${locked || !c.available ? 'disabled' : ''}>${e(c.name)}${c.available ? '' : ' · 未安装'}</button>`).join('')}
+      </div>${button('import', '添加本地核心', 'plus', locked, 'square plain')}</div>
       <div class="launch"><small title="${e(core?.name + ' ' + core?.version)}">${core?.id.startsWith('local-') ? '本地核心 · 自带菜单' : running ? '运行中' : e(core?.version)}</small>
       ${button(running ? 'stop' : 'play', running ? '停止游戏' : '开始游戏', running ? 'stop' : 'play',
-        !running && !core?.available, running ? 'stop' : 'primary')}</div>
+        compiling || (!running && !core?.available), running ? 'stop' : 'primary')}</div>
     </footer>
   </main>
-  ${installing ? `<div class="installing" role="status"><h2>正在安装 Dayline ${e(installing)}</h2>
-    <progress aria-label="下载并安装"></progress><p>完成后会自动重启，请勿关闭启动器。</p></div>` : ''}
+  ${installing ? `<div class="installing"><div class="transfer" role="status">${transferStatus(view.update)}</div>
+    ${view.update.progress?.phase === 'checking' || view.update.progress?.phase === 'downloading'
+      ? '<button data-action="cancel-update">取消更新</button>' : ''}</div>` : ''}
   <div id="message" role="status" hidden></div>`
 }

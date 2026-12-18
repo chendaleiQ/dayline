@@ -9,7 +9,7 @@ const server = await createServer({
 })
 after(() => server.close())
 const {
-  assignValue, autoUpdateTarget, canSwitchProfile, editProfile, keyName, newer, replaceBinding, supported, togglePlugin, valuesOf,
+  assignValue, autoUpdateTarget, canSwitchProfile, editProfile, keyName, newer, replaceBinding, sessionLocked, supported, togglePlugin, valuesOf,
 } = await server.ssrLoadModule('/src/model.ts')
 const { groupNames, render, visibleRows } = await server.ssrLoadModule('/src/view.ts')
 const catalog = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url)))
@@ -178,6 +178,84 @@ test('运行时可以停止、查看日志和打开目录，不能修改设置�
   assert.doesNotMatch(render(v), /<script>/)
 })
 
+test('首次选好目录就可选预编译或直接开始，导入的本地核心不参与预编译', () => {
+  const v = fixture()
+  v.tab = 'home'
+  const html = render(v)
+  assert.match(html, /默认进游戏时编译/)
+  for (const action of ['play', 'precompile', 'precompile-all']) {
+    assert.match(html, new RegExp(`data-action="${action}"(?![^>]*disabled)`))
+  }
+  v.boot.cores = [...cores, {...cores[0], id:'local-vodka'}]
+  v.boot.config.core = 'local-vodka'
+  assert.match(render(v), /data-action="precompile"[^>]*disabled/)
+  assert.doesNotMatch(render(v), /data-action="(?:precompile-all|play)"[^>]*disabled/)
+  v.boot.config.core = 'vodka'
+  for (const [path, error, running] of [['', '', false], ['D:/game', '目录无效', false], ['D:/game', '', true]]) {
+    v.boot.config.gameDir = path
+    v.invalidPath = error
+    v.status.running = running
+    assert.equal(render(v).match(/data-action="precompile(?:-all)?"[^>]*disabled/g)?.length, 2)
+  }
+})
+
+function compilingFixture() {
+  const v = updateFixture()
+  v.tab = 'home'
+  v.status.precompile = {
+    active:true, stopping:false, core:'LARP', current:2, total:3,
+    stage:'准备着色器', elapsed:61, done:0, count:0, results:['VODKA <完成>'],
+  }
+  return v
+}
+
+test('按当前核心和阶段显示实际进度，未知总量时不估算，取消需等核心确认', () => {
+  const v = compilingFixture()
+  const task = v.status.precompile
+  const html = render(v)
+  assert.match(html, /LARP（2\/3） · 准备着色器/)
+  assert.match(html, /本阶段已用 1 分 1 秒/)
+  assert.match(html, /VODKA &lt;完成&gt;/)
+  assert.doesNotMatch(html, /<progress[^>]+value=|预计|剩余|data-action="cancel-precompile"[^>]*disabled/)
+  task.done = 17
+  assert.match(render(v), /已处理 17 项/)
+  assert.doesNotMatch(render(v), /<progress[^>]+value=/)
+  Object.assign(task, {stage:'编译管线', done:25, count:100})
+  assert.match(render(v), /25 \/ 100/)
+  assert.match(render(v), /<progress[^>]+value="25" max="100"/)
+  task.stopping = true
+  assert.match(render(v), /data-action="cancel-precompile"[^>]*disabled/)
+  assert.equal(sessionLocked(v.status), true)
+  Object.assign(task, {active:false, stopping:false, stage:'已取消', results:['LARP <失败>']})
+  const end = render(v)
+  assert.match(end, /已取消/)
+  assert.match(end, /已保存的缓存可复用/)
+  assert.match(end, /LARP &lt;失败&gt;/)
+  assert.doesNotMatch(end, /<progress|cancel-precompile|data-action="play"[^>]*disabled/)
+  assert.equal(autoUpdateTarget(v.update, true, sessionLocked(v.status)), 'v0.1.10')
+})
+
+test('预编译时仍可查看日志，禁止启动、改设置、导入、备份和自动或手动安装更新', () => {
+  const v = compilingFixture()
+  assert.equal(autoUpdateTarget(v.update, true, sessionLocked(v.status)), undefined)
+  for (const [tab, actions] of Object.entries({
+    home:['game','profiles','skipIntro','import','play','theme'], mods:['plugin','mods'],
+    saves:['saves','backup'], updates:['check-update','automatic','rollback','install-update'],
+  })) {
+    v.tab = tab
+    const html = render(v)
+    assert.match(html, /data-core="larp"[^>]+disabled/)
+    assert.match(html, /data-select="profile"[^>]+disabled/)
+    for (const action of actions) assert.match(html, new RegExp(`data-action="${action}"[^>]+disabled`))
+  }
+  v.tab = 'keyboard'
+  assert.match(render(v), /data-bind="[^"]+"[^>]+disabled/)
+  v.tab = 'logs'
+  v.status.logs = ['LARP...']
+  assert.match(render(v), /LARP\.\.\.<\/pre>/)
+  assert.doesNotMatch(render(v), /data-action="(?:copy|open-logs)"[^>]+disabled|<main inert>/)
+})
+
 const builtins = ['kerosene', 'vicemenu', 'chaos', 'garage']
 function modFixture() {
   const v = fixture()
@@ -323,7 +401,28 @@ test('更新入口显示构建版本，回滚列表只展示旧版本，运行�
   const installing = render(v)
   assert.match(installing, /<aside inert>/)
   assert.match(installing, /<main inert>/)
-  assert.match(installing, /正在安装 Dayline v0\.1\.8/)
+  assert.match(installing, /正在检查更新清单 · Dayline v0\.1\.8/)
+  assert.doesNotMatch(installing, /正在安装 Dayline/)
+})
+
+test('更新按实际字节显示进度和速度，校验、交接与取消期间不再允许取消', () => {
+  const v = updateFixture()
+  v.update.installing = 'v0.1.10'
+  v.update.progress = { phase: 'downloading', downloaded: 1048576, total: 4194304, speed: 524288, retries: 1 }
+  const html = render(v)
+  assert.match(html, /正在下载 · Dayline v0\.1\.10/)
+  assert.match(html, /<progress aria-label="下载进度" value="1048576" max="4194304">/)
+  assert.match(html, /25%　1.0 MiB \/ 4.0 MiB　512.0 KiB\/s/)
+  assert.match(html, /已重试 1 次/)
+  assert.match(html, /data-action="cancel-update"/)
+  v.update.progress.phase = 'checking'
+  assert.match(render(v), /data-action="cancel-update"/)
+  for (const [phase, title] of [['verifying','正在校验'], ['preparing', '正在准备安装'], ['cancelled', '正在取消更新']]) {
+    v.update.progress.phase = phase
+    const locked = render(v)
+    assert.ok(locked.includes(title))
+    assert.doesNotMatch(locked, /data-action="cancel-update"|512.0 KiB/)
+  }
 })
 
 test('检查更新不锁住游戏，离线错误仅在更新页面显示，仍可切换自动更新', () => {
@@ -349,4 +448,18 @@ test('旧进度由用户确认导入，默认不出现入口，路径按文本�
   assert.match(render(v), /data-action="previous-saves" value="0">/)
   v.status.running = true
   assert.match(render(v), /data-action="previous-saves" value="0" disabled>/)
+})
+
+test('KR 菜单键可单独恢复，运行游戏或预编译时锁定', () => {
+  const v = fixture()
+  v.tab = 'mods'
+  v.boot.plugins = [{ id: 'kerosene', name: 'KR', version: '1', enabled: true, compatible: true, description: 'F4' }]
+  assert.match(render(v), /data-action="restore-kr-menu"[^>]*>\s*<span>恢复 F4 菜单键/)
+  v.status.running = true
+  assert.match(render(v), /data-action="restore-kr-menu"[^>]*disabled/)
+  v.status.running = false
+  v.status.precompile = {active: true}
+  assert.match(render(v), /data-action="restore-kr-menu"[^>]*disabled/)
+  v.boot.config.plugins.kerosene = false
+  assert.doesNotMatch(render(v), /restore-kr-menu/)
 })

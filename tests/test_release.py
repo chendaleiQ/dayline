@@ -32,7 +32,12 @@ class ReleaseTests(unittest.TestCase):
 
     def test_runtime_sources_for_three_cores(self):
         files = {path: source for source, _, path in dependencies.contents(Path('payload'), None)}
-        self.assertEqual({path.parts[2] for path in files}, set(package.CORES))
+        self.assertEqual({path.parts[2] for path in files}, set(package.CORES) | {"common"})
+        for name, pkg in (("fsr/amd_fidelityfx_loader_dx12.dll", dependencies.LARP),
+                          ("xess/libxess.dll", dependencies.XESS)):
+            self.assertEqual([path for path in files if path.as_posix().endswith(name)],
+                             [Path("payload/cores/common") / name])
+            self.assertEqual(files[Path("payload/cores/common") / name], pkg)
         for core, exe in package.CORES.items():
             folder = (Path('payload/cores') / core / exe).parent
             for dll in ('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'):

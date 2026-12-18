@@ -273,7 +273,10 @@ fn mod_loading_unloads_hosts_and_protects_users_files() -> Result<()> {
     kr.plugins.clear();
     activate(&kr)?;
     assert!(!dir.join("ViceMenu.ini").exists());
-    assert!(!dir.join("ViceHook.ini").exists());
+    assert_eq!(
+        fs::read_to_string(dir.join("ViceHook.ini"))?,
+        "[keys]\nreload_key=Insert\n"
+    );
     fs::write(dir.join("ViceHook.ini"), "KR")?;
     c.plugins.insert("garage".into(), true);
     activate(&c)?;
@@ -559,5 +562,158 @@ fn single_key_projection_keeps_secondary_bindings_in_the_profile() -> Result<()>
     assert_eq!(c.values()["control.shoot_key"], "Mouse5");
     assert!(change(&mut c, "")?);
     assert_eq!(shown(&engine::prepare(&h, &c)?.cmd)?, "未绑定");
+    Ok(())
+}
+
+#[test]
+fn offline_uses_selected_gpu_cache_without_loading_mods_or_touching_saves() -> Result<()> {
+    for amd in [false, true] {
+        let temp = tempfile::tempdir()?;
+        let host = host(temp.path(), amd)?;
+        let mut config = config(temp.path())?;
+        let shared = host.root.join("cores/common");
+        for file in ["fsr/amd_fidelityfx_loader_dx12.dll", "xess/libxess.dll"] {
+            let dst = shared.join(file);
+            fs::create_dir_all(dst.parent().unwrap())?;
+            fs::write(dst, b"new")?;
+        }
+        for core in host.cores() {
+            config.core = core.id.clone();
+            let key = if core.id == "kovak" { "KOVAK" } else { "LARP" };
+            let before = core
+                .data(&host.home)
+                .join(files::TITLE)
+                .join("settings.ini");
+            fs::create_dir_all(before.parent().unwrap())?;
+            fs::write(&before, "existing ini")?;
+            let old = core.path.parent().unwrap().join("fsr");
+            fs::create_dir_all(&old)?;
+            fs::write(old.join("amd_fidelityfx_loader_dx12.dll"), b"old")?;
+            for pass in [engine::Preparation::Shaders, engine::Preparation::Pipelines] {
+                let offline = engine::command(&host, &config, Some(pass))?;
+                let cmd = &offline.cmd;
+                let args = cmd.get_args().collect::<Vec<_>>();
+                assert_eq!(cmd.get_program(), core.path);
+                assert_eq!(
+                    args[0],
+                    if pass == engine::Preparation::Shaders {
+                        "prepare-shaders"
+                    } else {
+                        "dayline-pipelines"
+                    }
+                );
+                if pass == engine::Preparation::Shaders {
+                    assert_eq!(args[1], config.game_dir);
+                    assert_eq!(args[2..], ["--prepare-mode", "full"]);
+                } else {
+                    assert_eq!(args.len(), 1);
+                }
+                assert_eq!(env(cmd, &format!("{key}_NO_MODS")).as_deref(), Some("1"));
+                assert!(env(cmd, "UNIFIED_MENU_FILE").is_none());
+                assert!(env(cmd, &format!("{key}_TRAINER")).is_none());
+                let cache = PathBuf::from(env(cmd, &format!("{key}_CACHE_DIR")).unwrap());
+                assert_eq!(
+                    cache,
+                    core.instance(&host.home)
+                        .join(if amd { "cache-amd" } else { "cache" })
+                );
+                assert_eq!(fs::read_to_string(&before)?, "existing ini");
+                assert_eq!(
+                    PathBuf::from(env(cmd, &format!("{key}_FSR_PATH")).unwrap()),
+                    shared.join("fsr")
+                );
+                assert_eq!(
+                    env(cmd, &format!("{key}_XESS_PATH")).is_some(),
+                    core.id != "larp"
+                );
+            }
+            let live = engine::prepare(&host, &config)?;
+            assert_eq!(live.cmd.get_args().next().unwrap(), "run");
+            assert_eq!(
+                PathBuf::from(env(&live.cmd, &format!("{key}_FSR_PATH")).unwrap()),
+                shared.join("fsr")
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn offline_queue_handles_split_output_missing_history_failure_and_cancel() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{Duration, Instant};
+    let temp = tempfile::tempdir()?;
+    let host = host(temp.path(), true)?;
+    let mut cfg = config(temp.path())?;
+    cfg.core = "larp".into();
+    cfg.save(&host.home)?;
+    let sentinel = host.home.join("order");
+    for core in host.cores() {
+        let script = format!(
+            r#"#!/bin/sh
+echo '{} '"$1" >> '{}'
+case "$1" in
+ prepare-shaders)
+   printf 'containers   scanning for shaders (files scanned: 7, unique shaders: 5, processed: 3)\nPROG'
+   sleep .03
+   printf 'RESS 4/5\nprepared     5/5 shaders (4 cached, 1 newly translated, 3 pipelines, 0 skipped)\n'
+   ;;
+ dayline-pipelines)
+   case '{}' in
+     vodka) echo DAYLINE_NO_HISTORY ;;
+     larp) echo DAYLINE_PSO 8/10; echo DAYLINE_DRAINED 10 4 2 4 0 ;;
+     kovak) exit 3 ;;
+   esac ;;
+ *) exit 9 ;;
+esac
+"#,
+            core.name,
+            sentinel.display(),
+            core.id
+        );
+        fs::write(&core.path, script)?;
+        fs::set_permissions(&core.path, fs::Permissions::from_mode(0o755))?;
+    }
+    let mut s = Session::new(host)?;
+    s.downloading = true;
+    assert!(s.start_precompile(true).is_err());
+    s.downloading = false;
+    let first = serde_json::to_value(s.start_precompile(true)?)?;
+    assert_eq!(first["precompile"]["total"], 3);
+    assert!(s.idle().is_err());
+    assert!(s.save(cfg.clone()).is_err());
+    assert!(s.play(cfg.clone()).is_err());
+    assert!(s.start_precompile(false).is_err());
+    assert!(!s.running());
+    let drain = |s: &mut Session| -> Result<()> {
+        let start = Instant::now();
+        while s.compiling() {
+            assert!(start.elapsed() < Duration::from_secs(6));
+            s.poll()?;
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        s.idle()
+    };
+    drain(&mut s)?;
+    let status = serde_json::to_value(s.status())?;
+    let lines = status["precompile"]["results"].as_array().unwrap();
+    assert_eq!(lines.len(), 3);
+    for (line, text) in lines
+        .iter()
+        .zip(["暂无历史管线", "新编译 4，复用 6", "历史管线未完成"])
+    {
+        assert!(line.as_str().unwrap().contains(text), "{line}");
+    }
+    assert_eq!(fs::read_to_string(&sentinel)?.lines().count(), 6);
+    assert_eq!(s.config.core, "larp");
+    assert_eq!(Config::load(&s.host.home)?.core, "larp");
+    fs::write(s.host.core(&cfg)?.path, "#!/bin/sh\nexec sleep 20\n")?;
+    let first = serde_json::to_value(s.start_precompile(false)?)?;
+    assert_eq!(first["precompile"]["total"], 1);
+    s.cancel_precompile()?;
+    drain(&mut s)?;
+    let status = serde_json::to_value(s.status())?;
+    assert_eq!(status["precompile"]["stage"], "已取消预编译");
     Ok(())
 }

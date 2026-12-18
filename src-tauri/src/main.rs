@@ -6,6 +6,7 @@ mod engine;
 mod files;
 mod model;
 mod plugins;
+mod precompile;
 mod session;
 #[cfg(test)]
 mod tests;
