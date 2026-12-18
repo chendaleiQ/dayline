@@ -30,8 +30,6 @@ pub struct Spec {
     version: String,
     exe: String,
     prefix: String,
-    #[serde(default)]
-    amd_only: bool,
     amd_exe: Option<String>,
 }
 pub fn specs() -> &'static [Spec] {
@@ -46,6 +44,12 @@ pub struct External {
     pub base: String,
     #[serde(default)]
     pub managed_mods: bool,
+}
+impl External {
+    pub fn id(&self) -> Option<String> {
+        (self.sha.len() == 64 && self.sha.bytes().all(|v| v.is_ascii_hexdigit()))
+            .then(|| format!("local-{}", &self.sha[..16]))
+    }
 }
 #[derive(Serialize)]
 pub struct Core {
@@ -105,7 +109,7 @@ impl Host {
                 base: def.id.clone(),
                 name: def.name.clone(),
                 version: def.version.clone(),
-                available: path.is_file() && (!def.amd_only || self.amd),
+                available: path.is_file(),
                 path,
                 expected: None,
                 managed_mods: true,
@@ -115,15 +119,13 @@ impl Host {
             let Some(def) = specs().iter().find(|s| s.id == custom.base) else {
                 continue;
             };
-            if custom.sha.len() != 64 || !custom.sha.bytes().all(|v| v.is_ascii_hexdigit()) {
-                continue;
-            }
+            let Some(id) = custom.id() else { continue };
             out.push(Core {
-                id: format!("local-{}", &custom.sha[..16]),
+                id,
                 base: def.id.clone(),
                 name: format!("{} · 本地", def.name),
                 version: custom.sha[..8].into(),
-                available: custom.path.is_file() && (!def.amd_only || self.amd),
+                available: custom.path.is_file(),
                 path: custom.path.clone(),
                 expected: Some(custom.sha.clone()),
                 managed_mods: custom.managed_mods,
@@ -199,10 +201,6 @@ impl Native {
                 ("profile", "custom"),
                 ("pad_layout", "classic"),
                 ("keyboard_driving", "1"),
-                ("map", "none"),
-                ("pause", "none"),
-                ("confirm", "none"),
-                ("cancel", "none"),
             ] {
                 controls.insert(k.into(), v.into());
             }
@@ -271,24 +269,12 @@ impl Native {
     }
 }
 
-/// Only bindings.ini is monitored by the upstream input service. Display
-/// settings are kept in the shared profile until the next game launch.
-pub fn sync_bindings(config: &Config, title: &Path) -> Result<()> {
-    let plan = Native::translate("bogdy", config.values())?;
-    let mut body = String::new();
-    for (key, value) in &plan.ini["controls"] {
-        body.push_str(&format!("{key} = {value}\r\n"));
-    }
-    model::write(&title.join("bindings.ini"), body.as_bytes())
-}
-
 pub struct Launch {
     pub cmd: Command,
     pub log: PathBuf,
     pub changes: PathBuf,
     pub skipped: Vec<String>,
     pub base: String,
-    pub mirror: Option<crate::mirror::Mirror>,
 }
 pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
     config.validate()?;
@@ -323,38 +309,19 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
     let cache = folder(&instance.join(if host.amd { "cache-amd" } else { "cache" }))?;
     folder(&cache.join("shaders"))?;
     let shaders = bin.join("shader-replace");
-    if base != "bogdy" {
-        ensure!(
-            shaders.is_dir()
-                && fs::read_dir(&shaders)?
-                    .flatten()
-                    .any(|e| e.path().extension().is_some_and(|v| v == "dxil")),
-            "缺少核心配套的着色器，请完整解压"
-        );
-    }
-    let mut plan = Native::translate(base, config.values())?;
-    if base == "bogdy" {
-        plan.env.insert("BOGDY_MENU_EXPERT".into(), "0".into());
-        let settings = plan.ini.entry("settings".into()).or_default();
-        settings.insert(
-            "skip_intro".into(),
-            if config.skip_intro { "on" } else { "off" }.into(),
-        );
-        if let Some(res) = plan.env.get("BOGDY_RESOLUTION") {
-            settings.insert("resolution".into(), res.clone());
-            plan.env
-                .insert("VICTORY_RESOLUTION_SOURCE".into(), "picked".into());
-        }
-        if let Some(wide) = settings.get("ultrawide") {
-            plan.env.insert("VICTORY_ULTRAWIDE".into(), wide.clone());
-        }
-    }
+    ensure!(
+        shaders.is_dir()
+            && fs::read_dir(&shaders)?
+                .flatten()
+                .any(|e| e.path().extension().is_some_and(|v| v == "dxil")),
+        "缺少核心配套的着色器，请完整解压"
+    );
+    let plan = Native::translate(base, config.values())?;
     let bindings = plan.write(base, &title)?;
     let menu = model::menu(&instance, base, config.values())?;
     let mut selection = config.clone();
     selection.mods &= core.managed_mods;
-    let (active, mut paused) =
-        plugins::activate(&host.root, &host.home, &instance, base, &selection)?;
+    let (active, mut paused) = plugins::activate(&host.root, &host.home, &instance, &selection)?;
     if config.mods && !core.managed_mods {
         paused.push("此本地核心不支持独立模组目录，已关闭模组".into());
     }
@@ -362,11 +329,9 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
     cmd.current_dir(cwd).stdin(Stdio::null());
     for (k, _) in std::env::vars_os() {
         let key = k.to_string_lossy().to_ascii_uppercase();
-        if [
-            "BOGDY_", "KOVAK_", "LARP_", "VICTORY_", "VODKA_", "UNIFIED_",
-        ]
-        .iter()
-        .any(|p| key.starts_with(p))
+        if ["KOVAK_", "LARP_", "VODKA_", "UNIFIED_"]
+            .iter()
+            .any(|p| key.starts_with(p))
         {
             cmd.env_remove(k);
         }
@@ -415,9 +380,7 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
         ensure!(bin.join("sdl/SDL3.dll").is_file(), "缺少 SDL3 运行库");
         cmd.env("LARP_SDL_PATH", bin.join("sdl"));
     }
-    if base != "bogdy" && shaders.is_dir() {
-        cmd.env(format!("{prefix}_SHADER_REPLACE"), shaders);
-    }
+    cmd.env(format!("{prefix}_SHADER_REPLACE"), shaders);
     if !selection.mods
         || !fs::read_dir(&active)?.flatten().any(|entry| {
             entry.path().extension().is_some_and(|ext| {
@@ -451,9 +414,6 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
             cmd.env(format!("{prefix}_{key}"), path);
         }
     }
-    if base == "bogdy" && bin.join("SDL3.dll").is_file() {
-        cmd.env("BOGDY_SDL_PATH", bin);
-    }
     cmd.envs(plan.env)
         .arg("run")
         .arg(config.game_dir.join(GAME))
@@ -478,9 +438,6 @@ pub fn prepare(host: &Host, config: &Config) -> Result<Launch> {
         log,
         changes: menu.with_file_name("changes.tsv"),
         skipped: plan.skipped.into_iter().chain(paused).collect(),
-        mirror: (base == "bogdy")
-            .then(|| crate::mirror::Mirror::new(&title))
-            .transpose()?,
         base: core.base,
     })
 }

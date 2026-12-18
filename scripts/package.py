@@ -18,6 +18,11 @@ import subprocess
 import tempfile
 import zipfile
 
+if __package__:
+    from . import plugins
+else:
+    import plugins
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT.parent / "vodka-dual/dist/larpcity"
 BUILD = ROOT / "build"
@@ -30,15 +35,19 @@ OUTPUTS = (PORTABLE, SETUP, PRIVATE)
 ROOT_FILES = {"dayline.exe", "WebView2Loader.dll", "LICENSE", "README.md", "THIRD-PARTY.md"}
 CORES = {
     "vodka": "vodka.exe", "kovak": "kovak.exe",
-    "larp": "bin/larp.exe", "bogdy": "victory-amd.exe",
+    "larp": "bin/larp.exe",
 }
 PLUGINS = (
     "kerosene/larp/Kerosene.asi", "kerosene/larp/ViceHook.dll",
-    "kerosene/victory/Kerosene.asi", "kerosene/victory/ViceHook.dll",
     "vicemenu/ViceMenu.asi", "vicemenu/ViceHook.dll",
-    "bogdymenu/BogdyMenu.asi", "bogdymenu/ViceHook.dll", "chaos/ChaosAddon.asi",
+    "chaos/ChaosAddon.asi",
     "garage/scripts/garage/manifest.ini", "garage/scripts/garage/main.lua",
 )
+COMPONENTS = {
+    "cores": set(CORES),
+    "plugins": {path.split("/")[0] for path in PLUGINS},
+    "licenses": {"kerosene", "vicehook", "chaos", "NotoSansSC-OFL.txt", "components.json"},
+}
 LOCAL_FILES = {
     "dlss/nvngx_dlss.dll", "dlss/nvngx_dlssd.dll", "dlss/nvngx_dlssg.dll",
     "dlss/LICENSE-NVIDIA-RTX-SDKs.txt", "streamline/LICENSE-NVIDIA-Reflex-SDK.txt",
@@ -91,8 +100,11 @@ def safe_name(name, local):
     if local:
         require(parts[0] in {"dlss", "streamline"}, f"Unexpected local runtime: {name}")
     else:
-        require(parts[0] in {"cores", "plugins", "licenses"} or name in ROOT_FILES,
-                f"Unexpected distribution file: {name}")
+        require(parts[0] in COMPONENTS or name in ROOT_FILES, f"Unexpected distribution file: {name}")
+        if len(parts) > 1:
+            require(path.parts[1] in COMPONENTS[parts[0]], f"Unexpected distribution component: {name}")
+        if len(parts) > 2 and parts[1] == "kerosene":
+            require(parts[2] == "larp", f"Unexpected Kerosene variant: {name}")
         require(not {"dlss", "streamline"}.intersection(parts)
                 and not lower.startswith(("nvngx_", "sl.")), f"Private runtime in public payload: {name}")
 
@@ -107,7 +119,7 @@ def safe_file(name, local):
         require((name.startswith("plugins/") and path.parent.name in {"themes", "locales"})
                 or name == "plugins/garage/scripts/garage/manifest.ini", f"User INI: {name}")
     elif ext == ".json":
-        require(name in {"cores/bogdy/build-info.json", "licenses/components.json"}
+        require(name == "licenses/components.json"
                 or (name.startswith("plugins/") and name.endswith("/themes/keys.json")),
                 f"Private JSON: {name}")
     elif ext == ".exe":
@@ -146,10 +158,12 @@ def inventory(root, local=False):
         require(info.st_size > 0, f"Empty payload file: {name}")
         if path.suffix.lower() in {".exe", ".dll", ".asi"}:
             x64(path)
+        if name == "licenses/components.json":
+            require(json.loads(path.read_bytes()) == plugins.HASHES, "Stale plugin manifest")
         files[name] = file_hash(path)
     needed = LOCAL_FILES.copy() if local else ROOT_FILES.copy()
     if not local:
-        needed.add("cores/larp/bin/larp-amd.exe")
+        needed.update(("cores/larp/bin/larp-amd.exe", "licenses/components.json"))
         needed.update("plugins/" + p for p in PLUGINS)
         needed.update("licenses/chaos/" + p for p in ("LICENSE", "ViceHook-LICENSE", "ViceHook-NOTICE.md"))
         for core, exe in CORES.items():
@@ -163,10 +177,9 @@ def inventory(root, local=False):
             if core != "larp":
                 needed.update(str(binary.parent / "xess" / dll) for dll in
                               ("libxess.dll", "libxess_fg.dll", "libxell.dll"))
-            for folder in (["shader-replace", "shader-replace-amd"] if core == "bogdy" else ["shader-replace"]):
-                prefix = str(binary.parent / folder) + "/"
-                require(any(s.startswith(prefix) and s.endswith(".dxil") for s in files),
-                        f"No compiled shaders: {prefix}")
+            prefix = str(binary.parent / "shader-replace") + "/"
+            require(any(s.startswith(prefix) and s.endswith(".dxil") for s in files),
+                    f"No compiled shaders: {prefix}")
     require(needed.issubset(files), f"Missing release files: {sorted(needed.difference(files))}")
     return files
 

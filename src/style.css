@@ -66,7 +66,7 @@ strong { font-weight: 550 }
 small { color: var(--muted); font-size: 13px }
 p { color: var(--muted); line-height: 1.65 }
 aside { background: var(--rail); display: flex; flex-direction: column; padding: 0 13px 22px; border-right: 1px solid var(--line) }
-.brand { height: 99px; display: flex; align-items: center; gap: 6px; padding-left: 10px }
+.brand { height: 99px; display: flex; align-items: center; gap: 6px; padding: 28px 0 0 10px }
 .brand svg { width: 40px; height: 40px }
 .brand .tile { display: none }
 .brand g { fill: var(--accent) }
@@ -79,7 +79,7 @@ nav button[aria-current="page"], nav button[aria-current="page"]:hover { backgro
 .foot small { padding: 13px 0 0; border-top: 1px solid var(--line); color: var(--subtle); text-align: center; font-size: 11px }
 main { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
 header, footer { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--gutter); gap: 18px }
-header { height: 94px }
+header { height: 94px; padding-top: 28px }
 .profile, .engine, .launch, .actions, .control, .keys, .key { display: flex; gap: 8px; align-items: center }
 .profile .select { width: 144px }
 .profile small, .engine small { margin-right: 5px; white-space: nowrap }
@@ -127,13 +127,25 @@ kbd { position: absolute; right: 10px; font: 12px/1.5 Consolas, monospace; color
 .categories { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px }
 .categories button { background: transparent; border: 0; color: var(--muted); font-size: 13px; padding: 0 10px; min-height: 33px }
 .categories [aria-pressed="true"], .tools [aria-pressed="true"] { background: var(--tint); color: var(--accent) }
-.keys { justify-content: flex-end; flex-wrap: wrap; gap: 6px }
-.key { gap: 0; background: var(--raised); border-radius: 7px; border: 1px solid var(--line) }
-.key button, .add-key { padding: 0 9px; min-height: 30px; font-size: 13px }
-.key button { background: transparent; border: 0 }
-.key button:last-child { padding: 0 5px; color: var(--muted) }
-.key button svg, .add-key svg { width: 14px }
+.row:has(.keys) .warning { display: block; margin: 3px 0 0 }
+.keys { justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0 }
+.key { gap: 0; max-width: 100%; background: var(--raised); border-radius: 8px; border: 1px solid var(--line) }
+.key button, .add-key { padding: 0 9px; min-height: 36px; font-size: 13px }
+.key button { background: transparent; border: 0; border-radius: 7px }
+.key [data-bind] { min-width: 0; flex-wrap: wrap; padding: 4px 6px; gap: 4px }
+.key [data-unbind] { padding: 0 6px; color: var(--muted); flex: none }
+.key [data-unbind]:enabled:hover { color: var(--danger) }
+.key [data-unbind] svg, .add-key svg { width: 14px }
 .add-key { background: none; border: 1px dashed var(--subtle); color: var(--muted); gap: 2px }
+.keycap { min-width: 28px; min-height: 26px; padding: 2px 7px; border: 1px solid var(--selected); border-bottom-width: 3px; border-radius: 5px;
+  display: grid; place-items: center; background: var(--hover); font-weight: 600; white-space: normal; overflow-wrap: anywhere }
+.key [data-bind]:enabled:hover .keycap { border-color: var(--accent) }
+.mouse-key { display: inline-flex; align-items: center; gap: 6px; padding-inline: 2px }
+.mouse-key .mouse { width: 26px; height: 28px; color: var(--muted) }
+.mouse-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 8px; margin-top: 14px }
+.mouse-options button { padding: 9px 0; font-size: 13px }
+.mouse-options .mouse-key { flex-direction: column }
+.mouse-options .mouse { width: 30px; height: 35px }
 .hint, .empty { font-size: 13px; margin: 12px 0 }
 .empty { padding: 42px 0; text-align: center }
 .notice { padding: 0 var(--gutter) 10px; color: var(--accent) }
@@ -158,7 +170,7 @@ dialog .actions { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap }
 @media (max-width: 1000px) {
   :root { --rail-width: 80px; --gutter: 24px }
   aside { padding-inline: 12px }
-  .brand { padding: 0; justify-content: center; height: 76px }
+  .brand { padding-left: 0; justify-content: center; height: 84px }
   nav button, .foot button { justify-content: center; width: 100%; padding: 0 }
   aside span, aside b, .foot small { display: none }
   .segments:not(.cores) button { padding-inline: 9px }
@@ -166,7 +178,7 @@ dialog .actions { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap }
   .cores button { padding-inline: 10px }
 }
 @media (max-height: 710px) {
-  header { height: 72px }
+  header { height: 84px }
   footer { height: 68px }
   .hero { height: 87px }
   .hero + .heading { margin-top: 12px }
@@ -183,5 +195,14 @@ dialog .actions { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap }
 .foot [aria-current="page"] { color: var(--accent); background: var(--tint) }
 .foot .available { position: relative; color: var(--accent) }
 .foot .available::after { content: ''; position: absolute; top: 9px; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
-.installing { position: fixed; inset: 0; background: var(--bg); display: grid; place-content: center; justify-items: center; gap: 14px }
+.installing { position: fixed; inset: 0; z-index: 1; background: var(--bg); display: grid; place-content: center; justify-items: center; gap: 14px }
 .installing progress { width: 100%; accent-color: var(--accent) }
+
+/* Overlay the rail and header so their theme colors continue to the window edge. */
+#titlebar { position: fixed; inset: 0 0 auto; display: flex; justify-content: flex-end; height: 32px }
+#titlebar button { width: 46px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); cursor: default; transform: none; outline-offset: -3px }
+#titlebar svg { width: 18px; height: 18px; stroke-width: 1.5 }
+#titlebar button:hover { background: var(--hover); color: var(--text) }
+#titlebar button:active { background: var(--selected) }
+#titlebar .close:hover { background: #c42b1c; color: white }
+#titlebar .close:active { background: #a32316 }

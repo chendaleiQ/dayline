@@ -26,13 +26,11 @@ fn native(path: &Path) -> bool {
         .and_then(|s| s.to_str())
         .is_some_and(|s| s.eq_ignore_ascii_case("dll") || s.eq_ignore_ascii_case("asi"))
 }
-pub fn list(root: &Path, home: &Path, base: &str) -> Result<Vec<Plugin>> {
-    let family = if base == "bogdy" { "victory" } else { "larp" };
-    let kr = root.join("plugins/kerosene").join(family);
+pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
+    let kr = root.join("plugins/kerosene/larp");
     let chaos = root.join("plugins/chaos");
     let vice = root.join("plugins/vicemenu");
     let garage = root.join("plugins/garage");
-    let bogdy = root.join("plugins/bogdymenu");
     let has_kr = kr.join("Kerosene.asi").is_file() && kr.join("ViceHook.dll").is_file();
     let has_vice = vice.join("ViceMenu.asi").is_file() && vice.join("ViceHook.dll").is_file();
     let mut out = vec![
@@ -71,17 +69,6 @@ pub fn list(root: &Path, home: &Path, base: &str) -> Result<Vec<Plugin>> {
             compatible: has_vice && garage.join("scripts/garage/main.lua").is_file(),
             enabled: false,
             dir: garage,
-        },
-        Plugin {
-            id: "bogdymenu".into(),
-            name: "Bogdy Menu".into(),
-            version: "随核心 2.6.0".into(),
-            description: "VIctory Bogdy 随附的故事模式修改器，使用它自己的 ViceHook。".into(),
-            compatible: base == "bogdy"
-                && bogdy.join("BogdyMenu.asi").is_file()
-                && bogdy.join("ViceHook.dll").is_file(),
-            enabled: false,
-            dir: bogdy,
         },
     ];
     let built_in = out.len();
@@ -135,7 +122,6 @@ pub fn activate(
     root: &Path,
     home: &Path,
     instance: &Path,
-    base: &str,
     config: &Config,
 ) -> Result<(PathBuf, Vec<String>)> {
     let mut paused = vec![];
@@ -145,7 +131,7 @@ pub fn activate(
     let mut names = BTreeSet::new();
     let mut trainer = "none";
     let mut garage = false;
-    for plugin in list(root, home, base)? {
+    for plugin in list(root, home)? {
         if !config.mods
             || !config
                 .plugins
@@ -162,7 +148,6 @@ pub fn activate(
         match plugin.id.as_str() {
             "kerosene" => trainer = "kerosene",
             "vicemenu" => trainer = "vicemenu",
-            "bogdymenu" => trainer = "bogdymenu",
             "garage" => {
                 garage = true;
                 continue;
@@ -194,7 +179,7 @@ pub fn activate(
     if trainer != "none" {
         names.insert("vicehook.ini".into());
     }
-    if previous != trainer && ["kerosene", "vicemenu", "bogdymenu"].contains(&previous.as_str()) {
+    if previous != trainer && ["kerosene", "vicemenu"].contains(&previous.as_str()) {
         let src = dir.join("ViceHook.ini");
         if src.try_exists()? {
             plain(&src)?;

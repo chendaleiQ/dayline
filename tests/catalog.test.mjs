@@ -4,9 +4,11 @@ import { readFileSync } from 'node:fs'
 
 const rows = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url)))
 const index = Object.fromEntries(rows.map(row => [row.id, row]))
-const cores = ['vodka', 'larp', 'kovak', 'bogdy']
+const cores = ['vodka', 'larp', 'kovak']
 
 test('每个设置和键位在一个核心中只写入一次，且没有空选项', () => {
+  const engines = JSON.parse(readFileSync(new URL('../adapters/engines.json', import.meta.url)))
+  assert.deepEqual(engines.map(engine => engine.id), cores)
   assert.equal(Object.keys(index).length, rows.length)
   assert.equal(new Set(rows.map(row => row.label)).size, rows.length)
   const targets = new Set()
@@ -37,7 +39,7 @@ test('每个设置和键位在一个核心中只写入一次，且没有空选�
   }
 })
 
-test('四个核心共用分辨率、帧率、阴影、超分和键位，并保留各自的取值范围', () => {
+test('三个核心共用分辨率、帧率、阴影、超分和键位，并保留各自的取值范围', () => {
   for (const core of cores) {
     assert.equal(index.resolution[core].values['1920x1080'], '1920x1080')
     assert.equal(index.frame_rate[core].values['60'], '60')
@@ -45,14 +47,25 @@ test('四个核心共用分辨率、帧率、阴影、超分和键位，并保�
     assert.equal(index.upscaler[core].values.fsr, 'fsr')
     assert.equal(index['control.move_up'][core].key, core === 'larp' ? 'move_up' : 'MoveUp')
   }
-  assert.equal(index.resolution.bogdy.key, 'BOGDY_RESOLUTION')
   assert.equal(index.resolution.larp.file, 'settings')
-  assert.equal(index.frame_rate.bogdy.values.unlimited, 'unlimited')
   assert.ok(!index.frame_rate.vodka.values.unlimited)
   assert.equal(index.sensitivity.larp.values['1'], '1')
   assert.equal(index.sensitivity.vodka.values['1'], '0.135')
   assert.equal(index.sensitivity.kovak.values['1'], '0.135')
-  assert.equal(index.sensitivity.bogdy.values['1'], '0.135')
+})
+
+test('LARP 支持 45 个常规键位和 5 个附加键，不冒用其他核心的独立动作', () => {
+  const larp = rows.filter(row => row.kind === 'key' && row.larp)
+  assert.equal(larp.length, 50)
+  for (const key of ['melee', 'confirm', 'cancel', 'pause', 'map']) {
+    const row = index['control.' + key]
+    assert.deepEqual(row.larp, {file: 'controls', key, single: false})
+    assert.equal(row.default, '')
+    assert.deepEqual(cores.filter(core => row[core]), ['larp'])
+  }
+  for (const key of ['auto_sprint', 'quick_throw', 'switch_shoulder', 'dive', 'vehicle_aim']) {
+    assert.ok(!index['control.' + key].larp)
+  }
 })
 
 test('统一菜单不提供已移除的样式设置，帧率和分辨率按数值排列', () => {
@@ -60,7 +73,7 @@ test('统一菜单不提供已移除的样式设置，帧率和分辨率按数�
     assert.ok(!index[id], id)
   }
   assert.match(index.language.description, /启动器和 F10 菜单始终使用简体中文/)
-  const rates = index.frame_rate.choices.slice(1).map(c => c.value === 'unlimited' ? Infinity : Number(c.value))
+  const rates = index.frame_rate.choices.slice(1).map(c => Number(c.value))
   assert.deepEqual(rates, [...rates].sort((a, b) => a - b))
   const sizes = index.resolution.choices.slice(1).map(c => c.value.split('x').map(Number))
   assert.deepEqual(sizes, [...sizes].sort(([w, h], [w2, h2]) => w2 - w || h2 - h))
@@ -69,13 +82,16 @@ test('统一菜单不提供已移除的样式设置，帧率和分辨率按数�
 test('F10 shows only shared everyday actions on five fixed tabs', () => {
   const pages = JSON.parse(readFileSync(new URL('../adapters/quick-menu.json', import.meta.url)))
   assert.deepEqual(pages.map(p => p.group), ['显示', '画质', '镜头', '操作', '键位'])
-  assert.ok(pages.every(p => p.items.length && p.items.length <= 7))
+  assert.ok(pages.every(p => p.items.length && p.items.length <= 8))
+  for (const key of ['control.shoot_key', 'control.aim_key']) {
+    assert.ok(pages.at(-1).items.includes(key))
+  }
   const ids = pages.flatMap(p => p.items)
-  assert.equal(ids.length, 26)
+  assert.equal(ids.length, 28)
   assert.equal(new Set(ids).size, ids.length)
   for (const id of ids) {
     assert.ok(index[id], id)
-    assert.ok(['vodka', 'larp', 'kovak', 'bogdy'].every(base => index[id][base]), id)
+    assert.ok(cores.every(base => index[id][base]), id)
     assert.ok(!['实验设置', '性能与内存'].includes(index[id].group))
   }
 })

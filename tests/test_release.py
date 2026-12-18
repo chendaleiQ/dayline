@@ -7,11 +7,41 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'deploy'))
+import dependencies
+import package
 import version
 import sign
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_distribution_includes_only_supported_components(self):
+        self.assertEqual(set(package.CORES), {'vodka', 'larp', 'kovak'})
+        self.assertEqual(package.COMPONENTS['plugins'], {'kerosene', 'vicemenu', 'garage', 'chaos'})
+        for path in package.PLUGINS:
+            package.safe_name('plugins/' + path, False)
+        for name in ('cores/retired/runtime.dll', 'plugins/retired/addon.asi',
+                     'plugins/kerosene/other/ViceHook.dll', 'licenses/kerosene/other/LICENSE'):
+            with self.assertRaises(ValueError):
+                package.safe_name(name, False)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'licenses').mkdir()
+            (root / 'licenses/components.json').write_text('{"retired.zip":"stale"}')
+            with self.assertRaisesRegex(ValueError, 'Stale plugin manifest'):
+                package.inventory(root)
+
+    def test_runtime_sources_for_three_cores(self):
+        files = {path: source for source, _, path in dependencies.contents(Path('payload'), None)}
+        self.assertEqual({path.parts[2] for path in files}, set(package.CORES))
+        for core, exe in package.CORES.items():
+            folder = (Path('payload/cores') / core / exe).parent
+            for dll in ('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'):
+                self.assertEqual(files[folder / dll], dependencies.LARP)
+            if core == 'larp':
+                self.assertEqual(files[folder / 'sdl/SDL3.dll'], dependencies.LARP)
+            else:
+                self.assertEqual(files[folder / 'SDL3.dll'], dependencies.SDL)
+
     def test_all_visible_versions_advance_together(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

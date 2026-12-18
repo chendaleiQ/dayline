@@ -15,6 +15,7 @@ import fonts
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "adapters/menu"))
+from adapters import prompts
 from adapters.menu import inject
 from adapters.renderer import apply as renderer
 
@@ -34,7 +35,7 @@ TARGET = 'x86_64-pc-windows-' + ('msvc' if os.name == 'nt' else 'gnu')
 CROSS = Path(os.getenv('LLVM_MINGW', ROOT.parent / 'vodka-dual/dist/larpcity/cross')).resolve()
 
 
-def checkout(name):
+def source_repo(name):
     BUILD.mkdir(exist_ok=True)
     DOWNLOADS.mkdir(exist_ok=True)
     url, sha = PINS[name]
@@ -49,6 +50,12 @@ def checkout(name):
         subprocess.run(['git', 'init', '-q', str(source)], check=True)
         if subprocess.run(['git', '-C', str(source), 'cat-file', '-e', sha], stderr=subprocess.DEVNULL).returncode:
             subprocess.run(['git', '-C', str(source), 'fetch', '--depth=1', '--no-tags', url, sha], check=True)
+    return source
+
+
+def checkout(name):
+    source = source_repo(name)
+    sha = PINS[name][1]
     tree = BUILD / (name + '-source')
     # Always start from the original files, never mutate the developer's checkout.
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
@@ -137,6 +144,7 @@ fn unified_input() -> bool {
                     raise ValueError(f'Unaccounted shader {src.name}')
                 for companion in shaders.glob(src.stem + '.*'):
                     companion.unlink()
+    prompts.apply(name, tree, source_repo('larp'), PINS['larp'][1])
     inject.inject(name, tree)
     inject.inject(name, tree, True)
     build = tree / ('runtime/build.rs' if name == 'kovak' else 'apps/larp/build.rs')

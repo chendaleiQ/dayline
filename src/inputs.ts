@@ -1,4 +1,5 @@
 import { escapeHtml as e } from './icons'
+import { keycap, keyLabel, mouseKeys } from './keycaps'
 import { keyName } from './model'
 
 export function promptAction(title: string, body: string, options: [string, string][], initial?: string): Promise<[string, string]> {
@@ -27,8 +28,11 @@ export async function captureKey(label: string) {
   const modal = document.createElement('dialog')
   modal.setAttribute('aria-label', label)
   modal.innerHTML = `<form method="dialog"><h2>${e(label)}</h2>
-    <p>按下一个键盘按键，或在下方区域点击鼠标。</p>
-    <div class="capture" tabindex="0" autofocus>等待输入…</div>
+    <p>按下键盘按键，或在虚线框内按下鼠标按键。</p>
+    <div class="capture" tabindex="0" autofocus aria-live="polite">等待输入…</div>
+    <div class="mouse-options" role="group" aria-label="直接选择鼠标按键">
+      ${mouseKeys.map(({token}) => `<button value="${token}" aria-label="${keyLabel(token)}">${keycap(token)}</button>`).join('')}
+    </div>
     <div class="actions"><button value="Tab">绑定 Tab</button><button value="Esc">绑定 Esc</button><button value="">取消</button></div></form>`
   modal.addEventListener('keydown', event => {
     if (event.key === 'Escape' || event.key === 'Tab' || event.target instanceof HTMLButtonElement) return
@@ -44,7 +48,7 @@ export async function captureKey(label: string) {
   const area = modal.querySelector<HTMLElement>('.capture')!
   area.onmousedown = event => {
     event.preventDefault()
-    const token = ['Mouse1', 'Mouse3', 'Mouse2', 'Mouse4', 'Mouse5'][event.button]
+    const token = mouseKeys.find(key => key.button === event.button)?.token
     if (token) modal.close(token)
   }
   return (await openModal(modal))[0]

@@ -2,7 +2,6 @@
 import argparse
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 
@@ -12,15 +11,12 @@ import larpcity
 import plugins
 
 CACHE = cores.DOWNLOADS
-BOGDY = plugins.BOGDY
 SOURCES = {
     "vodka-win64.zip": "https://github.com/skuza-oss/vodka/releases/download/v0.7.7/",
     "kovak-win64.zip": "https://github.com/Diegodevcpp/Kovak/releases/download/v1.3.0/",
 }
 for name in plugins.HASHES:
-    if name == BOGDY:
-        SOURCES[name] = "https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases/download/v2.6.0/"
-    elif name.startswith("Kerosene-"):
+    if name.startswith("Kerosene-"):
         SOURCES[name] = "https://github.com/ACDevkit/Kerosene/releases/download/v0.13.5-alpha/"
     else:
         SOURCES[name] = "https://github.com/0x000NULL/vicehook/releases/download/v0.15.0/"
@@ -39,15 +35,7 @@ def fetch(name, prefix, expected, check):
     if not check and (not path.exists() or larpcity.digest(path) != expected):
         with tempfile.TemporaryDirectory(dir=CACHE) as work:
             temp = Path(work) / name
-            if name == BOGDY:
-                with temp.open("wb") as stream:
-                    for i in range(1, 5):
-                        piece = Path(work) / f"{name}.{i:03d}"
-                        download(prefix + piece.name, piece)
-                        with piece.open("rb") as src:
-                            shutil.copyfileobj(src, stream)
-            else:
-                download(prefix + name, temp)
+            download(prefix + name, temp)
             if larpcity.digest(temp) != expected:
                 raise ValueError(f"Invalid download: {name}")
             temp.replace(path)

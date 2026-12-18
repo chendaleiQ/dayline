@@ -30,9 +30,8 @@ scripts/fetch.py 只在构建时获取固定版本的归档，下载后校验 SH
 pnpm test
 pnpm run build
 python3 -B -m unittest discover -s tests -p "test_*.py"
-python3 -B scripts/panel.py
 python3 -B adapters/menu/test_menu.py
-(cd src-tauri && cargo +1.98.1 test --locked --offline --features panel-test -- --include-ignored)
+(cd src-tauri && cargo +1.98.1 test --locked --offline -- --include-ignored)
 python3 -B scripts/dependencies.py --check --local-dir build/local-runtimes
 python3 -B scripts/package.py --verify
 ```
@@ -52,16 +51,16 @@ uv run --no-project --with pillow==12.2.0 --with fonttools==4.64.0 python -B scr
 在独立用户目录分别测试安装、免安装和卸载。逐个核心检查首次启动、进入游戏、F10 切页、实时调整、重启生效、改键和恢复默认。正常退出后重新打开启动器并核对当前方案。检查 AMD 与非 AMD 选择、手柄导航及按键提示。离线验证修改器互斥、车库状态保留、模组总开关和关闭后的启动。使用备份副本测试存档导入与重复导入保护。签名、更新通道和公开发布不属于本地构建流程。
 
 
-## Dayline 的 Bogdy 适配
+## 键鼠提示
 
-scripts/panel.py 从编译时的同一份软件渲染器中提取字库、画笔和主题。启动器编译前需要先准备 VODKA 源树，scripts/windows.sh 会执行提取。src-tauri/src/panel.rs 与另外三个核心使用同样的 adapters/menu/model.rs 和 paint.rs。Bogdy 的官方程序保持上游摘要，Dayline 单独创建菜单窗口，按前台游戏进程号匹配 F10。用户按键只在菜单窗口获得焦点且主动进入改键时用于绑定。切到其他应用时菜单隐藏，游戏退出时窗口与快捷键释放。
+adapters/prompts.py 在构建时从固定的 LARP 提交读取提示绘制函数和测试，复用到 VODKA 与 Kovak。三个核心继续用各自的输入映射、驾驶逻辑及手柄样式。LARP 的源码在构建 VODKA 时就要可用。上游控件编号、绘制函数或测试入口变化时，构建会中止。scripts/release.sh 分别运行三个核心的 prompts 测试，覆盖鼠标五键、方向箭头、组合提示和键盘标签。F10 的独立绘制代码位于 adapters/menu/mouse.rs。
 
 ## 跟进上游
 
-在根目录执行 `sh scripts/refresh.sh`。脚本用 Python 3.11+ 和 Git 核对六个公开发行源，生成 build/upstream.json 和 build/update.patch 并检查能否应用。只读取元数据，不改变当前固定版本。遇到 GitHub 匿名请求限额时可用 `DAYLINE_GITHUB_TOKEN="$(gh auth token)" sh scripts/refresh.sh`。令牌仅用于 GitHub API 的直接请求。
+在根目录执行 `sh scripts/refresh.sh`。脚本用 Python 3.11+ 和 Git 核对五个公开发行源，生成 build/upstream.json 和 build/update.patch 并检查能否应用。只读取元数据，不改变当前固定版本。遇到 GitHub 匿名请求限额时可用 `DAYLINE_GITHUB_TOKEN="$(gh auth token)" sh scripts/refresh.sh`。令牌仅用于 GitHub API 的直接请求。
 
-- VODKA 直接使用 skuza-oss/vodka 的同一发行版源码与资源包。adapters/renderer/vodka-ui.patch 保留中文绘制与交互适配，无需旧整合版仓库或镜像。LarpCity 核对包含预发布版在内的三套 FULL 文件。Kovak、Bogdy、Kerosene、ViceHook 和随附 Garage 分别核对发布文件与摘要。Bogdy 的启动器和引擎版本分开处理。
-- 相同版本摘要变化、发布物不全、网络故障及接口变化会明确报告。本地可以检查其他来源的候选补丁。自动发布要求六个来源都核验通过。只信任本地检查生成的报告。scripts/sync_sources.py 的 --trusted 只用于补入独立核对过的缺失摘要。
+- VODKA 直接使用 skuza-oss/vodka 的同一发行版源码与资源包。adapters/renderer/vodka-ui.patch 保留中文绘制与交互适配，无需旧整合版仓库或镜像。LarpCity 核对包含预发布版在内的三套 FULL 文件。Kovak、Kerosene、ViceHook 和随附 Garage 分别核对发布文件与摘要。
+- 相同版本摘要变化、发布物不全、网络故障及接口变化会明确报告。本地可以检查其他来源的候选补丁。自动发布要求五个来源都核验通过。只信任本地检查生成的报告。scripts/sync_sources.py 的 --trusted 只用于补入独立核对过的缺失摘要。
 - .github/workflows/upstream.yml 收到服务器信号后在临时机器检查版本。有可用补丁时，独立作业应用补丁、编译、重建设置清单、测试菜单和模组、校验安装包。候选构建没有发布权限。Windows 独立验证安装、覆盖、卸载、用户文件保留和 ZIP 一致性。全部成功后自动推送版本、标签与私有 GitHub Release，再同步至腾讯云。游戏画面、手柄和真实存档仍需要单独实机检查。
 
 ## 服务器定时器
@@ -79,4 +78,4 @@ scripts/panel.py 从编译时的同一份软件渲染器中提取字库、画笔
 - 签名任务单独使用 GitHub 的 tencent-release 环境，仅 main 可部署。DAYLINE_SIGNING_KEY 保存 Ed25519 私钥，DAYLINE_SSH_KEY 是仅限接收命令的 SSH 私钥，DAYLINE_HOST 是主机，DAYLINE_KNOWN_HOSTS 固定 dayline-origin 的 SSH 主机公钥。密钥不能写进 Git 或构建产物。仓库中的 deploy/index.pub 必须与客户端内置公钥一致。
 - 在腾讯云的 HTTPS 站点上，用 root 运行 `sh deploy/install-publisher.sh /绝对路径/上传公钥 /绝对路径/站点配置文件`。服务器通过签名清单接收四份文件，保留最近 10 个版本，完成长度和 SHA-256 校验后原子替换 index.json。更新服务器可从上一版复用两个 ZIP 中的相同数据块，重建后按完整文件摘要再次验证。玩家端仍下载完整的签名安装包或免安装包。遇到中断时重跑 mirror，手动运行会对当前版本再做一次完整核对。不要覆盖同版已签文件。如需修复已发布的版本，使用 release 发布新的修订号。
 - 玩家端以 WinHTTP 访问 https://codex-reset.opentunnel.asia/dayline-updates/ 。首次从 0.1.0 升级要手动安装。0.1.1 及以后可在启动器左下角管理自动更新和回滚。升级失败后的更新助手会保留必要的恢复信息。
-- 公开的 Dayline-Source.zip 中 dayline/ 为该版程序源码和构建脚本，upstreams/ 中保存三个自行编译核心的固定源码与 Chaos 插件构建输入。独立源码包没有包含服务器凭据或运维工作流。Bogdy 使用原版发行程序，来源和匹配源码核对情况见 THIRD-PARTY.md。
+- 公开的 Dayline-Source.zip 中 dayline/ 为该版程序源码和构建脚本，upstreams/ 中保存三个自行编译核心的固定源码与 Chaos 插件构建输入。独立源码包没有包含服务器凭据或运维工作流。

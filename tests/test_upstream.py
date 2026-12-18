@@ -1,6 +1,5 @@
 """Offline tests: helpers never contact a real endpoint."""
 import contextlib
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -60,26 +59,16 @@ class UpstreamTests(unittest.TestCase):
         with patch.object(u, 'release', return_value=(tag, row)), patch.object(u, 'get', return_value=sums):
             self.assertEqual(u.inspect('larp')['status'], 'unknown')
 
-    def test_bogdy_catalog(self):
-        _, tag, locked = u.LOCK['bogdy']
-        name, = locked
-        parts = [dict(name=f'{name}.{n:03d}', sha256=str(n)*64) for n in range(1, 5)]
-        releases = [{'tag_name': 'launcher-v9.0'}, {'tag_name': 'engine-catalog'},
-                    {'tag_name': tag, 'assets': parts}]
-        raw = json.dumps({'engines': [dict(tag=tag, zip_name=name, zip_sha256=locked[name], parts=parts)]}).encode()
-        def check(digest, exe=u.plugins.BOGDY_EXE_SHA256):
-            data = [raw, digest.encode(),
-                    json.dumps(dict(commit=u.plugins.BOGDY_COMMIT, sha256=exe)).encode()]
-            with patch.object(u, 'release', return_value=(tag, releases[-1])), patch.object(u, 'get', side_effect=data):
-                return u.inspect('bogdy')
-        digest = hashlib.sha256(raw).hexdigest()
-        result = check(digest)
-        self.assertEqual(result['status'], 'current', result)
-        self.assertEqual(len(result['assets'][0]['parts']), 4)
-        self.assertEqual(check('e'*64)['status'], 'unknown')
-        self.assertEqual(check(digest, 'e'*64)['status'], 'unknown')
-        parts.pop()
-        self.assertEqual(check(digest)['status'], 'unknown')
+    def test_watch_list_and_single_kerosene_variant(self):
+        self.assertEqual(set(u.LOCK), {'vodka', 'larp', 'kovak', 'kerosene', 'vicehook'})
+        _, tag, locked = u.LOCK['kerosene']
+        self.assertEqual(list(locked), [f'Kerosene-{tag[1:]}-larp.zip'])
+        rows = [dict(name=n, digest='sha256:' + v) for n, v in locked.items()]
+        rows.append(dict(name=f'Kerosene-{tag[1:]}-other.zip'))
+        with patch.object(u, 'release', return_value=(tag, dict(assets=rows))):
+            self.assertEqual(u.inspect('kerosene')['status'], 'current')
+            rows.pop(0)
+            self.assertEqual(u.inspect('kerosene')['status'], 'unknown')
 
     def test_github_releases(self):
         for key in ['vodka', 'vicehook', 'kerosene', 'kovak']:
@@ -104,7 +93,8 @@ class UpstreamTests(unittest.TestCase):
             out = io.StringIO()
             with patch.object(u, 'inspect', return_value={'status': status}), contextlib.redirect_stdout(out):
                 self.assertEqual(u.main(['--json', '--check']), code)
-            self.assertEqual(json.loads(out.getvalue())['components']['bogdy']['status'], status)
+            components = json.loads(out.getvalue())['components']
+            self.assertEqual({k: v['status'] for k, v in components.items()}, dict.fromkeys(u.LOCK, status))
 
 
 if __name__ == '__main__':
