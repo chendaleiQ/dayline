@@ -7,6 +7,7 @@ mod files;
 mod model;
 mod plugins;
 mod precompile;
+mod saves;
 mod session;
 #[cfg(test)]
 mod tests;

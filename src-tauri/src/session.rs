@@ -39,6 +39,9 @@ pub struct Bootstrap {
     cores: Vec<engine::Core>,
     plugins: Vec<plugins::Plugin>,
     data_dir: PathBuf,
+    shared_saves: bool,
+    #[serde(flatten)]
+    progress: crate::saves::State,
     mods_dir: PathBuf,
     previous_saves: Vec<PathBuf>,
     automatic: bool,
@@ -81,12 +84,18 @@ impl Session {
         let core = self.host.core(&self.config)?;
         // Offer old progress only when the current slot is empty. Only
         // recognised historical IDs may contribute a path, never user input.
-        let has_saves = |data: &PathBuf| {
-            fs::read_dir(data.join(files::TITLE).join("saves"))
-                .is_ok_and(|mut entries| entries.next().is_some())
-        };
-        let data_dir = core.data(&self.host.home);
-        let previous_saves = if has_saves(&data_dir) {
+        let data_dir = crate::saves::data(&self.host.home, &core);
+        let progress =
+            crate::saves::state(&self.host, &core, self.running()).unwrap_or_else(|error| {
+                crate::saves::State {
+                    save_error: Some(format!("暂时无法读取存档，{error:#}")),
+                    ..Default::default()
+                }
+            });
+        let previous_saves = if progress.has_saves
+            || !progress.save_choices.is_empty()
+            || progress.save_error.is_some()
+        {
             Vec::new()
         } else {
             let local = self
@@ -98,13 +107,15 @@ impl Session {
             std::iter::once("bogdy".to_string())
                 .chain(local)
                 .map(|id| self.host.home.join("sessions").join(id).join("data"))
-                .filter(has_saves)
+                .filter(|path| crate::saves::has_data(path).unwrap_or(false))
                 .collect()
         };
         Ok(Bootstrap {
             config: self.config.clone(),
             cores: self.host.cores(),
             data_dir,
+            shared_saves: core.expected.is_none(),
+            progress,
             previous_saves,
             mods_dir: self.host.home.join("plugins"),
             automatic: crate::update::automatic(&self.host.home),
@@ -293,10 +304,15 @@ impl Session {
         let home = &self.host.home;
         let core = self.host.core(&self.config)?;
         let target = match kind {
-            "data" => core.data(home),
+            "data" => crate::saves::data(home, &core),
             "mods" => home.join("plugins"),
             "logs" => home.join("logs"),
-            "backups" => home.join("backups").join(&core.id),
+            "history" if core.expected.is_none() => home.join("backups"),
+            "backups" => home.join("backups").join(if core.expected.is_none() {
+                "shared"
+            } else {
+                &core.id
+            }),
             _ => anyhow::bail!("无法打开未知目录"),
         };
         files::folder(&target)

@@ -2,7 +2,7 @@ import { version } from '../package.json'
 import sunrise from './dayline.svg?raw'
 import { escapeHtml as e, icon, type Icon } from './icons'
 import { keycap, keyLabel } from './keycaps'
-import { matches, newer, requiresTrainer, sessionLocked, splitKeys, supported, trainers, valuesOf, type Bootstrap, type Precompile, type Setting, type Status, type UpdateState } from './model'
+import { garageKeys, matches, needsSaveChoice, newer, requiresTrainer, sessionLocked, splitKeys, supported, trainerMenuKeys, trainers, valuesOf, type Bootstrap, type Precompile, type SaveChoice, type Setting, type Status, type UpdateState } from './model'
 
 export const tabs = [
   ['home', '启动游戏'], ['settings', '游戏设置'], ['keyboard', '按键绑定'],
@@ -27,9 +27,9 @@ function button(action: string, label: string, glyph?: Icon, disabled = false, c
     ${glyph ? icon(glyph) : ''}<span>${e(label)}</span></button>`
 }
 
-function select(name: string, label: string, current: string, options: {value: string; label: string; disabled?: boolean}[], disabled: boolean) {
+function select(name: string, label: string, current: string, options: {value: string; label: string; disabled?: boolean | string}[], disabled: boolean) {
   return `<label class="select"><select data-select="${e(name)}" aria-label="${e(label)}" ${disabled ? 'disabled' : ''}>
-    ${options.map(o => `<option value="${e(o.value)}" ${o.disabled ? 'disabled' : ''} ${o.value === current ? 'selected' : ''}>${e(o.label)}${o.disabled ? ' · 不支持' : ''}</option>`).join('')}
+    ${options.map(o => `<option value="${e(o.value)}" ${o.disabled ? 'disabled' : ''} ${o.value === current ? 'selected' : ''}>${e(o.label)}${o.disabled ? ' · ' + (typeof o.disabled === 'string' ? e(o.disabled) : '不支持') : ''}</option>`).join('')}
   </select>${icon('down')}</label>`
 }
 
@@ -95,7 +95,9 @@ function home(view: View) {
   const locked = sessionLocked(view.status)
   const ids = ['console', 'resolution', 'upscaler', 'upscaler_mode', 'frame_generation', 'frame_generator', 'frame_rate']
   const quick = ids.map(id => view.catalog.find(d => d.id === id)).filter((d): d is Setting => !!d)
-  const title = view.status.precompile?.active ? '正在预编译' : running ? '游戏运行中' : view.invalidPath ? '检查游戏目录' : !config.gameDir ? '选择游戏目录'
+  const title = view.status.precompile?.active ? '正在预编译' : running ? '游戏运行中'
+    : view.boot.saveError ? '无法读取存档' : needsSaveChoice(view.boot) ? '发现多份不同的游戏进度'
+    : view.invalidPath ? '检查游戏目录' : !config.gameDir ? '选择游戏目录'
     : !currentCore(view)?.available ? '请选择已安装的核心' : '准备就绪'
   const detail = running ? '游戏内按 F10 调整设置' : view.invalidPath || config.gameDir || '选择包含 game_scarlett_master.exe 的文件夹'
   return `<div class="hero">${contour()}
@@ -216,6 +218,22 @@ export function logsText(status: Status) {
 function mods(view: View) {
   const { config, plugins, modsDir } = view.boot
   const locked = sessionLocked(view.status)
+  function menuKey(id: string, name: string) {
+    if (id === 'garage') {
+      const options = garageKeys.map(value => ({
+        value, label: value === 'NUMPAD0' ? '小键盘 0' : value || '沿用游戏设置',
+        disabled: value && value === config.trainerKeys?.vicemenu ? 'ViceMenu 已用' : false,
+      }))
+      return `<div class="actions trainer-menu"><small>召车键</small>
+        ${select('garage-key', '召唤收藏车', config.garageKey ?? '', options, locked)}</div>`
+    }
+    const options = trainerMenuKeys[id].map(value => ({
+      value, label: value === 'F4' ? 'F4（默认）' : value.replace(/(Page|Scroll)/, '$1 '),
+      disabled: id === 'vicemenu' && value === config.garageKey ? '召车键已用' : false,
+    }))
+    return `<div class="actions trainer-menu"><small>菜单键</small>
+      ${select('trainer-' + id, name + ' 菜单键', config.trainerKeys?.[id] ?? 'F4', options, locked)}</div>`
+  }
   function group(label: string, hint: string, entries: Bootstrap['plugins']) {
     if (!entries.length) return ''
     return `<div class="heading"><h2>${label}</h2><small>${hint}</small></div>
@@ -230,8 +248,8 @@ function mods(view: View) {
         return `<div class="row"><div class="info"><strong>${e(name)}</strong> <small>${e(plugin.version)}</small>
           ${owner ? `<small class="requires">依赖 ${e(owner.name)}</small>` : ''}
           ${warning ? `<small class="warning">${warning}</small>` : ''}
-          <p>${e(plugin.description)}</p></div>
-          ${id === 'kerosene' && selected && !reason && config.mods ? button('restore-kr-menu', '恢复 F4 菜单键', undefined, locked) : ''}
+          <p>${e(plugin.description)}${id === 'garage' && !config.garageKey ? '召唤收藏车默认按 F11。' : ''}</p></div>
+          ${trainers.has(id) || id === 'garage' ? menuKey(id, name) : ''}
           <button role="switch" class="toggle" aria-label="${e(name)}" data-plugin="${e(id)}"
             aria-checked="${selected}" ${locked || (reason && !selected) ? 'disabled' : ''}></button></div>`
       }).join('')}</div>`
@@ -244,7 +262,7 @@ function mods(view: View) {
         <p class="path">${e(modsDir)}</p></div>
       <button class="toggle" role="switch" aria-label="启用模组" data-action="mods" aria-checked="${config.mods}" ${locked ? 'disabled' : ''}></button>
     </div></div>
-    ${group('修改器', '最多启用一个，也可全部关闭', plugins.filter(p => trainers.has(p.id)))}
+    ${group('修改器', '最多启用一个，也可全部关闭。菜单键对所有核心生效', plugins.filter(p => trainers.has(p.id)))}
     ${group('扩展插件', '启用时自动切换修改器，关闭修改器会停用对应扩展', plugins.filter(p => requiresTrainer.has(p.id)))}
     ${group('其他插件', '下次启动生效', plugins.filter(p => !trainers.has(p.id) && !requiresTrainer.has(p.id)))}
     ${!plugins.length ? '<p class="empty">暂无插件，可从本地目录导入。</p>' : ''}
@@ -308,22 +326,52 @@ function updates(view: View) {
         || '<p class="hint">暂无可回滚的版本</p>'}</div>` : ''}`
 }
 
-function content(view: View) {
-  const { dataDir } = view.boot
+function saveChoiceRow(choice: SaveChoice, locked: boolean) {
+  const modified = choice.modified > 0
+    ? new Date(choice.modified * 1000).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+    : '未知'
+  return `<div class="row"><div class="info"><strong>${e(choice.name)}</strong>
+      <small>最近修改 ${e(modified)} · ${byteSize(choice.bytes)}</small>
+      <p class="path">${e(choice.path)}</p></div>
+    <div class="actions">
+      <button data-action="open-save-source" value="${e(choice.id)}" aria-label="查看 ${e(choice.name)} 的原存档目录"${locked ? ' disabled' : ''}>查看目录</button>
+      <button data-action="choose-saves" value="${e(choice.id)}" aria-label="选用 ${e(choice.name)} 的进度"${locked ? ' disabled' : ''}>选用此进度</button>
+    </div></div>`
+}
+
+function saves(view: View) {
+  const { dataDir, sharedSaves, hasSaves, saveChoices, previousSaves, saveError, migratedFrom } = view.boot
   const locked = sessionLocked(view.status)
+  const choosing = needsSaveChoice(view.boot)
+  const title = sharedSaves ? '内置核心 · 共享存档' : `${currentCore(view)?.name} · 独立存档`
+  const detail = sharedSaves ? 'VODKA、LARP 和 Kovak 共用一份游戏进度。' : '本地核心的游戏进度与内置核心分开保存。'
+  const hint = saveError ? '请解决下方问题后重试。'
+    : choosing ? '请选择一份进度复制为共享存档，所有原存档都会保留。'
+    : migratedFrom ? `已复制 ${migratedFrom} 的进度，原存档已保留。`
+    : hasSaves ? '已有进度，为防止覆盖，已停用导入。' : locked ? '' : '还没有存档，可直接开始游戏或导入旧进度。'
+  const canImport = !saveError && !choosing && !hasSaves
+  return `<div class="heading"><h2>${e(title)}</h2>${button('saves', '导入本地存档', 'folder', locked || !canImport)}</div>
+    <p class="hint">${detail}${e(hint)}</p>
+    <div class="rows">
+      ${saveError ? `<div class="row"><div class="info error path" role="alert">${e(saveError)}</div>
+        ${button('retry-saves', '重新读取', 'refresh', locked)}</div>` : ''}
+      ${choosing ? saveChoices.map(choice => saveChoiceRow(choice, locked)).join('') : ''}
+      ${canImport ? (previousSaves ?? []).map((path, i) => `<div class="row"><div class="info"><strong>旧版存档</strong><p class="path">${e(path)}</p></div>
+        <button data-action="previous-saves" value="${i}"${locked ? ' disabled' : ''}>${sharedSaves ? '导入为共享存档' : '导入到当前核心'}</button></div>`).join('') : ''}
+      ${folder('data', sharedSaves ? '共享存档目录' : '存档与设置目录', dataDir)}
+      <div class="row"><div class="info"><strong>手动备份</strong><p>备份完成后打开备份文件夹。</p></div>
+        ${button('backup', '立即备份', 'snapshot', locked || !hasSaves || !!saveError)}</div>
+      ${folder(sharedSaves ? 'history' : 'backups', '历史备份', '')}</div>`
+}
+
+function content(view: View) {
   switch (view.tab) {
     case 'home': return home(view)
     case 'updates': return updates(view)
     case 'settings':
     case 'keyboard': return settings(view)
     case 'mods': return mods(view)
-    case 'saves': return `<div class="heading"><h2>${e(currentCore(view)?.name)} · 本地数据</h2>${button('saves', '导入本地存档', 'folder', locked)}</div><div class="rows">
-      ${(view.boot.previousSaves ?? []).map((path, i) => `<div class="row"><div class="info"><strong>旧版存档</strong><p>${e(path)}</p></div>
-        <button data-action="previous-saves" value="${i}"${locked ? ' disabled' : ''}>导入到当前核心</button></div>`).join('')}
-      ${folder('data', '存档与设置目录', dataDir)}
-      <div class="row"><div class="info"><strong>手动备份</strong><p>备份完成后打开备份文件夹。</p></div>
-        ${button('backup', '立即备份', 'snapshot', locked)}</div>
-      ${folder('backups', '历史备份', '')}</div>`
+    case 'saves': return saves(view)
     case 'logs': return `<div class="heading"><h2>控制台</h2>
       <div class="actions">${button('copy', '复制日志', 'copy')}${button('open-logs', '打开文件夹', 'folder')}</div></div>
       <pre id="logs" tabindex="0">${e(logsText(view.status))}</pre>`
@@ -336,6 +384,7 @@ export function render(view: View) {
   const running = view.status.running
   const locked = sessionLocked(view.status)
   const compiling = !!view.status.precompile?.active
+  const checkSaves = !running && (!!view.boot.saveError || needsSaveChoice(view.boot))
   const light = config.theme === 'light'
   const shortcuts = view.pad ? 'LB / RB 切页　A 确认　B 返回' : 'Ctrl 1 – 7 切换页面'
   const installing = view.update.installing
@@ -357,8 +406,9 @@ export function render(view: View) {
           ${locked || !c.available ? 'disabled' : ''}>${e(c.name)}${c.available ? '' : ' · 未安装'}</button>`).join('')}
       </div>${button('import', '添加本地核心', 'plus', locked, 'square plain')}</div>
       <div class="launch"><small title="${e(core?.name + ' ' + core?.version)}">${core?.id.startsWith('local-') ? '本地核心 · 自带菜单' : running ? '运行中' : e(core?.version)}</small>
-      ${button(running ? 'stop' : 'play', running ? '停止游戏' : '开始游戏', running ? 'stop' : 'play',
-        compiling || (!running && !core?.available), running ? 'stop' : 'primary')}</div>
+      ${checkSaves && view.tab !== 'saves' ? button('select-progress', view.boot.saveError ? '检查存档' : '选择共享存档', 'saves', compiling, 'primary')
+        : button(running ? 'stop' : 'play', running ? '停止游戏' : '开始游戏', running ? 'stop' : 'play',
+          compiling || checkSaves || (!running && !core?.available), running ? 'stop' : 'primary')}</div>
     </footer>
   </main>
   ${installing ? `<div class="installing"><div class="transfer" role="status">${transferStatus(view.update)}</div>

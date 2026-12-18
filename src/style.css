@@ -195,6 +195,8 @@ dialog .actions { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 
 .mods .row { padding-block: 10px }
+.trainer-menu { margin-left: auto; flex: none }
+.trainer-menu .select { width: 135px }
 .mods .rows + .heading { margin-top: 21px }
 .mods .heading small { text-align: right }
 .mods .requires, .mods strong + small { margin-left: 7px }

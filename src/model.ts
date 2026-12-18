@@ -25,6 +25,8 @@ export interface Config {
   profile: string
   profiles: Record<string, Values>
   plugins: Record<string, boolean>
+  trainerKeys?: Record<string, string>
+  garageKey?: string
   mods: boolean
   skipIntro: boolean
 }
@@ -35,15 +37,31 @@ export interface Core {
   available: boolean
   base: Base
 }
+export interface SaveChoice {
+  id: string
+  name: string
+  modified: number
+  bytes: number
+  path: string
+}
 export interface Bootstrap {
   automatic: boolean
   config: Config
   cores: Core[]
   dataDir: string
+  sharedSaves: boolean
+  saveChoices: SaveChoice[]
+  hasSaves: boolean
+  migratedFrom?: string | null
+  saveError?: string | null
   previousSaves?: string[]
   modsDir: string
   plugins: {id: string; name: string; description: string; version: string; compatible: boolean; enabled: boolean}[]
 }
+export function needsSaveChoice(boot: Bootstrap) {
+  return boot.sharedSaves && !boot.hasSaves && !boot.saveError && boot.saveChoices.length > 0
+}
+
 export interface Precompile {
   active: boolean
   stopping: boolean
@@ -147,8 +165,26 @@ export function editProfile(config: Config, action: 'copy' | 'rename' | 'delete'
   if (action !== 'copy') delete config.profiles[previous]
 }
 
-export const trainers = new Set(['kerosene', 'vicemenu'])
+export const trainerMenuKeys: Record<string, string[]> = {
+  kerosene: ['F4', 'PageUp', 'PageDown', 'End', 'Pause', 'ScrollLock'],
+  vicemenu: ['F4', 'PageUp', 'PageDown', 'F1', 'F3', 'F12'],
+}
+export const trainers = new Set(Object.keys(trainerMenuKeys))
+export const garageKeys = ['', 'F11', 'F12', 'NUMPAD0', 'HOME', 'END']
 export const requiresTrainer = new Map([['chaos', 'kerosene'], ['garage', 'vicemenu']])
+
+export function assignTrainerKey(config: Config, id: string, key: string) {
+  if (!trainers.has(id) || !trainerMenuKeys[id].includes(key)) throw Error('此修改器不支持该菜单键')
+  if (id === 'vicemenu' && key === config.garageKey) throw Error('该键已用于召唤收藏车')
+  config.trainerKeys ??= {}
+  config.trainerKeys[id] = key
+}
+
+export function assignGarageKey(config: Config, key: string) {
+  if (!garageKeys.includes(key)) throw Error('不支持该召车键')
+  if (key && key === config.trainerKeys?.vicemenu) throw Error('该键已用于打开 ViceMenu')
+  config.garageKey = key
+}
 
 export function togglePlugin(config: Config, plugins: Bootstrap['plugins'], id: string) {
   const target = plugins.find(p => p.id === id)

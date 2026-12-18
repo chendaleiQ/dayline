@@ -451,7 +451,15 @@ fn retired_core_profiles_fall_back_without_moving_saves_or_losing_settings() -> 
             let original = sessions.join(selected).join("data");
             assert_eq!(previous[0], serde_json::to_value(&original)?);
             files::import_saves(&original, &session.path("data")?)?;
-            assert_eq!(fs::read_to_string(target.join("saves/player"))?, "progress");
+            assert_eq!(
+                fs::read_to_string(
+                    session
+                        .path("data")?
+                        .join(files::TITLE)
+                        .join("saves/player")
+                )?,
+                "progress"
+            );
             assert!(files::import_saves(&original, &session.path("data")?).is_err());
             assert_eq!(
                 serde_json::to_value(session.bootstrap()?)?["previousSaves"],
@@ -610,6 +618,7 @@ fn offline_uses_selected_gpu_cache_without_loading_mods_or_touching_saves() -> R
                 }
                 assert_eq!(env(cmd, &format!("{key}_NO_MODS")).as_deref(), Some("1"));
                 assert!(env(cmd, "UNIFIED_MENU_FILE").is_none());
+                assert!(env(cmd, "UNIFIED_SAVES_DIR").is_none());
                 assert!(env(cmd, &format!("{key}_TRAINER")).is_none());
                 let cache = PathBuf::from(env(cmd, &format!("{key}_CACHE_DIR")).unwrap());
                 assert_eq!(
@@ -715,5 +724,112 @@ esac
     drain(&mut s)?;
     let status = serde_json::to_value(s.status())?;
     assert_eq!(status["precompile"]["stage"], "已取消预编译");
+    Ok(())
+}
+
+fn old_slot(host: &Host, id: &str, bytes: &[u8]) -> Result<PathBuf> {
+    let data = host.home.join("sessions").join(id).join("data");
+    let saves = data.join(files::TITLE).join("saves");
+    let version = files::folder(&saves.join("0009000000000001/SCID/slot/v1"))?;
+    if !bytes.is_empty() {
+        fs::write(version.join("manifest"), bytes)?;
+        fs::File::options()
+            .write(true)
+            .open(version.join("manifest"))?
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1700000000))?;
+    }
+    Ok(data)
+}
+
+#[test]
+fn all_builtins_use_one_live_save_tree_and_preserve_old_slots() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let h = host(dir.path(), false)?;
+    let mut c = config(dir.path())?;
+    c.save(&h.home)?;
+    let old = old_slot(&h, "vodka", b"old")?;
+    old_slot(&h, "kovak", b"old")?;
+    old_slot(&h, "larp", b"")?;
+    let slot = Path::new("0009000000000001/SCID/slot/v1/manifest");
+    let shared = h.home.join("shared/data");
+    let saves = shared.join(files::TITLE).join("saves");
+    files::folder(&saves.join("empty-provider/user"))?;
+    let s = Session::new(h)?;
+    let boot = serde_json::to_value(s.bootstrap()?)?;
+    assert_eq!(boot["sharedSaves"], true);
+    assert_eq!(boot["hasSaves"], true);
+    assert_eq!(boot["saveChoices"], serde_json::json!([]));
+    assert!(boot["migratedFrom"].as_str().unwrap().contains(" / "));
+    assert_eq!(s.path("data")?, shared);
+    assert_eq!(s.path("backups")?, s.host.home.join("backups/shared"));
+    let private_slot = old.join(files::TITLE).join("saves").join(slot);
+    assert_eq!(
+        fs::metadata(&private_slot)?.modified()?,
+        fs::metadata(saves.join(slot))?.modified()?
+    );
+    let mut previous = "old";
+    for id in ["larp", "kovak", "vodka", "larp"] {
+        c.core = id.into();
+        let plan = engine::prepare(&s.host, &c)?;
+        let selected = PathBuf::from(env(&plan.cmd, "UNIFIED_SAVES_DIR").unwrap());
+        assert_eq!(selected, saves);
+        assert_eq!(fs::read_to_string(selected.join(slot))?, previous);
+        fs::write(selected.join(slot), id)?;
+        previous = id;
+    }
+    assert_eq!(fs::read(private_slot)?, b"old");
+    let backup = files::backup(&shared, &s.path("backups")?)?;
+    assert_eq!(
+        fs::read(backup.join(files::TITLE).join("saves").join(slot))?,
+        b"larp"
+    );
+    fs::remove_file(saves.join(slot))?;
+    assert_eq!(serde_json::to_value(s.bootstrap()?)?["hasSaves"], false);
+    Ok(())
+}
+
+#[test]
+fn different_histories_require_explicit_choice_and_exclusive_access() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut h = host(dir.path(), true)?;
+    let c = config(dir.path())?;
+    let core = h.core(&c)?;
+    let from = old_slot(&h, "larp", b"one")?;
+    let other = old_slot(&h, "kovak", b"two")?;
+    let shared = crate::saves::data(&h.home, &core);
+    let slot = Path::new("7952987A/saves/0009000000000001/SCID/slot/v1/manifest");
+    let choices = crate::saves::state(&h, &core, false)?;
+    assert_eq!(choices.save_choices.len(), 2);
+    assert!(engine::prepare(&h, &c).is_err());
+    assert!(crate::saves::source(&h, &core, "../larp", true).is_err());
+    assert_eq!(crate::saves::source(&h, &core, "larp", false)?, from);
+    assert!(!shared.join(slot).exists());
+    {
+        let _guard = crate::saves::lock(&shared)?;
+        assert!(crate::saves::source(&h, &core, "larp", true).is_err());
+        assert!(engine::prepare(&h, &c).is_err());
+    }
+    crate::saves::source(&h, &core, "larp", true)?;
+    assert!(crate::saves::source(&h, &core, "kovak", true).is_err());
+    assert_eq!(fs::read(shared.join(slot))?, b"one");
+    assert_eq!(fs::read(from.join(slot))?, b"one");
+    assert_eq!(fs::read(other.join(slot))?, b"two");
+    {
+        let _guard = crate::saves::lock(&shared)?;
+        assert!(engine::prepare(&h, &c).is_err());
+    }
+    h.extra.push(engine::External {
+        path: core.path,
+        sha: "a".repeat(64),
+        base: "larp".into(),
+        managed_mods: false,
+    });
+    let external = h.cores().pop().unwrap();
+    assert!(external.expected.is_some());
+    assert_eq!(
+        crate::saves::data(&h.home, &external),
+        external.data(&h.home)
+    );
+    assert!(crate::saves::source(&h, &external, "larp", true).is_err());
     Ok(())
 }

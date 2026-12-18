@@ -413,6 +413,10 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
             skipped: vec![],
         });
     }
+    if core.expected.is_none() {
+        let shared = crate::saves::ready(host, &core)?;
+        cmd.env("UNIFIED_SAVES_DIR", shared.join(TITLE).join("saves"));
+    }
     let menu = model::menu(&instance, base, config.values())?;
     let mut selection = config.clone();
     selection.mods &= core.managed_mods;

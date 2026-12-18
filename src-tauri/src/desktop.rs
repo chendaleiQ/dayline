@@ -62,17 +62,20 @@ fn import_core(app: App<'_>, path: PathBuf) -> Reply<()> {
     })
 }
 #[tauri::command]
-fn restore_kr_menu(app: App<'_>) -> Reply<()> {
+fn choose_saves(app: App<'_>, id: String) -> Reply<Bootstrap> {
     run(app, |s| {
         s.idle()?;
-        let core = s.host.core(&s.config)?;
-        anyhow::ensure!(
-            core.managed_mods
-                && s.config.mods
-                && s.config.plugins.get("kerosene").copied().unwrap_or(true),
-            "请先启用 KR"
-        );
-        plugins::hotkeys::request(&core.instance(&s.host.home))
+        crate::saves::source(&s.host, &s.host.core(&s.config)?, &id, true)?;
+        s.bootstrap()
+    })
+}
+#[tauri::command]
+fn open_save_source(app: App<'_>, id: String) -> Reply<()> {
+    run(app, |s| {
+        s.idle()?;
+        let dir = crate::saves::source(&s.host, &s.host.core(&s.config)?, &id, false)?;
+        Command::new("explorer.exe").arg(dir).spawn()?;
+        Ok(())
     })
 }
 #[tauri::command]
@@ -86,14 +89,18 @@ fn import_plugin(app: App<'_>, path: PathBuf) -> Reply<()> {
 fn import_saves(app: App<'_>, path: PathBuf) -> Reply<()> {
     run(app, |s| {
         s.idle()?;
-        files::import_saves(&path, &s.path("data")?)
+        let data = crate::saves::ready(&s.host, &s.host.core(&s.config)?)?;
+        let _guard = crate::saves::lock(&data)?;
+        files::import_saves(&path, &data)
     })
 }
 #[tauri::command]
 fn backup(app: App<'_>) -> Reply<PathBuf> {
     run(app, |s| {
         s.idle()?;
-        files::backup(&s.path("data")?, &s.path("backups")?)
+        let data = crate::saves::ready(&s.host, &s.host.core(&s.config)?)?;
+        let _guard = crate::saves::lock(&data)?;
+        files::backup(&data, &s.path("backups")?)
     })
 }
 #[tauri::command]
@@ -250,7 +257,8 @@ pub fn start() -> Result<()> {
             status,
             open_folder,
             import_core,
-            restore_kr_menu,
+            choose_saves,
+            open_save_source,
             import_plugin,
             backup,
             import_saves

@@ -9,7 +9,7 @@ const server = await createServer({
 })
 after(() => server.close())
 const {
-  assignValue, autoUpdateTarget, canSwitchProfile, editProfile, keyName, newer, replaceBinding, sessionLocked, supported, togglePlugin, valuesOf,
+  assignGarageKey, assignTrainerKey, assignValue, autoUpdateTarget, canSwitchProfile, editProfile, keyName, newer, replaceBinding, sessionLocked, supported, togglePlugin, valuesOf,
 } = await server.ssrLoadModule('/src/model.ts')
 const { groupNames, render, visibleRows } = await server.ssrLoadModule('/src/view.ts')
 const catalog = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url)))
@@ -20,7 +20,8 @@ function fixture() {
     theme: 'dark', mods: true, plugins: {}, skipIntro: true,
   }
   return {
-    update: {}, boot: { automatic: true, config, cores, plugins: [], dataDir: 'data', modsDir: 'mods' },
+    update: {}, boot: { automatic: true, config, cores, plugins: [], dataDir: 'data', modsDir: 'mods',
+      sharedSaves: true, saveChoices: [], hasSaves: false },
     catalog, status: { running: false, revision: 0, logs: [] },
     tab: 'settings', group: '', query: '', changedOnly: false, invalidPath: '', pad: false,
   }
@@ -446,20 +447,155 @@ test('旧进度由用户确认导入，默认不出现入口，路径按文本�
   v.boot.previousSaves = ['D:/A&B/old/data']
   assert.match(render(v), /D:\/A&amp;B\/old\/data/)
   assert.match(render(v), /data-action="previous-saves" value="0">/)
+  assert.match(render(v), /导入为共享存档/)
+  assert.match(render(v), /data-action="backup"[^>]+disabled/)
   v.status.running = true
   assert.match(render(v), /data-action="previous-saves" value="0" disabled>/)
 })
 
-test('KR 菜单键可单独恢复，运行游戏或预编译时锁定', () => {
+function saveConflictFixture() {
   const v = fixture()
-  v.tab = 'mods'
-  v.boot.plugins = [{ id: 'kerosene', name: 'KR', version: '1', enabled: true, compatible: true, description: 'F4' }]
-  assert.match(render(v), /data-action="restore-kr-menu"[^>]*>\s*<span>恢复 F4 菜单键/)
+  v.tab = 'saves'
+  v.boot.saveChoices = [
+    {id: 'vodka', name: 'VODKA', modified: 1700000000, bytes: 1048576, path: 'D:/vodka/data'},
+    {id: 'larp', name: 'LARP', modified: 0, bytes: 1536, path: 'D:/旧版 <进度>/larp/data'},
+  ]
+  return v
+}
+
+test('内置核心旧存档不同时须先选择，未确认时可查看来源，不导入或启动', () => {
+  const v = saveConflictFixture()
+  v.boot.previousSaves = ['D:/bogdy/data']
+  const before = structuredClone(v.boot)
+  const page = render(v)
+  assert.match(page, /VODKA、LARP 和 Kovak 共用一份游戏进度/)
+  assert.match(page, /所有原存档都会保留/)
+  assert.match(page, /最近修改 2023.*1.0 MiB/)
+  assert.match(page, /最近修改 未知 · 1.5 KiB/)
+  assert.match(page, /旧版 &lt;进度&gt;/)
+  assert.doesNotMatch(page, /<进度>|previous-saves/)
+  for (const action of ['saves', 'backup', 'play']) {
+    assert.match(page, new RegExp(`data-action="${action}"[^>]*disabled`))
+  }
+  for (const action of ['choose-saves', 'open-save-source']) {
+    const buttons = [...page.matchAll(new RegExp(`data-action="${action}" value="([^"]+)"(?![^>]*disabled)`, 'g'))]
+    assert.deepEqual(buttons.map(b => b[1]), ['vodka', 'larp'])
+  }
+  for (const tab of ['home', 'settings', 'mods', 'logs']) {
+    v.tab = tab
+    const html = render(v)
+    assert.match(html, /data-action="select-progress"[^>]*title="选择共享存档"/)
+    assert.doesNotMatch(html, /data-action="play"/)
+  }
+  assert.deepEqual(v.boot, before)
+})
+
+test('预编译时不可操作旧存档，运行中始终能停止游戏', () => {
+  const v = saveConflictFixture()
+  v.status.precompile = {active:true}
+  const html = render(v)
+  assert.equal(html.match(/data-action="choose-saves"[^>]*disabled/g)?.length, 2)
+  assert.equal(html.match(/data-action="open-save-source"[^>]*disabled/g)?.length, 2)
+  v.status.precompile = null
   v.status.running = true
-  assert.match(render(v), /data-action="restore-kr-menu"[^>]*disabled/)
+  assert.match(render(v), /data-action="stop"(?![^>]*disabled)/)
+})
+
+test('已有共享进度时三个内置核心都能直接开始和备份，禁止重复导入', () => {
+  const v = fixture()
+  v.boot.hasSaves = true
+  v.boot.migratedFrom = 'VODKA'
+  v.boot.previousSaves = ['D:/bogdy/data']
+  v.tab = 'saves'
+  for (const {id} of cores) {
+    v.boot.config.core = id
+    const html = render(v)
+    assert.match(html, /共享存档目录/)
+    assert.match(html, /data-action="saves"[^>]+disabled/)
+    assert.match(html, /data-action="play"(?![^>]*disabled)/)
+    assert.match(html, /data-action="backup"(?![^>]*disabled)/)
+    assert.doesNotMatch(html, /previous-saves|choose-saves|select-progress/)
+  }
+})
+
+test('外部核心保持独立存档，可导入旧版进度', () => {
+  const v = fixture()
+  v.tab = 'saves'
+  v.boot.cores = [...cores, {...cores[0], id:'local-vodka', name:'本地 VODKA'}]
+  v.boot.config.core = 'local-vodka'
+  v.boot.sharedSaves = false
+  v.boot.previousSaves = ['D:/bogdy/data']
+  const html = render(v)
+  assert.match(html, /本地 VODKA · 独立存档/)
+  assert.match(html, /导入到当前核心/)
+  assert.doesNotMatch(html, /共享存档|select-progress/)
+})
+
+test('存档读取失败时显示原始错误，允许重新读取，禁止覆盖和启动', () => {
+  const v = saveConflictFixture()
+  v.boot.saveError = '文件 <abc> 被占用'
+  v.boot.previousSaves = ['D:/bogdy/data']
+  const html = render(v)
+  assert.match(html, /文件 &lt;abc&gt; 被占用/)
+  assert.match(html, /data-action="retry-saves"(?![^>]*disabled)/)
+  assert.doesNotMatch(html, /previous-saves|choose-saves|还没有存档/)
+  for (const action of ['saves','backup','play']) assert.match(html, new RegExp(`data-action="${action}"[^>]+disabled`))
+  v.tab = 'home'
+  assert.match(render(v), /检查存档/)
+  v.boot.saveError = null
+  assert.match(render(v), /选择共享存档/)
+})
+
+test('两个修改器分别选择菜单键，默认 F4，切换核心和开关不改变键位', () => {
+  const v = modFixture()
+  const {config} = v.boot
+  const html = render(v)
+  assert.equal(html.match(/data-select="trainer-/g)?.length, 2)
+  assert.equal(html.match(/value="F4"\s+selected>F4（默认）/g)?.length, 2)
+  const options = id => [...html.split('data-select="trainer-' + id + '"')[1].split('</select>')[0].matchAll(/option value="([^"]+)"/g)].map(m => m[1])
+  assert.deepEqual(options('kerosene'), ['F4','PageUp','PageDown','End','Pause','ScrollLock'])
+  assert.deepEqual(options('vicemenu'), ['F4','PageUp','PageDown','F1','F3','F12'])
+  assignTrainerKey(config, 'kerosene', 'PageDown')
+  assignTrainerKey(config, 'vicemenu', 'F12')
+  assert.deepEqual(config.trainerKeys, {kerosene:'PageDown', vicemenu:'F12'})
+  togglePlugin(config, v.boot.plugins, 'vicemenu')
+  config.core = 'kovak'
+  config.mods = false
+  assert.match(render(v), /value="PageDown"\s+selected>Page Down/)
+  assert.match(render(v), /value="F12"\s+selected>F12/)
+  assert.deepEqual(config.profiles, {'默认':{}})
+  assignTrainerKey(config, 'kerosene', 'F4')
+  assert.deepEqual(config.trainerKeys, {kerosene:'F4', vicemenu:'F12'})
+  for (const [id, key] of [['kerosene','F12'], ['vicemenu','End'], ['vicemenu','F10'], ['chaos','F4']]) {
+    assert.throws(() => assignTrainerKey(config, id, key), /不支持/)
+  }
+  assert.deepEqual(config.trainerKeys, {kerosene:'F4', vicemenu:'F12'})
+})
+
+test('Garage 召车键默认沿用游戏设置，与 ViceMenu 菜单双向防止 F12 冲突', () => {
+  const v = modFixture()
+  const {config} = v.boot
+  const garage = () => render(v).split('data-select="garage-key"')[1].split('</select>')[0]
+  assert.match(garage(), /value=""\s+selected>沿用游戏设置/)
+  assert.deepEqual([...garage().matchAll(/option value="([^"]*)"/g)].map(m => m[1]), ['', 'F11', 'F12', 'NUMPAD0', 'HOME', 'END'])
+  assignGarageKey(config, 'F12')
+  assert.match(render(v), /value="F12" disabled[^>]*>F12 · 召车键已用/)
+  assert.throws(() => assignTrainerKey(config, 'vicemenu', 'F12'), /召唤收藏车/)
+  assignGarageKey(config, '')
+  assignTrainerKey(config, 'vicemenu', 'F12')
+  assert.match(garage(), /value="F12" disabled/)
+  assert.throws(() => assignGarageKey(config, 'F12'), /ViceMenu/)
+  assert.throws(() => assignGarageKey(config, 'F4'), /不支持/)
+  assert.equal(config.garageKey, '')
+  v.status.running = true
+  assert.match(garage(), /aria-label="召唤收藏车" disabled/)
+})
+
+test('游戏运行中或预编译时禁用两个修改器的菜单键', () => {
+  const v = modFixture()
+  v.status.running = true
+  assert.equal(render(v).match(/data-select="trainer-[^"]+"[^>]*disabled/g)?.length, 2)
   v.status.running = false
   v.status.precompile = {active: true}
-  assert.match(render(v), /data-action="restore-kr-menu"[^>]*disabled/)
-  v.boot.config.plugins.kerosene = false
-  assert.doesNotMatch(render(v), /restore-kr-menu/)
+  assert.equal(render(v).match(/data-select="trainer-[^"]+"[^>]*disabled/g)?.length, 2)
 })
