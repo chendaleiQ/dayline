@@ -170,7 +170,10 @@ function watchUpdate(id: number) {
       const previous = view.update.progress
       const time = performance.now()
       if (progress.phase !== 'downloading') sample = {time, bytes: 0}
-      else if (time - sample.time >= 1000) {
+      else if (previous?.source !== progress.source || progress.downloaded < sample.bytes) {
+        // A fallback can restart from zero or resume the previous download.
+        sample = {time, bytes: progress.downloaded}
+      } else if (time - sample.time >= 1000) {
         progress.speed = (progress.downloaded - sample.bytes) * 1000 / (time - sample.time)
         sample = {time, bytes: progress.downloaded}
       } else progress.speed = previous?.speed

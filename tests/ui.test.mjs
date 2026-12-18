@@ -406,6 +406,29 @@ test('更新入口显示构建版本，回滚列表只展示旧版本，运行�
   assert.doesNotMatch(installing, /正在安装 Dayline/)
 })
 
+test('更新页仅说明多线路策略，测速可取消，切换后显示实际下载线路', () => {
+  const v = updateFixture()
+  const page = render(v)
+  assert.match(page, /下载线路 · 自动选择/)
+  assert.match(page, /有多条线路时.*自动测速.*自动换线/)
+  assert.doesNotMatch(page, /Cloudflare R2|腾讯云/)
+  v.update.installing = 'v0.1.10'
+  const p = v.update.progress = { phase: 'probing', source: null, downloaded: 0, total: 0, retries: 0 }
+  const probing = render(v)
+  assert.match(probing, /正在测速 · Dayline/)
+  assert.match(probing, /自动选择最快的线路/)
+  assert.match(probing, /data-action="cancel-update"/)
+  assert.doesNotMatch(probing, /当前线路|Cloudflare R2/)
+  p.phase = 'downloading'
+  p.source = 'r2'
+  assert.match(render(v), /当前线路 · Cloudflare R2/)
+  p.source = 'tencent'
+  p.total = 4194304
+  const fallback = render(v)
+  assert.match(fallback, /当前线路 · 腾讯云/)
+  assert.doesNotMatch(fallback, /Cloudflare R2|正在测速/)
+})
+
 test('更新按实际字节显示进度和速度，校验、交接与取消期间不再允许取消', () => {
   const v = updateFixture()
   v.update.installing = 'v0.1.10'

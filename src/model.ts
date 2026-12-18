@@ -92,7 +92,8 @@ export interface UpdateInfo {
   automatic: boolean
 }
 export interface UpdateProgress {
-  phase: 'checking' | 'downloading' | 'verifying' | 'preparing' | 'cancelled'
+  source: 'r2' | 'tencent' | null
+  phase: 'checking' | 'probing' | 'downloading' | 'verifying' | 'preparing' | 'cancelled'
   downloaded: number
   total: number
   retries: number

@@ -287,13 +287,19 @@ export function transferStatus(update: UpdateState) {
   const p = update.progress
   const phase = p?.phase ?? 'checking'
   const title = {
-    checking: '正在检查更新清单', downloading: '正在下载', verifying: '正在校验',
+    checking: '正在检查更新清单', probing: '正在测速', downloading: '正在下载', verifying: '正在校验',
     preparing: '正在准备安装', cancelled: '正在取消更新',
   }[phase]
-  const heading = `<h2>${title} · Dayline ${e(update.installing)}</h2>`
+  const source = p?.source === 'r2' ? 'Cloudflare R2' : p?.source === 'tencent' ? '腾讯云' : ''
+  const heading = `<h2>${title} · Dayline ${e(update.installing)}</h2>
+    ${phase === 'downloading' && source ? `<p>当前线路 · ${source}</p>` : ''}`
+  if (phase === 'probing') {
+    return `${heading}<progress aria-label="正在测速"></progress>
+      <p>正在比较可用线路的下载速度，将自动选择最快的线路。</p>`
+  }
   if (p?.phase === 'downloading' && p.total > 0) {
     const percent = Math.floor(p.downloaded * 1000 / p.total) / 10
-    const speed = p.speed == null ? '正在测速…' : byteSize(p.speed) + '/s'
+    const speed = p.speed == null ? '正在计算下载速度…' : byteSize(p.speed) + '/s'
     return `${heading}<progress aria-label="下载进度" value="${p.downloaded}" max="${p.total}"></progress>
       <p>${percent}%　${byteSize(p.downloaded)} / ${byteSize(p.total)}　${speed}</p>
       ${p.retries ? `<small>网络中断或分段不可用，已重试 ${p.retries} 次</small>` : ''}`
@@ -315,7 +321,8 @@ function updates(view: View) {
   return `<div class="heading"><h2>Dayline ${e(info?.current ?? 'v' + version)}</h2>
       ${button('check-update', '检查更新', 'refresh', compiling || !!checking)}</div>
     <div class="rows">
-      <div class="row"><div class="info"><strong>腾讯云镜像</strong>
+      <div class="row"><div class="info"><strong>下载线路 · 自动选择</strong>
+        <p>有多条线路时，自动测速选择最快的线路，下载失败时自动换线。</p>
         <p class="${error ? 'error' : ''}" role="status">${e(detail)}</p></div>
         ${available ? button('install-update', '更新并重启', 'snapshot', locked, 'primary') : ''}</div>
       ${toggle('automatic', '自动更新', view.boot.automatic, compiling, '启动时自动安装新版本，完成后重启 Dayline。游戏或预编译结束后才会安装。')}
@@ -412,7 +419,7 @@ export function render(view: View) {
     </footer>
   </main>
   ${installing ? `<div class="installing"><div class="transfer" role="status">${transferStatus(view.update)}</div>
-    ${view.update.progress?.phase === 'checking' || view.update.progress?.phase === 'downloading'
+    ${['checking', 'probing', 'downloading'].includes(view.update.progress?.phase ?? '')
       ? '<button data-action="cancel-update">取消更新</button>' : ''}</div>` : ''}
   <div id="message" role="status" hidden></div>`
 }

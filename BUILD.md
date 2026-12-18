@@ -79,3 +79,13 @@ adapters/prompts.py 在构建时从固定的 LARP 提交读取提示绘制函数
 - 在腾讯云的 HTTPS 站点上，用 root 运行 `sh deploy/install-publisher.sh /绝对路径/上传公钥 /绝对路径/站点配置文件`。服务器通过签名清单接收四份文件，保留最近 10 个版本，完成长度和 SHA-256 校验后原子替换 index.json。更新服务器可从上一版复用两个 ZIP 中的相同数据块，重建后按完整文件摘要再次验证。玩家端仍下载完整的签名安装包或免安装包。遇到中断时重跑 mirror，手动运行会对当前版本再做一次完整核对。不要覆盖同版已签文件。如需修复已发布的版本，使用 release 发布新的修订号。
 - 玩家端以 WinHTTP 访问 https://codex-reset.opentunnel.asia/dayline-updates/ 。首次从 0.1.0 升级要手动安装。0.1.1 及以后可在启动器左下角管理自动更新和回滚。升级失败后的更新助手会保留必要的恢复信息。
 - 公开的 Dayline-Source.zip 中 dayline/ 为该版程序源码和构建脚本，upstreams/ 中保存三个自行编译核心的固定源码与 Chaos 插件构建输入。独立源码包没有包含服务器凭据或运维工作流。
+
+## Cloudflare R2 镜像
+
+玩家端只接受 dayline.opentunnel.asia 和 codex-reset.opentunnel.asia 的 HTTPS 连接，路径均为 /dayline-updates/。这两个地址在更新器中固定，禁用跳转。两路清单独立验签。下载和回滚时并行试读包头，优先使用先完成或在时间内读取更多有效字节的线路。没有明显差别时优先使用取得较新签名清单的线路，同版优先 R2。分段请求异常时切换来源，从缺失位置继续，最终按完整包校验。
+
+在腾讯云发布服务器安装带 boto3 1.40 或更新版本的系统 Python，再以 root 执行 `sh deploy/install-r2.sh`。服务依赖已安装的签名接收器，单独监听 index.json 变更，每 15 分钟复核一次。首次同步会补齐所有保留版本，后续仅上传缺少的文件。所有文件验证后才会更新 R2 签名清单。腾讯云发布流程独立，R2 暂时不可用时不影响已有下载。
+
+首次配置需要 [开通 R2](https://developers.cloudflare.com/r2/get-started/) 和 Cloudflare 用户 API Token。授予目标账户的 Workers R2 Storage 编辑权限、opentunnel.asia 的 Zone 读取权限。通过标准输入交给服务器上的 `sudo -n python3 -I -B /usr/local/lib/dayline-r2/r2setup.py`，不要写在命令或仓库中。脚本仅对专用桶 dayline-releases 操作，绑定 [自定义域名](https://developers.cloudflare.com/r2/buckets/public-buckets/)，按 [Cloudflare 文档](https://developers.cloudflare.com/r2/api/tokens/) 取得 S3 凭据并由 systemd-creds 加密保存。该凭据具有来源令牌授予的 R2 权限。不要使用全局密钥。桶和域名已有其他用途时先换用新的专用资源，并同步调整客户端固定地址。
+
+运行 `journalctl -u dayline-r2.service` 核查镜像同步。手动运行 check-mirrors.yml 可在 Windows 验证真实 WinHTTP 选线、签名和包头。测试允许单线路降级，检查日志中两个包在每条线路的实际结果。停用镜像任务可运行 `sudo systemctl disable --now dayline-r2.path dayline-r2.timer` 及 `sudo systemctl stop dayline-r2.service`，不影响腾讯云服务。

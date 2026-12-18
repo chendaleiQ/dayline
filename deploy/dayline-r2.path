@@ -1,0 +1,8 @@
+[Unit]
+Description=Detect newly signed Dayline releases for Cloudflare R2
+
+[Path]
+PathChanged=/srv/dayline-updates/index.json
+
+[Install]
+WantedBy=multi-user.target
