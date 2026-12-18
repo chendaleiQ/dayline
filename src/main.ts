@@ -3,8 +3,8 @@ import { open } from '@tauri-apps/plugin-dialog'
 import catalog from '../catalog.json'
 import { escapeHtml as e } from './icons'
 import { captureKey, inputs, promptAction } from './inputs'
-import { assignValue, canSwitchProfile, editProfile, replaceBinding, supported, togglePlugin, valuesOf, type Bootstrap, type Config, type Setting, type Status } from './model'
-import { currentCore, groupNames, logsText, render, tabs, visibleRows, type Tab, type View } from './view'
+import { assignValue, autoUpdateTarget, canSwitchProfile, editProfile, newer, replaceBinding, supported, togglePlugin, valuesOf, type Bootstrap, type Config, type Setting, type Status, type UpdateInfo } from './model'
+import { currentCore, groupNames, logsText, render, tabs, updateLink, visibleRows, type Tab, type View } from './view'
 import './style.css'
 
 const root = document.querySelector<HTMLElement>('#app')!
@@ -95,6 +95,10 @@ async function poll() {
     view.status = status
     if (changed) draw()
     if (view.tab === 'logs') scrollLogs(changed)
+    const tag = autoUpdateTarget(view.update, view.boot.automatic, status.running)
+    if (tag && !document.hidden && !document.activeElement?.matches('input,select')) {
+      void transaction(() => installUpdate(tag))
+    }
   } catch (error) {
     if (ticket === epoch) message(error, true)
   } finally { polling = false }
@@ -108,8 +112,60 @@ async function transaction(task: () => Promise<void>) {
   try { await task() }
   catch (error) { message(error, true) }
   finally {
-    busy = false
-    root.removeAttribute('aria-busy')
+    // After a successful install the native updater is about to replace this process.
+    if (!view.update.installing) {
+      busy = false
+      root.removeAttribute('aria-busy')
+    }
+  }
+}
+
+async function checkUpdate(startup = false) {
+  const update = view.update
+  if (update.checking || update.installing) return
+  update.checking = true
+  update.error = undefined
+  if (view.tab === 'updates') draw()
+  try {
+    const info = await invoke<UpdateInfo>('check_update')
+    update.info = info
+    update.pending = (startup || update.pending) && view.boot.automatic && info.automatic && newer(info.latest, info.current)
+  } catch (error) {
+    update.pending = false
+    update.error = '检查更新失败，请稍后重试。' + String(error)
+  } finally {
+    update.checking = false
+    // Avoid replacing an active settings control when the background request finishes.
+    if (view.tab === 'updates') draw()
+    else {
+      const link = root.querySelector('[data-tab="updates"]')
+      if (link) link.outerHTML = updateLink(view)
+    }
+  }
+}
+
+async function installUpdate(tag: string) {
+  const update = view.update
+  const info = update.info
+  if (!info || update.checking || update.installing || view.status.running) return
+  const rollback = newer(info.current, tag) && info.versions.includes(tag)
+  if (rollback) {
+    const [confirmed] = await promptAction('回滚到 ' + tag + '？',
+      'Dayline 将关闭自动更新，安装旧版本并重启。旧版本可能不支持部分新设置。', [['rollback', '回滚并重启']])
+    if (confirmed !== 'rollback') return
+  } else if (tag !== info.latest || !newer(tag, info.current)) return
+
+  update.pending = false
+  update.installing = tag
+  update.error = undefined
+  draw()
+  try {
+    await invoke('apply_update', {tag})
+  } catch (error) {
+    update.installing = undefined
+    update.error = '安装失败，请稍后重试。' + String(error)
+    if (rollback) await reload().catch(() => {})
+    draw()
   }
 }
 
@@ -150,6 +206,15 @@ async function perform(name: string) {
   const {config} = view.boot
   if (name.startsWith('open-')) return invoke<void>('open_folder', {kind: name.slice(5)})
   switch (name) {
+    case 'automatic': {
+      const enabled = !view.boot.automatic
+      await invoke('set_auto_update', {enabled})
+      view.boot.automatic = enabled
+      if (!enabled) view.update.pending = false
+      draw()
+      return
+    }
+    case 'install-update': return installUpdate(view.update.info?.latest ?? '')
     case 'game': return chooseGame()
     case 'theme': return save(c => { c.theme = c.theme === 'dark' ? 'light' : 'dark' })
     case 'profiles': return profiles()
@@ -239,7 +304,8 @@ async function onButton(button: HTMLButtonElement) {
     const current = valuesOf(view.boot.config)[def.id] ?? def.default
     const single = !!def[currentCore(view)!.base]?.single
     await changeValue(def, replaceBinding(current, Number(index), token, single))
-  } else if (action) await perform(action)
+  } else if (action === 'rollback') await installUpdate(button.value)
+  else if (action) await perform(action)
 }
 
 root.addEventListener('click', event => {
@@ -247,6 +313,7 @@ root.addEventListener('click', event => {
   const button = event.target.closest('button')
   if (!button || button.disabled) return
   const {tab, group, action} = button.dataset
+  if (action === 'check-update') { void checkUpdate(); return }
   if (action === 'retry') { void start(); return }
   if (tab || action === 'all') return navigate((tab ?? 'settings') as Tab)
   if (group) {
@@ -290,7 +357,7 @@ async function start() {
   try {
     const status = await invoke<Status>('status')
     const boot = await invoke<Bootstrap>('bootstrap')
-    view = {boot, status, catalog: definitions, tab:'home', group:'', query:'', invalidPath:'', changedOnly:false, pad:false}
+    view = {boot, status, update: {}, catalog: definitions, tab:'home', group:'', query:'', invalidPath:'', changedOnly:false, pad:false}
     view.group = groupNames(view)[0]
     await checkGame()
     draw()
@@ -300,6 +367,7 @@ async function start() {
     }, active => { view.pad = active; draw() })
     window.setInterval(poll, 900)
     window.addEventListener('focus', poll)
+    void checkUpdate(true)
   } catch (error) {
     root.innerHTML = `<div class="startup"><h1>未能加载启动器</h1><p>${e(error)}</p><button data-action="retry">重试</button></div>`
   }

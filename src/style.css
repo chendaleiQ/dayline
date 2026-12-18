@@ -179,3 +179,9 @@ dialog .actions { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap }
 .mods .heading small { text-align: right }
 .mods .requires, .mods strong + small { margin-left: 7px }
 .mods .requires { color: var(--text) }
+
+.foot [aria-current="page"] { color: var(--accent); background: var(--tint) }
+.foot .available { position: relative; color: var(--accent) }
+.foot .available::after { content: ''; position: absolute; top: 9px; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+.installing { position: fixed; inset: 0; background: var(--bg); display: grid; place-content: center; justify-items: center; gap: 14px }
+.installing progress { width: 100%; accent-color: var(--accent) }

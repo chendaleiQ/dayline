@@ -37,6 +37,7 @@ export interface Core {
   base: Base
 }
 export interface Bootstrap {
+  automatic: boolean
   config: Config
   cores: Core[]
   dataDir: string
@@ -47,6 +48,37 @@ export interface Status {
   running: boolean
   logs: string[]
   revision: number
+}
+
+export interface UpdateInfo {
+  current: string
+  latest: string
+  versions: string[]
+  automatic: boolean
+}
+export interface UpdateState {
+  info?: UpdateInfo
+  checking?: boolean
+  pending?: boolean
+  installing?: string
+  error?: string
+}
+
+export function newer(tag: string, base: string) {
+  const version = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+  const a = version.exec(tag)?.slice(1).map(Number)
+  const b = version.exec(base)?.slice(1).map(Number)
+  if (!a || !b || Math.max(...a, ...b) > 65535) return false
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i]
+  }
+  return false
+}
+
+export function autoUpdateTarget(state: UpdateState, automatic: boolean, running: boolean) {
+  const { info, pending, checking, installing } = state
+  if (!pending || !automatic || running || checking || installing || !info?.automatic) return
+  if (newer(info.latest, info.current)) return info.latest
 }
 
 // Selection and presentation are independent. Never remove a preference

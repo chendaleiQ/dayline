@@ -28,6 +28,7 @@ pub struct Session {
     pub host: Host,
     pub config: Config,
     playing: Option<Running>,
+    pub updating: bool,
     last_log: Option<PathBuf>,
     revision: u64,
     messages: Vec<String>,
@@ -40,6 +41,7 @@ pub struct Bootstrap {
     plugins: Vec<plugins::Plugin>,
     data_dir: PathBuf,
     mods_dir: PathBuf,
+    automatic: bool,
 }
 #[derive(Serialize)]
 pub struct Status {
@@ -56,6 +58,7 @@ impl Session {
             host,
             config,
             playing: None,
+            updating: false,
             last_log: None,
             revision: 0,
             messages: vec![],
@@ -68,6 +71,7 @@ impl Session {
             cores: self.host.cores(),
             data_dir: core.data(&self.host.home),
             mods_dir: self.host.home.join("plugins"),
+            automatic: crate::update::automatic(&self.host.home),
             plugins: {
                 let mut items = plugins::list(&self.host.root, &self.host.home, &core.base)?;
                 if !core.managed_mods {
@@ -83,6 +87,7 @@ impl Session {
         self.playing.is_some()
     }
     pub fn idle(&self) -> Result<()> {
+        ensure!(!self.updating, "即将更新，请稍后再试");
         ensure!(!self.running(), "请先退出游戏，游戏中可用 F10 调整设置");
         Ok(())
     }

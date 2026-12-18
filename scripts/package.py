@@ -1,4 +1,4 @@
-"""Build and verify the offline 0.1.0 Windows release.
+"""Build and verify the Windows release.
 
 Run python3 scripts/package.py after staging build/payload and build/local-runtimes.
 Run python3 scripts/package.py --verify to recheck existing output against both trees.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from hashlib import sha256
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -20,7 +21,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT.parent / "vodka-dual/dist/larpcity"
 BUILD = ROOT / "build"
-VERSION = "0.1.0"
+VERSION = json.loads((ROOT / "package.json").read_text())["version"]
 PORTABLE = "Dayline-Win64.zip"
 SETUP = "Dayline-Setup.exe"
 PRIVATE = "Dayline-NVIDIA-Local.zip"
@@ -205,7 +206,7 @@ def make_setup(dest, root, files, work):
     guards, cleanup = [], []
     for folder in dirs:
         target = "\\".join(("$INSTDIR", *folder.parts))
-        guards.append(f'!insertmacro CheckDir "{target}"')
+        guards.append(f'!insertmacro CheckTree "{target}"')
         cleanup.append(f'RMDir "{target}"')
         install.append(f'SetOutPath "{target}"')
         for key in files:

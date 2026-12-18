@@ -20,10 +20,11 @@ mod plugins;
 mod session;
 #[cfg(test)]
 mod tests;
+mod update;
 
 #[cfg(windows)]
 fn main() {
-    if let Err(e) = desktop::start() {
+    if let Err(e) = update::entry() {
         use windows::{
             Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW},
             core::{HSTRING, w},

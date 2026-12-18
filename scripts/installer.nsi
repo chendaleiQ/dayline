@@ -64,12 +64,33 @@ FunctionEnd
     ${EndIf}
 !macroend
 
+; Check existing files before writing, including the uninstaller. Enumerate
+; each managed directory once to keep NSIS headers small.
+!macro CheckTree Directory
+    !insertmacro CheckDir "${Directory}"
+    FindFirst $R1 $R2 "${Directory}\*"
+    ${While} $R2 != ""
+        !insertmacro CheckDir "${Directory}\$R2"
+        FindNext $R1 $R2
+    ${EndWhile}
+    FindClose $R1
+!macroend
+
+Function .onInstFailed
+    SetErrorLevel 1
+FunctionEnd
+
 Section "Dayline"
     !include "${GUARDS}"
     SetOverwrite on
+    ClearErrors
     !include "${INSTALL_FILES}"
+    IfErrors 0 +2
+    Abort
     SetOutPath "$INSTDIR"
     WriteUninstaller "$INSTDIR\Uninstall.exe"
+    IfErrors 0 +2
+    Abort
     CreateShortcut "$DESKTOP\Dayline.lnk" "$INSTDIR\dayline.exe"
     CreateDirectory "$SMPROGRAMS\Dayline"
     CreateShortcut "$SMPROGRAMS\Dayline\Dayline.lnk" "$INSTDIR\dayline.exe"

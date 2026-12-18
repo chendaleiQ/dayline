@@ -9,7 +9,7 @@ const server = await createServer({
 })
 after(() => server.close())
 const {
-  assignValue, canSwitchProfile, editProfile, keyName, replaceBinding, supported, togglePlugin, valuesOf,
+  assignValue, autoUpdateTarget, canSwitchProfile, editProfile, keyName, newer, replaceBinding, supported, togglePlugin, valuesOf,
 } = await server.ssrLoadModule('/src/model.ts')
 const { groupNames, render, visibleRows } = await server.ssrLoadModule('/src/view.ts')
 const catalog = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url)))
@@ -20,7 +20,7 @@ function fixture() {
     theme: 'dark', mods: true, plugins: {}, skipIntro: true,
   }
   return {
-    boot: { config, cores, plugins: [], dataDir: 'data', modsDir: 'mods' },
+    update: {}, boot: { automatic: true, config, cores, plugins: [], dataDir: 'data', modsDir: 'mods' },
     catalog, status: { running: false, revision: 0, logs: [] },
     tab: 'settings', group: '', query: '', changedOnly: false, invalidPath: '', pad: false,
   }
@@ -231,4 +231,74 @@ test('F10 is reserved and a single-key adapter preserves a multi-key profile', (
   view.boot.config.core = 'vodka'
   assert.doesNotMatch(render(view), /当前核心只使用第一个键/)
   assert.equal(settings['control.shoot_key'], 'Mouse4, Mouse5')
+})
+
+function updateFixture() {
+  const v = fixture()
+  v.tab = 'updates'
+  v.update = {
+    pending: true,
+    info: { automatic: true, current: 'v0.1.9', latest: 'v0.1.10', versions: ['v0.1.10', 'v0.1.9', 'v0.1.8', 'v0.1.2'] },
+  }
+  return v
+}
+
+test('严格按三段版本号比较，镜像较旧、版本相同或标签无效时不升级', () => {
+  for (const [latest, current] of [['v0.1.10', 'v0.1.9'], ['v0.10.0', 'v0.9.99'], ['v1.0.0', 'v0.99.99']]) {
+    assert.equal(newer(latest, current), true)
+    assert.equal(newer(current, latest), false)
+    assert.equal(newer(current, current), false)
+  }
+  for (const tag of ['1.0.0', 'v1.0', 'v1.2.3-rc1', 'v01.0.1', 'v1.0.65536', '', 'v1.0.0<script>']) {
+    assert.equal(newer(tag, 'v0.1.1'), false)
+    assert.equal(newer('v2.0.0', tag), false)
+  }
+})
+
+test('启动检查仅在自动更新开启、游戏退出且尚未尝试安装时安排升级', () => {
+  const {update} = updateFixture()
+  assert.equal(autoUpdateTarget(update, true, false), 'v0.1.10')
+  assert.equal(autoUpdateTarget(update, false, false), undefined)
+  assert.equal(autoUpdateTarget(update, true, true), undefined)
+  for (const state of [{checking: true}, {installing: 'v0.1.8'}, {pending: false}, {info: undefined}]) {
+    assert.equal(autoUpdateTarget({...update, ...state}, true, false), undefined)
+  }
+  for (const patch of [{automatic: false}, {latest: 'v0.1.9'}, {latest: 'v0.1.8'}]) {
+    assert.equal(autoUpdateTarget({...update, info: {...update.info, ...patch}}, true, false), undefined)
+  }
+})
+
+test('更新入口显示构建版本，回滚列表只展示旧版本，运行中不能安装或回滚', () => {
+  const v = updateFixture()
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
+  const html = render(v)
+  assert.ok(html.includes('<span>v' + version + '</span>'))
+  assert.match(html, /发现新版本 v0\.1\.10/)
+  assert.deepEqual([...html.matchAll(/data-action="rollback" value="([^"]+)"/g)].map(m => m[1]), ['v0.1.8', 'v0.1.2'])
+  assert.doesNotMatch(html, /data-action="install-update"[^>]+disabled/)
+  v.status.running = true
+  const locked = render(v)
+  for (const action of ['rollback','install-update']) assert.match(locked, new RegExp(`data-action="${action}"[^>]+disabled`))
+  assert.match(locked, /游戏退出后自动安装/)
+  assert.doesNotMatch(locked, /data-action="check-update"[^>]+disabled/)
+  v.status.running = false
+  v.update.installing = 'v0.1.8'
+  const installing = render(v)
+  assert.match(installing, /<aside inert>/)
+  assert.match(installing, /<main inert>/)
+  assert.match(installing, /正在安装 Dayline v0\.1\.8/)
+})
+
+test('检查更新不锁住游戏，离线错误仅在更新页面显示，仍可切换自动更新', () => {
+  const v = fixture()
+  v.tab = 'home'
+  v.update.checking = true
+  assert.doesNotMatch(render(v), /data-action="play"[^>]+disabled|<main inert>/)
+  v.update = {error: '检查更新失败<script>'}
+  assert.doesNotMatch(render(v), /检查更新失败/)
+  v.tab = 'updates'
+  const offline = render(v)
+  assert.match(offline, /检查更新失败&lt;script&gt;/)
+  assert.match(offline, /data-action="automatic" aria-checked="true"/)
+  assert.doesNotMatch(offline, /data-action="automatic"[^>]+disabled|data-action="install-update"/)
 })

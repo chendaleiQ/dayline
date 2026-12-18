@@ -42,10 +42,12 @@ def dispatch():
     with tempfile.TemporaryDirectory() as directory:
         def git(*args):
             return subprocess.check_output(['/usr/bin/git', *args], cwd=directory, env=env,
-                                           timeout=45, text=True).strip()
+                                           timeout=80, text=True).strip()
 
         git('init', '-q', '--bare')
-        git('fetch', '-q', '--no-tags', '--depth=1', REMOTE,
+        # The new signal uses an existing tree. No source blobs need to
+        # traverse the server link, even as more engines and fonts are added.
+        git('fetch', '-q', '--no-tags', '--depth=1', '--filter=blob:none', REMOTE,
             'refs/heads/main:refs/heads/main', 'refs/heads/automation/*:refs/heads/automation/*')
         base = git('rev-parse', 'refs/heads/main')
         previous = git('for-each-ref', '--format=%(objectname)', BRANCH)
