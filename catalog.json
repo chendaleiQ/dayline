@@ -247,6 +247,10 @@
       {
         "value": "60",
         "label": "60 FPS"
+      },
+      {
+        "value": "120",
+        "label": "120 FPS"
       }
     ],
     "default": "default",
@@ -259,7 +263,8 @@
         "20": "20",
         "30": "30",
         "40": "40",
-        "60": "60"
+        "60": "60",
+        "120": "120"
       }
     },
     "larp": {
@@ -3068,8 +3073,8 @@
   {
     "id": "upscaler_sharpener",
     "group": "超分与帧生成",
-    "label": "DLSS 锐化滤镜",
-    "description": "RCAS 可减少噪点，CAS 可增强细节对比度。",
+    "label": "锐化滤镜",
+    "description": "在 VODKA 中，DLSS 和 FSR 都可使用 RCAS 或 NIS，CAS 仅适用于 DLSS。",
     "choices": [
       {
         "value": "default",
@@ -3082,6 +3087,10 @@
       {
         "value": "cas",
         "label": "CAS"
+      },
+      {
+        "value": "nis",
+        "label": "NIS"
       }
     ],
     "default": "default",
@@ -3092,7 +3101,8 @@
       "values": {
         "default": "default",
         "rcas": "rcas",
-        "cas": "cas"
+        "cas": "cas",
+        "nis": "nis"
       }
     },
     "kovak": {

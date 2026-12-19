@@ -1,4 +1,5 @@
 pub mod hotkeys;
+mod resources;
 use crate::{
     files::{self, folder, plain},
     model::Config,
@@ -39,7 +40,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
         Plugin {
             id: "kerosene".into(),
             name: "Kerosene · KR".into(),
-            version: "0.13.5-alpha".into(),
+            version: "0.14.0-alpha".into(),
             description: "手柄按 RB + 十字键左打开菜单。仅供离线故事模式使用。".into(),
             compatible: has_kr,
             enabled: true,
@@ -57,7 +58,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
         Plugin {
             id: "vicemenu".into(),
             name: "ViceMenu".into(),
-            version: "0.18.0".into(),
+            version: "0.19.0".into(),
             description: "故事模式修改器，支持 Lua 扩展。手柄按 RB + 十字键右打开菜单。".into(),
             compatible: has_vice,
             enabled: false,
@@ -297,6 +298,12 @@ pub fn activate(
         } else {
             fs::copy(&path, target)?;
         }
+    }
+    if trainer == "kerosene" {
+        resources::refresh(
+            &root.join("plugins/kerosene/larp/Kerosene"),
+            &dir.join("Kerosene"),
+        )?;
     }
     if trainer != "none" {
         let key = config

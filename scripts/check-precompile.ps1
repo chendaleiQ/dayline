@@ -38,6 +38,10 @@ function Test-OfflineCommand([hashtable]$core, [string]$folder, [switch]$HelpOnl
         $expected = '--prepare-mode'
     } else {
         $start.ArgumentList.Add('dayline-pipelines')
+        if ($core.Name -eq 'vodka') {
+            $start.ArgumentList.Add('--console')
+            $start.ArgumentList.Add('series-s')
+        }
         $expected = '(?m)^DAYLINE_NO_HISTORY\r?$'
     }
     $process = [System.Diagnostics.Process]::Start($start)
@@ -51,6 +55,9 @@ function Test-OfflineCommand([hashtable]$core, [string]$folder, [switch]$HelpOnl
         }
         if (-not $stdout.Wait(2000) -or -not $stderr.Wait(2000)) {
             throw "Offline command output timed out for $($core.Exe)"
+        }
+        if ($HelpOnly -and $core.Name -eq 'vodka' -and $stdout.Result -cnotmatch '--console') {
+            throw 'VODKA prepare-shaders must accept the same console as the game'
         }
         if ($process.ExitCode -ne 0 -or $stdout.Result -cnotmatch $expected) {
             throw "$($core.Exe) $($start.ArgumentList[0]) failed ($($process.ExitCode)) $($stdout.Result) $($stderr.Result)"

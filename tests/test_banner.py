@@ -71,7 +71,7 @@ fn progress_panel(made: u64, of: u64) -> crate::overlay::Panel {
         pipeline = src / "pipeline/make.rs"
         pipeline.write_text(QUEUE + """let text = window.tick(ProgressCounts::sample(), waiting, of, listing);
             let state = (text, made, of, pressure);
-                crate::overlay::show_at_top(progress_panel(text, made, of, pressure));
+                crate::overlay::show_at_top(dayline_panel(text, made, of, pressure));
 if zh { "渲染管线" } else { "Pipelines" }
 """, encoding="utf-8")
         for _ in range(2):
@@ -79,7 +79,7 @@ if zh { "渲染管线" } else { "Pipelines" }
         make = pipeline.read_text(encoding="utf-8")
         self.assertEqual(make.count("ProgressCounts::sample()"), 1)
         self.assertIn("window.tick(totals, waiting, of, listing)", make)
-        self.assertIn("progress_panel(text, made, of, pressure)", make)
+        self.assertIn("dayline_panel(text, made, of, pressure)", make)
         self.assertIn("(baseline.loads, baseline.passes, baseline.makes)", make)
         self.assertIn("(totals.loads, totals.passes, totals.makes)", make)
         self.assertIn("cache_from = cache_totals;", make)

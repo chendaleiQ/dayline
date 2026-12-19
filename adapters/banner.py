@@ -47,8 +47,8 @@ def apply(name: str, tree: Path):
                     'if zh { "队列进度" } else { "Pipelines" }')
         make = once(make, "let state = (text, made, of, pressure);",
                     "let state = (text, made, of, pressure, cache);")
-        make = once(make, "crate::overlay::show_at_top(progress_panel(text, made, of, pressure));",
-                    """let mut panel = progress_panel(text, made, of, pressure);
+        make = once(make, "crate::overlay::show_at_top(dayline_panel(text, made, of, pressure));",
+                    """let mut panel = dayline_panel(text, made, of, pressure);
                 if text.meter && of != 0 && crate::overlay::simplified_chinese() {
                     crate::overlay::pipeline_cache_rows(&mut panel, cache);
                 }

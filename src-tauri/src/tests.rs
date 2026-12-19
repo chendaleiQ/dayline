@@ -635,11 +635,17 @@ fn offline_uses_selected_gpu_cache_without_loading_mods_or_touching_saves() -> R
                         "dayline-pipelines"
                     }
                 );
-                if pass == engine::Preparation::Shaders {
+                let extra = if pass == engine::Preparation::Shaders {
                     assert_eq!(args[1], config.game_dir);
-                    assert_eq!(args[2..], ["--prepare-mode", "full"]);
+                    assert_eq!(args[2..4], ["--prepare-mode", "full"]);
+                    &args[4..]
                 } else {
-                    assert_eq!(args.len(), 1);
+                    &args[1..]
+                };
+                if core.id == "vodka" {
+                    assert_eq!(extra, ["--console", "series-s"]);
+                } else {
+                    assert!(extra.is_empty());
                 }
                 assert_eq!(env(cmd, &format!("{key}_NO_MODS")).as_deref(), Some("1"));
                 assert!(env(cmd, "UNIFIED_MENU_FILE").is_none());

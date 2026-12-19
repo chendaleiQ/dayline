@@ -18,9 +18,17 @@ def apply(name, tree):
     main = app / ('application/mod.rs' if kovak else 'main.rs')
     cli = app / 'cli.rs' if kovak else main
     enum = 'enum Command {\n'
+    variant = 'DaylinePipelines'
+    pattern = variant
+    if vodka:
+        # Match the console used by VODKA's native prepare-shaders and run.
+        variant += ''' {
+        #[arg(long, value_enum, default_value_t = Console::SeriesX)]
+        console: Console,
+    }'''
+        pattern += ' { console }'
     cli.write_text(once(cli.read_text(), enum, enum + '''    #[command(hide = true, name = "dayline-pipelines")]
-    DaylinePipelines,
-'''))
+    ''' + variant + ',\n'))
     setup = '''
             let cfg = larp_core::Config::load()?;
             let shaders = cfg.cache_subdir("shaders")?;
@@ -32,6 +40,10 @@ def apply(name, tree):
         setup += '''            kovak_hle::settings::prepare_screen_effects(&cfg.data_dir.join("7952987A/settings.ini"))?;
 '''
     if vodka:
+        setup = '''
+            if matches!(console, Console::SeriesS) {
+                larp_gpu::console::set(larp_gpu::console::Console::SeriesS);
+            }''' + setup
         setup += '''            larp_hle::settings::prepare_screen_effects(&cfg.data_dir.join("7952987A/settings.ini"));
 '''
     if larp:
@@ -60,7 +72,7 @@ pub(crate) fn dayline_choices(settings: &std::path::Path, stream: Option<u64>, c
 '''
     call = 'kovak_gpu' if kovak else 'larp_gpu'
     switch = '    match command {\n' if kovak else '    match cli.command {\n'
-    main.write_text(once(main.read_text(), switch, switch + '''        Command::DaylinePipelines => {''' + setup +
+    main.write_text(once(main.read_text(), switch, switch + f'        Command::{pattern} => {{' + setup +
                          f'''            {call}::pipeline::dayline_pipelines().map_err(anyhow::Error::msg)
         }}
 '''))

@@ -24,6 +24,12 @@ scripts/fetch.py 只在构建时获取固定版本的归档，下载后校验 SH
 4. pnpm run build 生成前端。scripts/windows.sh 交叉编译启动器。scripts/stage.sh 把启动器、WebView2Loader 和说明放入 build/payload。
 5. scripts/package.py 生成按用户安装的 NSIS 程序、免安装 ZIP、本地 NVIDIA ZIP 和 SHA256SUMS.txt。它将解包比对每个归档的文件名与内容。只在验证通过后替换 build/release 中的文件。
 
+### VODKA 0.8 的界面适配
+
+保留上游的帧时间采样、显存评估、绘制线程和 D3D12 合成。adapters/renderer/vodka-ui.patch 接入窗口显示、字体和管线通知。panel.rs 提供三核心共用的菜单布局与配色，dayline.rs 将绘制结果转换成预乘透明度的 RGBA。hud.rs 将新版采样数据映射到 F9，hud_rows.rs 提供共用行，Kovak 的采样接口由 kovak_panel.rs 对接。升级时可运行菜单测试检查缩放、窗口边界和半透明背景。
+
+VODKA_BUILD_ID 包含启动器版本与核心提交号。构建会检查可执行文件中的标识，离线着色器和管线回放命令都使用本局的主机模式。
+
 ## 单独验证
 
 ```sh

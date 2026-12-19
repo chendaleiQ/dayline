@@ -34,7 +34,7 @@ fn route(pad: u8, keys: u8) -> (u8, u8) {
     (pad, alert_key(keys))
 }
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-enum Place { Middle }
+fn menu_shown() -> bool { SLOTS[0].shown.load(Ordering::Acquire) }
 struct Slot { shown: AtomicBool }
 static SLOTS: [Slot; 1] = [Slot { shown: AtomicBool::new(true) }];
 static PRESSES: AtomicU32 = AtomicU32::new(0);
@@ -139,7 +139,12 @@ fn main() {
             self.assertIn('(0x76, menu::FIRST_PERSON)', keys)
             self.assertIn('(0x79, menu::TOGGLE)', keys)
             self.assertIn('keys.retain(|k| k.virtual_key != F9);', keys)
-            self.assertIn('super::SLOTS[super::Place::Middle as usize].shown.load(Ordering::Acquire)', perf)
+            if name == 'vodka':
+                self.assertIn('super::menu_shown()', perf)
+                perf += (root / tree.name / gpu / 'overlay/hud.rs').read_text()
+                perf += (root / tree.name / gpu / 'overlay/hud_rows.rs').read_text()
+            else:
+                self.assertIn('super::SLOTS[super::Place::Middle as usize].shown.load(Ordering::Acquire)', perf)
             small, full = ('Small', 'Medium') if name == 'larp' else ('Simple', 'Full')
             for token in [f'1 => Size::{small}', f'2 => Size::{full}', '_ => Size::Off',
                           '1% 低帧', '最慢帧', '渲染管线', '准备中', 'Band::Bars(bars)']:
