@@ -4,6 +4,7 @@
 mod desktop;
 mod engine;
 mod files;
+mod history;
 mod model;
 mod plugins;
 mod precompile;

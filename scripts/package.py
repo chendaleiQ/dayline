@@ -39,7 +39,7 @@ CORES = {
 }
 PLUGINS = (
     "kerosene/larp/Kerosene.asi", "kerosene/larp/ViceHook.dll",
-    "vicemenu/ViceMenu.asi", "vicemenu/ViceHook.dll",
+    "vicemenu/ViceMenu.asi", "vicemenu/ViceHook.dll", "vicemenu/ViceLua.asi",
     "chaos/ChaosAddon.asi",
     "garage/scripts/garage/manifest.ini", "garage/scripts/garage/main.lua",
 )

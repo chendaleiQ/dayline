@@ -92,8 +92,7 @@ export interface UpdateInfo {
   automatic: boolean
 }
 export interface UpdateProgress {
-  source: 'r2' | 'tencent' | null
-  phase: 'checking' | 'probing' | 'downloading' | 'verifying' | 'preparing' | 'cancelled'
+  phase: 'checking' | 'downloading' | 'verifying' | 'preparing' | 'cancelled'
   downloaded: number
   total: number
   retries: number
@@ -229,8 +228,11 @@ const named: Values = {
   Period: '0xBE', Slash: '0xBF', Backquote: '0xC0', BracketLeft: '0xDB', Backslash: '0xDC',
   BracketRight: '0xDD', Quote: '0xDE',
 }
+export function reservedHotkey(code: string) {
+  return /^(F[5-9]|F10|BracketLeft|BracketRight)$/.test(code)
+}
 export function keyName(code: string, key: string) {
-  if (code === 'F10') return undefined
+  if (reservedHotkey(code)) return undefined
   if (/^Numpad\d$/.test(code)) return '0x6' + code.slice(-1)
   if (/^Digit\d$/.test(code)) return code.slice(-1)
   if (/^[a-z0-9]$/i.test(key)) return key.toUpperCase()

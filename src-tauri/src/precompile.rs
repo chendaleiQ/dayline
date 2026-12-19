@@ -1,5 +1,5 @@
 //! One offline core process at a time. No game launch, downloads, or cache
-//! sharing between cores. The selected profile stays unchanged throughout.
+//! blob sharing. A missing history can use another built-in core’s recipes.
 use crate::{
     engine::{self, Host, Preparation},
     model::Config,
@@ -32,10 +32,12 @@ pub struct Progress {
 #[derive(Default)]
 struct Report {
     prepared: Option<(u64, u64)>,
-    rejected: u64,
+    checks_incomplete: bool,
     unreadable: u64,
     history: Option<[u64; 5]>,
     first_run: bool,
+    seed: Option<&'static str>,
+    cache_warn: bool,
 }
 
 fn ratio(value: &str) -> Option<(u64, u64)> {
@@ -59,6 +61,9 @@ impl Report {
                 if let Some((done, count)) = words.next().and_then(ratio) {
                     p.count = count;
                     p.done = done;
+                    if done == count && line.starts_with("DAYLINE_PSO ") && !p.stopping {
+                        p.stage = "正在保存管线缓存".into();
+                    }
                 }
             }
             Some("prepared") => {
@@ -78,10 +83,23 @@ impl Report {
                     }
                 }
             }
-            Some("Shader") if line.contains("pipeline checks failed") => {
-                self.rejected = words.nth(1).and_then(|s| s.parse().ok()).unwrap_or(1);
+            Some("Shader")
+                if line.contains("pipeline checks failed")
+                    || line.contains("pipeline checks deferred")
+                    || line.contains("pipeline checks unsupported") =>
+            {
+                self.checks_incomplete = true;
             }
             Some("DAYLINE_NO_HISTORY") => self.first_run = true,
+            Some("DAYLINE_SEED") => {
+                self.seed = match words.next() {
+                    Some("vodka") => Some("VODKA"),
+                    Some("larp") => Some("LARP"),
+                    Some("kovak") => Some("Kovak"),
+                    _ => None,
+                };
+            }
+            Some("DAYLINE_CACHE_WARN") => self.cache_warn = true,
             Some("DAYLINE_DRAINED") => {
                 if let Ok(nums) = words.map(str::parse).collect::<Result<Vec<u64>, _>>() {
                     self.history = nums.try_into().ok();
@@ -135,6 +153,7 @@ pub struct Task {
     worker: Option<Worker>,
     report: Report,
     incomplete: bool,
+    no_history: usize,
 }
 
 impl Task {
@@ -159,6 +178,7 @@ impl Task {
             worker: None,
             report: Report::default(),
             incomplete: false,
+            no_history: 0,
         };
         task.next(host);
         Ok(task)
@@ -186,9 +206,15 @@ impl Task {
         Ok(())
     }
     fn result(&mut self, text: &str) {
-        self.progress
-            .results
-            .push(format!("{} · {text}", self.progress.core));
+        let mut line = format!("{} · {text}", self.progress.core);
+        if let Some(source) = self.report.seed {
+            line.push_str(&format!("，采用本机 {source} 记录"));
+        }
+        if self.report.cache_warn {
+            self.incomplete = true;
+            line.push_str("，缓存未完整保存");
+        }
+        self.progress.results.push(line);
     }
     fn next(&mut self, host: &Host) {
         while let Some((id, name)) = self.queue.pop_front() {
@@ -207,8 +233,12 @@ impl Task {
         self.progress.active = false;
         self.progress.stage = if self.incomplete {
             "预编译结束，有未完成项目"
+        } else if self.no_history == self.progress.total {
+            "仅完成着色器预编译"
+        } else if self.no_history > 0 {
+            "部分核心暂无管线记录"
         } else {
-            "预编译完成"
+            "本机已知管线预编译完成"
         }
         .into();
     }
@@ -230,26 +260,36 @@ impl Task {
         let (ok, total) = self.report.prepared.context("未找到有效着色器")?;
         ensure!(ok > 0, "没有可用的着色器");
         if pass == Preparation::Shaders {
-            self.spawn(host, Preparation::Pipelines)?;
+            if let Err(e) = self.spawn(host, Preparation::Pipelines) {
+                self.incomplete = true;
+                self.result(&format!("着色器 {ok}/{total}，历史管线未启动，{e}"));
+                return Ok(true);
+            }
             return Ok(false);
         }
         let mut summary = format!("着色器 {ok}/{total}");
         if self.report.first_run {
-            summary.push_str("，暂无历史管线，进入游戏后记录");
+            self.no_history += 1;
+            summary.push_str("，暂无历史管线，进游戏后记录");
         } else {
             let [submitted, made, loaded, reused, missing] =
                 self.report.history.context("未收到管线完成结果")?;
             ensure!(submitted > 0, "没有可用的历史管线");
-            summary.push_str(&format!(
-                "，管线新编译 {made}，复用 {}",
-                loaded.saturating_add(reused)
-            ));
-            if missing > 0 || made.saturating_add(loaded).saturating_add(reused) == 0 {
+            let cached = loaded.saturating_add(reused);
+            summary.push_str(&format!("，管线新建 {made}，复用 {cached}"));
+            if missing > 0 {
                 self.incomplete = true;
-                summary.push_str("，部分记录不可用");
+                summary.push_str(&format!("，{missing} 条记录不可用"));
+            }
+            // Some cores count submissions before deduplication. A gap
+            // does not establish how many pipelines failed to compile.
+            if made.saturating_add(cached) < submitted {
+                self.incomplete = true;
+                summary.push_str("，部分管线结果未确认");
             }
         }
-        if self.report.rejected > 0 || self.report.unreadable > 0 || ok < total {
+        if self.report.checks_incomplete || self.report.unreadable > 0 || ok < total {
+            self.incomplete = true;
             summary.push_str("，部分需游戏内处理");
         }
         self.result(&summary);
@@ -273,6 +313,9 @@ impl Task {
             self.progress.active = false;
             self.progress.stopping = false;
             self.progress.stage = "已取消预编译".into();
+            if self.report.cache_warn {
+                self.result("已取消");
+            }
             return Ok(());
         }
         let result = read.and_then(|_| {
@@ -283,12 +326,13 @@ impl Task {
             Ok(false) => return Ok(()),
             Err(e) => {
                 self.incomplete = true;
-                let step = if pass == Preparation::Shaders {
-                    "着色器"
+                if pass == Preparation::Pipelines
+                    && let Some((ok, total)) = self.report.prepared
+                {
+                    self.result(&format!("着色器 {ok}/{total}，历史管线未完成，{e}"));
                 } else {
-                    "历史管线"
-                };
-                self.result(&format!("{step}未完成，{e}"));
+                    self.result(&format!("着色器未完成，{e}"));
+                }
             }
             Ok(true) => {}
         }

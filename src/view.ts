@@ -60,7 +60,7 @@ export function currentCore(view: View) {
 export function precompileProgress(task: Precompile) {
   const { core, current, total, stage, count, done, elapsed, results } = task
   const summary = results.map(line => `<p>${e(line)}</p>`).join('')
-  if (!task.active) return `<strong>${e(stage)}</strong> <small>已保存的缓存可复用</small>${summary}`
+  if (!task.active) return `<strong>${e(stage)}</strong>${summary}`
   const order = total > 1 && current > 0 ? `（${current}/${total}）` : ''
   const amount = count > 0 ? `${done} / ${count} · ` : done > 0 ? `已处理 ${done} 项 · ` : ''
   const time = elapsed >= 60 ? `${Math.floor(elapsed / 60)} 分 ${elapsed % 60} 秒` : `${elapsed} 秒`
@@ -78,7 +78,7 @@ function precompile(view: View) {
   return `<div class="row precompile">
     <div class="info">
       ${task?.active ? '' : `<strong>着色器与管线预编译</strong> <small>可选</small>
-        <p>默认进游戏时编译。提前编译本机已知管线后仍可能补编。</p>
+        <p>“全部”会依次处理三个核心。管线只按本机记录预编译，新场景仍可能补编。</p>
         ${local ? '<p>仅支持内置核心。</p>' : ''}`}
       ${task ? `<div id="precompile-progress">${precompileProgress(task)}</div>` : ''}
     </div>
@@ -99,7 +99,7 @@ function home(view: View) {
     : view.boot.saveError ? '无法读取存档' : needsSaveChoice(view.boot) ? '发现多份不同的游戏进度'
     : view.invalidPath ? '检查游戏目录' : !config.gameDir ? '选择游戏目录'
     : !currentCore(view)?.available ? '请选择已安装的核心' : '准备就绪'
-  const detail = running ? '游戏内按 F10 调整设置' : view.invalidPath || config.gameDir || '选择包含 game_scarlett_master.exe 的文件夹'
+  const detail = running ? 'F9 查看性能，F10 调整设置' : view.invalidPath || config.gameDir || '选择包含 game_scarlett_master.exe 的文件夹'
   return `<div class="hero">${contour()}
     <div class="hero-text"><h2>${title}</h2><p title="${e(detail)}">${icon('folder')}<bdi>${e(detail)}</bdi></p></div>
     ${button('game', config.gameDir ? '更改目录' : '选择目录', 'folder', locked)}
@@ -287,19 +287,13 @@ export function transferStatus(update: UpdateState) {
   const p = update.progress
   const phase = p?.phase ?? 'checking'
   const title = {
-    checking: '正在检查更新清单', probing: '正在测速', downloading: '正在下载', verifying: '正在校验',
+    checking: '正在检查更新清单', downloading: '正在下载', verifying: '正在校验',
     preparing: '正在准备安装', cancelled: '正在取消更新',
   }[phase]
-  const source = p?.source === 'r2' ? 'Cloudflare R2' : p?.source === 'tencent' ? '腾讯云' : ''
-  const heading = `<h2>${title} · Dayline ${e(update.installing)}</h2>
-    ${phase === 'downloading' && source ? `<p>当前线路 · ${source}</p>` : ''}`
-  if (phase === 'probing') {
-    return `${heading}<progress aria-label="正在测速"></progress>
-      <p>正在比较可用线路的下载速度，将自动选择最快的线路。</p>`
-  }
+  const heading = `<h2>${title} · Dayline ${e(update.installing)}</h2>`
   if (p?.phase === 'downloading' && p.total > 0) {
     const percent = Math.floor(p.downloaded * 1000 / p.total) / 10
-    const speed = p.speed == null ? '正在计算下载速度…' : byteSize(p.speed) + '/s'
+    const speed = p.speed == null ? '正在测速…' : byteSize(p.speed) + '/s'
     return `${heading}<progress aria-label="下载进度" value="${p.downloaded}" max="${p.total}"></progress>
       <p>${percent}%　${byteSize(p.downloaded)} / ${byteSize(p.total)}　${speed}</p>
       ${p.retries ? `<small>网络中断或分段不可用，已重试 ${p.retries} 次</small>` : ''}`
@@ -321,8 +315,7 @@ function updates(view: View) {
   return `<div class="heading"><h2>Dayline ${e(info?.current ?? 'v' + version)}</h2>
       ${button('check-update', '检查更新', 'refresh', compiling || !!checking)}</div>
     <div class="rows">
-      <div class="row"><div class="info"><strong>下载线路 · 自动选择</strong>
-        <p>有多条线路时，自动测速选择最快的线路，下载失败时自动换线。</p>
+      <div class="row"><div class="info"><strong>腾讯云镜像</strong>
         <p class="${error ? 'error' : ''}" role="status">${e(detail)}</p></div>
         ${available ? button('install-update', '更新并重启', 'snapshot', locked, 'primary') : ''}</div>
       ${toggle('automatic', '自动更新', view.boot.automatic, compiling, '启动时自动安装新版本，完成后重启 Dayline。游戏或预编译结束后才会安装。')}
@@ -405,7 +398,7 @@ export function render(view: View) {
   <main ${inert}>
     <header data-tauri-drag-region="deep"><h1>${tabs.find(([id]) => id === view.tab)?.[1]}</h1>${profile(view)}</header>
     ${compiling && view.tab !== 'home' ? '<div class="notice">正在预编译，可在「启动游戏」查看进度或取消。</div>'
-      : running && view.tab === 'updates' ? '<div class="notice">退出游戏后才能安装或回滚版本。</div>' : running && view.tab !== 'home' ? '<div class="notice">游戏运行中，按 F10 调整游戏内设置。</div>' : ''}
+      : running && view.tab === 'updates' ? '<div class="notice">退出游戏后才能安装或回滚版本。</div>' : running && view.tab !== 'home' ? '<div class="notice">游戏运行中，按 F9 查看性能，按 F10 调整设置。</div>' : ''}
     <section id="page">${content(view)}</section>
     <footer>
       <div class="engine"><small>游戏核心</small><div class="segments cores" role="group" aria-label="游戏核心">
@@ -419,7 +412,7 @@ export function render(view: View) {
     </footer>
   </main>
   ${installing ? `<div class="installing"><div class="transfer" role="status">${transferStatus(view.update)}</div>
-    ${['checking', 'probing', 'downloading'].includes(view.update.progress?.phase ?? '')
+    ${view.update.progress?.phase === 'checking' || view.update.progress?.phase === 'downloading'
       ? '<button data-action="cancel-update">取消更新</button>' : ''}</div>` : ''}
   <div id="message" role="status" hidden></div>`
 }

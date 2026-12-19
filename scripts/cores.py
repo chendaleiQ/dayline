@@ -15,7 +15,7 @@ import fonts
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "adapters/menu"))
-from adapters import banner, prepare, prompts, replay, saves
+from adapters import banner, drain, hotkeys, prepare, prompts, replay, saves, warmup
 from adapters.menu import inject
 from adapters.renderer import apply as renderer
 
@@ -150,7 +150,10 @@ fn unified_input() -> bool {
     banner.apply(name, tree)
     prepare.apply(name, tree)
     replay.apply(name, tree)
+    drain.apply(name, tree)
+    warmup.apply(name, tree)
     saves.apply(name, tree)
+    hotkeys.apply(name, tree)
     build = tree / ('runtime/build.rs' if name == 'kovak' else 'apps/larp/build.rs')
     src = build.read_text(encoding='utf-8')
     link = '''    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
@@ -199,7 +202,8 @@ def compile_core(name, tree, amd=False):
                    cwd=tree, check=True, env=env)
     exe = (target_dir / TARGET / 'release' / (name + '.exe')).read_bytes()
     if not exe.startswith(b'MZ') or not all(k in exe for k in (b'D3D12SDKVersion', b'D3D12SDKPath', b'UNIFIED_MENU_FILE',
-                                                             b'prepare-shaders', b'dayline-pipelines', b'UNIFIED_SAVES_DIR')):
+                                                             b'prepare-shaders', b'dayline-pipelines', b'UNIFIED_SAVES_DIR',
+                                                             b'UNIFIED_PSO_SEED', b'UNIFIED_PSO_MODS_DIR', b'DAYLINE_CACHE_WARN')):
         raise ValueError('Missing Unified F10, preparation commands or Agility exports')
     atlas = (fonts.OVERLAY / 'chinese.bin').read_bytes()
     if atlas not in exe or b'changes.tsv' not in exe:
@@ -224,7 +228,7 @@ def main(name):
         files['bin/larp-amd.exe'] = compile_core(name, tree, True)
         if files[exe] == files['bin/larp-amd.exe']:
             raise ValueError('AMD-specific translator defaults missing')
-    files['SOURCE.txt'] = (f'Modified for Dayline. Build adapter: scripts/cores.py + adapters/menu + adapters/renderer + adapters/banner.py + adapters/prepare + adapters/replay.py + adapters/saves.py.\n'
+    files['SOURCE.txt'] = (f'Modified for Dayline. Build adapter: scripts/cores.py + adapters/menu + adapters/renderer + adapters/banner.py + adapters/prepare + adapters/replay.py + adapters/drain.py + adapters/warmup.py + adapters/saves.py + adapters/hotkeys.py.\n'
                            f'Source: {PINS[name][0]}\nRevision: {PINS[name][1]}\n').encode()
     if name == 'vodka':
         # The baked display face is part of Dayline's renderer.

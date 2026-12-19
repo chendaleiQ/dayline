@@ -39,10 +39,19 @@ def apply(name, tree):
         text = run.read_text()
         for func in ('pipelines_dir', 'preload_threads_setting'):
             text = once(text, f'\nfn {func}(', f'\npub(crate) fn {func}(')
+        # Use the same menu-to-environment mapping without creating a game
+        # storage directory in offline mode.
+        marker = '    let value = larp_hle::settings::menu_reader(&settings);'
+        text = once(text, marker, """    dayline_choices(&settings, stream, card)
+}
+
+pub(crate) fn dayline_choices(settings: &std::path::Path, stream: Option<u64>, card: Option<u64>) -> (Option<u64>, Option<u64>) {
+""" + marker)
         run.write_text(text)
         setup = '''
             let cfg = larp_core::Config::load()?;
             let settings = title_settings_file(&cfg).unwrap_or_else(|| cfg.data_dir.join("7952987A/settings.ini"));
+            let _ = run::dayline_choices(&settings, None, None);
             let threads = larp_hle::settings::layer_value(&settings, "preload_threads");
             larp_hle::modules::d3d12x::configure_preload_threads(run::preload_threads_setting(threads.as_deref()));
             larp_hle::modules::d3d12x::use_shader_cache(
@@ -79,7 +88,9 @@ def apply(name, tree):
 ''' + marker)
     invoke = 'listed(false, false, predictions(), ProgressCounts::sample());' if vodka else 'listed();'
     source = (Path(__file__).with_name('replay.rs').read_text()
-              .replace('/* submit */', invoke))
+              .replace('/* submit */', invoke)
+              .replace('/* shader writes */', 'let failed = larp_pipeline::Cache::dayline_offline_writes();' if larp else '')
+              .replace('/* check writes */', 'if failed.load(Ordering::Relaxed) { println!("DAYLINE_CACHE_WARN"); }' if larp else ''))
     make.write_text(text[:index] + body + text[end:] + '\n' + source)
     pipeline = gpu / 'pipeline.rs'
     pipeline.write_text(pipeline.read_text() + '\npub use make::dayline_pipelines;\n')

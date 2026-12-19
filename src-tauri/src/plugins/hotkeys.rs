@@ -419,6 +419,7 @@ mod tests {
         fs::write(kr.parent().unwrap().join("ViceHook.dll"), "loader")?;
         fs::write(vice.join("ViceMenu.asi"), "VM")?;
         fs::write(vice.join("ViceHook.dll"), "loader")?;
+        fs::write(vice.join("ViceLua.asi"), "scripts")?;
         let cfg: Config =
             serde_json::from_str(r#"{"trainerKeys":{"kerosene":"PageUp","vicemenu":"PageDown"}}"#)?;
         cfg.save(&home)?;

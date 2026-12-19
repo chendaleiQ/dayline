@@ -4,7 +4,7 @@ mod model;
 mod paint;
 
 use super::{
-    BACK, CONFIRM, DOWN, LEFT, NEXT_PAGE, PREV_PAGE, REPEAT_AFTER, REPEAT_EVERY, RIGHT, State, UP, When,
+    BACK, CONFIRM, DOWN, LEFT, REPEAT_AFTER, REPEAT_EVERY, RIGHT, State, UP, When,
     overlay,
 };
 use model::{Action, Effect, Item};
@@ -32,77 +32,115 @@ fn pick(def: &larp_game::settings::Setting, item: &Item, index: usize) -> Option
     host::valid(def, value).then_some(value)
 }
 
+// Use the core's live hook state and native choice table. Preserve the
+// launcher's original indices, even when this device cannot offer a value.
+fn prepare_item(s: &State, item: &mut Item) -> bool {
+    if !item.available {
+        return false;
+    }
+    if item.binding().is_some() {
+        return true;
+    }
+    let mut accepted = 0;
+    if item.native == "$control" {
+        for value in &mut item.values {
+            if value != "!" && host::control(&item.id, value, false) {
+                accepted += 1;
+            } else {
+                *value = "!".into();
+            }
+        }
+    } else {
+        let Some(opt) = s.opts.iter().find(|opt| opt.def.key == item.native && opt.env.is_none()) else {
+            return false;
+        };
+        item.reset = match opt.when(s.live) {
+            When::Now => false,
+            When::Reset => true,
+            When::Start(_) => return false,
+        };
+        for i in 0..item.values.len() {
+            if pick(opt.def, item, i).is_some() {
+                accepted += 1;
+            } else {
+                item.values[i] = "!".into();
+            }
+        }
+    }
+    // A value from a different engine might not be available in this one.
+    // Display the local default without overwriting the saved profile.
+    if accepted < 2 {
+        return false;
+    }
+    if item.values[item.current] == "!" {
+        item.current = item.values.iter().position(|v| v != "!").unwrap_or(0);
+    }
+    true
+}
+
 pub(super) fn show(s: &mut State) {
-    let menu = s.menu.unified.get_or_insert_with(|| {
+    let mut menu = s.menu.unified.take().unwrap_or_else(|| {
         std::env::var_os("UNIFIED_MENU_FILE")
             .and_then(|p| Menu::load(std::path::Path::new(&p)).ok())
             .unwrap_or_default()
     });
-    overlay::show(paint::panel(menu, |item, index| {
-        let Some(opt) = s
-            .opts
-            .iter()
-            .find(|opt| opt.def.key == item.native && opt.env.is_none())
-        else {
-            return Timing::Restart;
-        };
-        if pick(opt.def, item, index).is_none() {
-            return Timing::Restart;
-        }
-        match opt.when(s.live) {
-            When::Now => Timing::Live,
-            When::Reset => Timing::Reset,
-            When::Start(_) => Timing::Restart,
-        }
-    }));
+    if menu.refresh {
+        let focus = menu.items.get(menu.focus).map(|row| row.id.clone());
+        menu.items.clone_from(&menu.original);
+        menu.items.retain_mut(|row| prepare_item(s, row));
+        menu.focus = menu.items.iter().position(|row| Some(&row.id) == focus.as_ref()).unwrap_or(0);
+        menu.refresh = false;
+    }
+    overlay::show(paint::panel(&menu));
+    s.menu.unified = Some(menu);
 }
 
 pub(super) fn closed(s: &mut State) {
     if let Some(menu) = &mut s.menu.unified {
         menu.cancel();
-        if menu.groups.is_empty() {
+        menu.refresh = true;
+        if menu.original.is_empty() {
             s.menu.unified = None;
         }
     }
 }
 
-enum Timing {
-    Live,
-    Reset,
-    Restart,
-}
-
-// The journal is the source of truth for the launcher. Write it before
-// touching the running game. Runtime-only failures keep next launch valid.
+// Check again before committing, in case the device was reset while F10
+// was open. Journal first so an unwritable profile leaves the game alone.
 fn apply(s: &mut State, menu: &mut Menu, index: usize) {
+    let item = menu.active();
+    let raw = &item.values[index];
+    let control = item.native == "$control";
+    let target = s.opts.iter().enumerate().find_map(|(i, opt)| {
+        if control || opt.def.key != item.native || opt.env.is_some() || matches!(opt.when(s.live), When::Start(_)) {
+            return None;
+        }
+        pick(opt.def, item, index).map(|value| (i, value))
+    });
+    if target.is_none() && !(control && host::control(&item.id, raw, false)) {
+        menu.cancel();
+        menu.refresh = true;
+        menu.note = "当前核心不支持此项".into();
+        return;
+    }
     if menu.append(&index.to_string()).is_err() {
         menu.note = "保存失败，请检查设置目录是否可写".into();
         return;
     }
-    let item = menu.active();
-    let result = (|| {
-        let i = s
-            .opts
-            .iter()
-            .position(|opt| opt.def.key == item.native && opt.env.is_none())?;
-        let opt = &s.opts[i];
-        let timing = opt.when(s.live);
-        if matches!(timing, When::Start(_)) {
-            return None;
-        }
-        let value = pick(opt.def, item, index)?;
+    let applied = if let Some((i, value)) = target {
         super::change(s, i, value);
-        (s.opts[i].wanted == value).then_some(timing)
-    })();
-    menu.finish(
-        index,
-        None,
-        match result {
-            Some(When::Now) => "已保存，本次游戏生效",
-            Some(When::Reset) => "已保存，画面重置后生效",
-            _ => "已保存，重启游戏后生效",
-        },
-    );
+        s.opts[i].wanted == value
+    } else {
+        host::control(&item.id, raw, true)
+    };
+    let note = if !applied {
+        "已保存，本次游戏未生效"
+    } else if item.reset {
+        "已保存，画面重置后生效"
+    } else {
+        "已保存，本次游戏生效"
+    };
+    menu.finish(index, None, note);
 }
 
 fn capture(s: &mut State, menu: &mut Menu, held: u32, pressed: u32, keys: &[u8]) -> bool {
@@ -135,7 +173,7 @@ fn capture(s: &mut State, menu: &mut Menu, held: u32, pressed: u32, keys: &[u8])
                 if live {
                     "按键已保存"
                 } else {
-                    "已保存，重启游戏后生效"
+                    "已保存，本次游戏未生效"
                 },
             );
         }
@@ -160,7 +198,7 @@ pub(super) fn poll(s: &mut State, pressed: u32, held: u32, keys: &[u8]) -> bool 
     }
     let now = Instant::now();
     let mut bits = pressed;
-    if bits & (BACK | CONFIRM | PREV_PAGE | NEXT_PAGE) != 0 {
+    if bits & (BACK | CONFIRM) != 0 {
         s.menu.repeat = None;
     } else if bits & (UP | DOWN) != 0 {
         let d = if bits & UP != 0 { UP } else { DOWN };
@@ -176,8 +214,6 @@ pub(super) fn poll(s: &mut State, pressed: u32, held: u32, keys: &[u8]) -> bool 
     let action = [
         (BACK, Action::Back),
         (CONFIRM, Action::Confirm),
-        (PREV_PAGE, Action::Previous),
-        (NEXT_PAGE, Action::Next),
         (UP, Action::Up),
         (DOWN, Action::Down),
         (LEFT, Action::Left),
@@ -187,7 +223,10 @@ pub(super) fn poll(s: &mut State, pressed: u32, held: u32, keys: &[u8]) -> bool 
     .find(|(mask, _)| bits & mask != 0);
     if let Some((_, action)) = action {
         match menu.act(action) {
-            Effect::Close => super::close(s),
+            Effect::Close => {
+                menu.refresh = true;
+                super::close(s);
+            }
             Effect::Choose(i) => apply(s, &mut menu, i),
             Effect::Bind => {
                 host::listen(false);

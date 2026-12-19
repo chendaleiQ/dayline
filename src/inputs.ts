@@ -1,6 +1,6 @@
 import { escapeHtml as e } from './icons'
 import { keycap, keyLabel, mouseKeys } from './keycaps'
-import { keyName } from './model'
+import { keyName, reservedHotkey } from './model'
 
 export function promptAction(title: string, body: string, options: [string, string][], initial?: string): Promise<[string, string]> {
   const modal = document.createElement('dialog')
@@ -37,8 +37,9 @@ export async function captureKey(label: string) {
   modal.addEventListener('keydown', event => {
     if (event.key === 'Escape' || event.key === 'Tab' || event.target instanceof HTMLButtonElement) return
     event.preventDefault()
-    if (event.code === 'F10') {
-      area.textContent = 'F10 用于游戏设置，请按其他键'
+    if (reservedHotkey(event.code)) {
+      area.textContent = event.code === 'F9' ? 'F9 用于性能面板，请按其他键'
+        : event.code === 'F10' ? 'F10 用于游戏设置，请按其他键' : '游戏已占用这个快捷键，请按其他键'
       return
     }
     const token = keyName(event.code, event.key)

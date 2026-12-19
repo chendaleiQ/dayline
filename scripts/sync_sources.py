@@ -9,11 +9,16 @@ Only missing digests may be supplied, never conflicting ones. Exit 2 means block
 import argparse
 import ast
 import difflib
+import hashlib
+import io
 import json
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
+import zipfile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 from release_feed import REPOS
@@ -26,6 +31,8 @@ LARP = 'scripts/larpcity.py'
 RUST = 'src-tauri/src/plugins.rs'
 ENGINES = 'adapters/engines.json'
 CREDITS = 'THIRD-PARTY.md'
+GARAGE_ZIP_LIMIT = 1024 * 1024
+GARAGE_PAYLOAD_LIMIT = 4 * GARAGE_ZIP_LIMIT
 VERSION = r'(\d+)\.(\d+)(?:\.(\d+))?(?:-(alpha|beta|rc)(?:\.?(\d+))?)?'
 
 
@@ -79,7 +86,51 @@ def larp_names(v):
             for variant, gpu in [('nvidia', ''), ('amd', '-amd'), ('arc', '-arc')]}
 
 
-def propose(files, key, item, trusted):
+def garage_contents(directory, digest):
+    """Read only digest-bound archives. Never extract or run a candidate."""
+    require(directory is not None, 'same Garage version has a different digest without archive evidence')
+    path = directory / (checked_hex(digest, 64, 'Garage digest') + '.zip')
+    require(path.is_file() and not path.is_symlink(), 'missing Garage archive evidence')
+    try:
+        with path.open('rb') as stream:
+            data = stream.read(GARAGE_ZIP_LIMIT + 1)
+        require(len(data) <= GARAGE_ZIP_LIMIT and hashlib.sha256(data).hexdigest() == digest,
+                'oversized or unverified Garage archive')
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            require(0 < len(archive.infolist()) <= 128, 'unexpected Garage entry count')
+            result, seen, total = {}, set(), 0
+            for entry in archive.infolist():
+                name = entry.filename
+                folder = entry.is_dir()
+                parts = name.removesuffix('/').split('/')
+                # Restrict the exception to ordinary, unambiguous Windows paths
+                # in the known Garage tree, including optional directory records.
+                require(name == entry.orig_filename and
+                        (name == 'scripts/' or name.startswith('scripts/garage/')) and
+                        all(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', part)
+                            and not part.endswith('.')
+                            and not re.fullmatch(r'CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]',
+                                                 part.split('.')[0], re.I) for part in parts),
+                        'unsafe Garage path')
+                key = name.rstrip('/').lower()
+                require(key not in seen, 'duplicate Garage path')
+                seen.add(key)
+                mode = stat.S_IFMT(entry.external_attr >> 16)
+                require(mode in (0, stat.S_IFDIR if folder else stat.S_IFREG)
+                        and not (entry.external_attr & 0x400) and not (entry.flag_bits & 1)
+                        and entry.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
+                        'unsupported Garage entry')
+                total += entry.file_size
+                require(total <= GARAGE_PAYLOAD_LIMIT and (not folder or not entry.file_size),
+                        'oversized Garage payload')
+                result[name] = archive.read(entry)
+            require(result.get('scripts/garage/main.lua'), 'missing Garage entry point')
+            return result
+    except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zlib.error) as exc:
+        raise ValueError('unreadable Garage archive') from exc
+
+
+def propose(files, key, item, trusted, garage_archives=None):
     require(item['source_url'] == SOURCES[key] and not item.get('error'), 'unexpected source or failed check')
     def engine_version(current, updated):
         engine = next(e for e in json.loads(files[ENGINES]) if e['id'] == key)
@@ -113,8 +164,10 @@ def propose(files, key, item, trusted):
         start, previous = capture(files, path, '(' + re.escape(marker) + r"\s*)'([a-f0-9]{64})'")
         sha = digest(name, asset['sha256'])
         # Multiple archives may intentionally have the same digest.
-        if name.startswith('garage-') and marker == f"'{name}':":
-            require(previous == sha, 'same Garage version has a different digest')
+        if key == 'vicehook' and name.startswith('garage-') and marker == f"'{name}':" and previous != sha:
+            require(asset['sha256'] == sha, 'missing official Garage release digest')
+            require(garage_contents(garage_archives, previous) == garage_contents(garage_archives, sha),
+                    'same Garage version has different files')
         replace(files, path, start + repr(previous), start + repr(sha))
 
     def plugin_version(plugin, current, updated):
@@ -154,6 +207,7 @@ def propose(files, key, item, trusted):
         filename = next(iter(assets))
         match = re.fullmatch(r'garage-([0-9.]+)\.zip', filename)
         require(match and version(match[1]) >= version(garage), 'missing or older Garage')
+        require(match[1] == garage or version(match[1]) > version(garage), 'ambiguous Garage version')
         archive(PLUGINS, f"'garage-{garage}.zip':", filename)
         replace(files, PLUGINS, f'garage-{garage}.zip', filename, 2)
         plugin_version('garage', garage, match[1])
@@ -164,7 +218,7 @@ def propose(files, key, item, trusted):
 INPUTS = (CORES, FETCH, PLUGINS, LARP, RUST, ENGINES, CREDITS, 'README.md')
 
 
-def generate(root, report, trusted):
+def generate(root, report, trusted, garage_archives=None):
     require(isinstance(report, dict) and report.get('schema') == 1, 'expected upstream schema 1')
     items = report.get('components')
     require(isinstance(items, dict) and not (items.keys() - SOURCES.keys()), 'unexpected component list')
@@ -179,7 +233,7 @@ def generate(root, report, trusted):
                 continue
             require(item['status'] == 'update', f"status {item['status']!r}: {item.get('error')!r}")
             proposal = files.copy()
-            propose(proposal, key, item, trusted.get(key, {}))
+            propose(proposal, key, item, trusted.get(key, {}), garage_archives)
             files = proposal
         except (TypeError, AttributeError, StopIteration, KeyError, ValueError) as exc:
             blocked[key] = f'{type(exc).__name__}: {exc}'
@@ -200,13 +254,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--garage-archives', type=Path, help='offline directory of digest-named Garage ZIPs')
     parser.add_argument('--trusted', type=Path, help='independently verified per-tag SHA-256 pins')
     args = parser.parse_args()
     try:
         out = args.output
         require(out.suffix == '.patch' and not out.is_symlink(), 'output must be a .patch file')
         require(out.resolve() not in (p.resolve() for p in (args.report, args.trusted) if p), 'output aliases input')
-        patch, blocked = generate(ROOT, load(args.report), load(args.trusted) if args.trusted else {})
+        patch, blocked = generate(ROOT, load(args.report), load(args.trusted) if args.trusted else {},
+                                  args.garage_archives)
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out.parent) as work:
             tmp = Path(work) / 'candidate.patch'

@@ -10,8 +10,8 @@ OUT = BUILD / 'payload'
 PLUGINS = OUT / 'plugins'
 HASHES = {
     'Kerosene-0.13.5-alpha-larp.zip': '4b45ec4afcd5e666e7fafe6f1897ec344801c5c8ebd1540f3af5f7274aa3d30e',
-    'ViceHook-0.15.0-windows-x64.zip': '5f35da6a9e4788bd4fc4a3ece8a729143221390f12138390295e70a8fda650ca',
-    'garage-1.2.0.zip': 'd23a69edf2e460a46daad6747d070ca496aafa3b9ebc56cb5c4c4b66dabea7cb',
+    'ViceHook-0.18.0-windows-x64.zip': 'e867c96399dd0d56584a245642f0fa811d411cd100a9ebb5941800bca266c9fa',
+    'garage-1.2.0.zip': '67c0805e1182024545b97ca88420c8ef31e39edaac5ae503f83c4f77bbd0d2c1',
 }
 
 
@@ -39,8 +39,8 @@ def stage():
                 put(PLUGINS / 'kerosene/larp', name[5:], z.read(name))
             elif name.startswith('licenses/') or name == 'INSTALL.txt':
                 put(OUT / 'licenses/kerosene/larp', name, z.read(name))
-    with verified('ViceHook-0.15.0-windows-x64.zip') as z:
-        for name in ['ViceMenu.asi','ViceHook.dll']:
+    with verified('ViceHook-0.18.0-windows-x64.zip') as z:
+        for name in ['ViceMenu.asi', 'ViceHook.dll', 'ViceLua.asi']:
             put(PLUGINS / 'vicemenu', name, z.read('bin/' + name))
         for name in ['LICENSE', 'NOTICE.md','docs/VICEMENU.md','docs/COMPAT.md']:
             put(OUT / 'licenses/vicehook', name, z.read(name))

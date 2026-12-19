@@ -76,14 +76,32 @@ pub fn catalog() -> &'static [Item] {
             .expect("invalid compiled catalogue")
     })
 }
+fn reserved_key(key: &str) -> bool {
+    matches!(
+        key.to_ascii_uppercase().as_str(),
+        "F5" | "F6"
+            | "F7"
+            | "F8"
+            | "F9"
+            | "F10"
+            | "0X74"
+            | "0X75"
+            | "0X76"
+            | "0X77"
+            | "0X78"
+            | "0X79"
+            | "0XDB"
+            | "0XDD"
+    )
+}
+
 fn safe_key(key: &str) -> bool {
     key.len() <= 128
         && (key.is_empty()
             || key.split(',').all(|s| {
                 let part = s.trim_matches(' ');
                 !part.is_empty()
-                    && !part.eq_ignore_ascii_case("F10")
-                    && !part.eq_ignore_ascii_case("0x79")
+                    && !reserved_key(part)
                     && part
                         .chars()
                         .all(|c| c.is_ascii_alphanumeric() || "+-._".contains(c))
@@ -140,7 +158,26 @@ impl Config {
         if !file.try_exists()? {
             return Ok(Self::default());
         }
-        let config: Self = serde_json::from_slice(&fs::read(file)?)?;
+        let mut config: Self = serde_json::from_slice(&fs::read(file)?)?;
+        // Old launchers offered core hotkeys even when a core ignored them.
+        // Keep usable secondary keys and restore the default only if none remain.
+        for profile in config.profiles.values_mut() {
+            for item in catalog().iter().filter(|item| item.kind == "key") {
+                if let Some(value) = profile.get_mut(&item.id)
+                    && value.split(',').any(|part| reserved_key(part.trim()))
+                {
+                    *value = value
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|part| !reserved_key(part))
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    if value.is_empty() {
+                        value.clone_from(&item.default);
+                    }
+                }
+            }
+        }
         config.validate()?;
         Ok(config)
     }
@@ -265,9 +302,15 @@ pub fn menu(dir: &Path, base: &str, profile: &Values) -> Result<PathBuf> {
                 engine_key = format!("@{}", m.key)
             } else if m.file == "settings" {
                 engine_key = m.key.clone()
+            } else if matches!(
+                item.id.as_str(),
+                "sensitivity" | "invert_y" | "display_mode"
+            ) {
+                // These have live setters outside the core's picture settings.
+                engine_key = "$control".to_owned()
             }
         }
-        let available = u8::from(mapping.is_some());
+        let available = u8::from(engine_key != "-");
         let id = &item.id;
         rows.push_str(&format!(
             "{id}\t{}\t{}\t{index}\t{available}",
