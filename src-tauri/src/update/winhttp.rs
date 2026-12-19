@@ -1,5 +1,5 @@
-//! Synchronous requests to the fixed Tencent mirror. Adapted from VODKA mirror/winhttp.rs.
-use super::transfer::Response;
+//! Synchronous requests to the two fixed update mirrors. Adapted from VODKA mirror/winhttp.rs.
+use super::{Source, transfer::Response};
 use anyhow::{Context, Result, ensure};
 use std::{ffi::c_void, io, ops::Range, ptr};
 use std::{
@@ -99,8 +99,14 @@ impl Read for Body {
     }
 }
 
-fn open_request(path: &str) -> Result<(Handle, Handle, Handle)> {
-    let host = w!("codex-reset.opentunnel.asia");
+const COS_HOST: PCWSTR = w!("main-1300270325.cos.ap-shanghai.myqcloud.com");
+const ORIGIN_HOST: PCWSTR = w!("codex-reset.opentunnel.asia");
+
+fn open_request(source: Source, path: &str, deadline: Instant) -> Result<(Handle, Handle, Handle)> {
+    let host = match source {
+        Source::Cos => COS_HOST,
+        Source::Origin => ORIGIN_HOST,
+    };
     let path = HSTRING::from(format!("/dayline-updates/{path}"));
     let agent = HSTRING::from(concat!("Dayline/", env!("CARGO_PKG_VERSION")));
     // SAFETY: all pointers refer to live handles or nul-terminated strings.
@@ -113,7 +119,12 @@ fn open_request(path: &str) -> Result<(Handle, Handle, Handle)> {
             PCWSTR::null(),
             0,
         ))?;
-        WinHttpSetTimeouts(session.0, 8000, 8000, 8000, 12000).map_err(failure)?;
+        let receive = deadline
+            .saturating_duration_since(Instant::now())
+            .as_millis()
+            .clamp(1, 12000) as i32;
+        let connect = receive.min(8000);
+        WinHttpSetTimeouts(session.0, connect, connect, connect, receive).map_err(failure)?;
         // Some Windows 10 builds do not recognize the TLS 1.3 flag.
         session
             .option(
@@ -140,12 +151,13 @@ fn open_request(path: &str) -> Result<(Handle, Handle, Handle)> {
             WINHTTP_OPTION_REDIRECT_POLICY,
             WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
         )?;
-        request.option(WINHTTP_OPTION_RECEIVE_RESPONSE_TIMEOUT, 12000)?;
+        request.option(WINHTTP_OPTION_RECEIVE_RESPONSE_TIMEOUT, receive as u32)?;
         Ok((session, connection, request))
     }
 }
 
 pub(super) fn get(
+    source: Source,
     path: &str,
     deadline: Instant,
     range: Option<Range<u64>>,
@@ -156,7 +168,7 @@ pub(super) fn get(
             .encode_utf16()
             .collect::<Vec<_>>()
     });
-    let (session, connection, request) = open_request(path)?;
+    let (session, connection, request) = open_request(source, path, deadline)?;
     // SAFETY: synchronous GET, no payload or reserved arguments.
     unsafe {
         WinHttpSendRequest(request.0, headers.as_deref(), None, 0, 0, 0).map_err(failure)?;

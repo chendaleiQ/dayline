@@ -315,7 +315,7 @@ function updates(view: View) {
   return `<div class="heading"><h2>Dayline ${e(info?.current ?? 'v' + version)}</h2>
       ${button('check-update', '检查更新', 'refresh', compiling || !!checking)}</div>
     <div class="rows">
-      <div class="row"><div class="info"><strong>腾讯云镜像</strong>
+      <div class="row"><div class="info"><strong>腾讯云 COS 优先</strong>
         <p class="${error ? 'error' : ''}" role="status">${e(detail)}</p></div>
         ${available ? button('install-update', '更新并重启', 'snapshot', locked, 'primary') : ''}</div>
       ${toggle('automatic', '自动更新', view.boot.automatic, compiling, '启动时自动安装新版本，完成后重启 Dayline。游戏或预编译结束后才会安装。')}

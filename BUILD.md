@@ -85,5 +85,15 @@ adapters/prompts.py 在构建时从固定的 LARP 提交读取提示绘制函数
 - check 生成可应用的版本补丁。candidate 和 windows 都只有读取权限。promote 在新的机器上应用 check 输出的补丁，只接收候选包和生成的设置清单，生成源码包、校验文件及草稿。在分支和标签原子推送成功后将草稿转为正式版。主分支已经变化时停止，防止旧任务覆盖新版本。
 - 签名任务单独使用 GitHub 的 tencent-release 环境，仅 main 可部署。DAYLINE_SIGNING_KEY 保存 Ed25519 私钥，DAYLINE_SSH_KEY 是仅限接收命令的 SSH 私钥，DAYLINE_HOST 是主机，DAYLINE_KNOWN_HOSTS 固定 dayline-origin 的 SSH 主机公钥。密钥不能写进 Git 或构建产物。仓库中的 deploy/index.pub 必须与客户端内置公钥一致。
 - 在腾讯云的 HTTPS 站点上，用 root 运行 `sh deploy/install-publisher.sh /绝对路径/上传公钥 /绝对路径/站点配置文件`。服务器通过签名清单接收四份文件，保留最近 10 个版本，完成长度和 SHA-256 校验后原子替换 index.json。更新服务器可从上一版复用两个 ZIP 中的相同数据块，重建后按完整文件摘要再次验证。玩家端仍下载完整的签名安装包或免安装包。遇到中断时重跑 mirror，手动运行会对当前版本再做一次完整核对。不要覆盖同版已签文件。如需修复已发布的版本，使用 release 发布新的修订号。
-- 玩家端以 WinHTTP 访问 https://codex-reset.opentunnel.asia/dayline-updates/ 。首次从 0.1.0 升级要手动安装。0.1.1 及以后可在启动器左下角管理自动更新和回滚。升级失败后的更新助手会保留必要的恢复信息。
+- 0.1.9 起，WinHTTP 从原站 https://codex-reset.opentunnel.asia/dayline-updates/ 获取签名清单，失败时读取 COS 清单。下载优先使用 COS，原站提供备用下载及旧客户端升级。两个固定域名都禁用跳转。首次从 0.1.0 升级要手动安装。0.1.1 及以后可在启动器左下角管理自动更新和回滚。升级失败后的更新助手会保留必要的恢复信息。
 - 公开的 Dayline-Source.zip 中 dayline/ 为该版程序源码和构建脚本，upstreams/ 中保存三个自行编译核心的固定源码与 Chaos 插件构建输入。独立源码包没有包含服务器凭据或运维工作流。
+
+### COS 自动同步
+
+上海桶 `main-1300270325` 的 `dayline-updates/` 目录提供安装包、便携包、源码、SHA-256 校验文件与签名清单。保留原站文件，旧版 WinHTTP 客户端不接受重定向。0.1.9 之前的版本可以照常从原站升级。签名私钥仍在原来的发布环境里，COS 同步服务只持有验签公钥和该目录的对象写入凭据。
+
+在原站安装兼容 `request_checksum_calculation` 的系统版 boto3，使用 `systemd-creds encrypt --name=dayline-cos - /etc/credstore.encrypted/dayline-cos` 从标准输入加密一份含 `secretId`、`secretKey` 的 JSON。不要把值写进命令行、仓库或日志。子账号仅需管理该前缀下的发布对象，允许 PutObject 和该对象的公开读 ACL。脚本不修改桶策略，也不删除旧对象。旧版本退出最近 10 版的清单后，COS 仍保留已上传的归档。
+
+在已安装原站接收器的主机上以 root 运行 `sh deploy/install-cos.sh`。更新 `/srv/dayline-updates/index.json` 会触发 `dayline-cos.path`，失败后每 5 分钟重试，开机和每天复核一次。同步只接受签名清单内的版本和文件，优先上传新版。首次上传会通过匿名 HTTPS 回读完整文件并校验 SHA-256，确认原站清单未变化后才写入相同的 COS 清单。手动复核可用 `systemctl start dayline-cos.service` 和 `journalctl -u dayline-cos.service`。如需停止同步，可停用 path 和 timer 并停止 service，原站仍可提供更新。
+
+Windows 在线验收在同步完成后运行 `check-draft.yml`，传入 `live=true` 和上一版本的标签。验收对比两站签名清单，检查 COS 分段返回的范围和内容，再用旧版更新助手校验候选包、应用更新并确认重启和存档保留。

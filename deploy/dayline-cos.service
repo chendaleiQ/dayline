@@ -1,0 +1,30 @@
+[Unit]
+Description=Mirror verified Dayline downloads to Shanghai COS
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/srv/dayline-updates/index.json
+ConditionPathExists=/etc/credstore.encrypted/dayline-cos
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredentialEncrypted=dayline-cos:/etc/credstore.encrypted/dayline-cos
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/dayline-cos/cos_sync.py
+Restart=on-failure
+RestartSec=5min
+TimeoutStartSec=60min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryMax=256M
+UMask=0077
