@@ -49,6 +49,13 @@ test('三个核心共用分辨率、帧率、阴影、超分和键位，并保�
   }
   assert.equal(index.resolution.larp.file, 'settings')
   assert.ok(!index.frame_rate.vodka.values.unlimited)
+  assert.equal(index.frame_rate.vodka.values['120'], '120')
+  assert.equal(index.upscaler_sharpener.vodka.values.nis, 'nis')
+  assert.equal(index.upscaler_sharpener.choices.find(c => c.value === 'nis').label, 'NIS')
+  for (const core of ['larp', 'kovak']) {
+    assert.ok(!index.frame_rate[core].values['120'])
+    assert.ok(!index.upscaler_sharpener[core]?.values.nis)
+  }
   assert.equal(index.sensitivity.larp.values['1'], '1')
   assert.equal(index.sensitivity.vodka.values['1'], '0.135')
   assert.equal(index.sensitivity.kovak.values['1'], '0.135')

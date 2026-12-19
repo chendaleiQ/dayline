@@ -36,6 +36,7 @@ pub(super) struct Item {
 pub(super) struct Capture {
     pub(super) waiting: bool,
     ignored: Vec<u8>,
+    pending_alt: Option<u8>,
 }
 
 pub(super) enum Action {
@@ -60,6 +61,7 @@ impl Capture {
         Self {
             waiting: true,
             ignored: Vec::new(),
+            pending_alt: None,
         }
     }
 
@@ -72,14 +74,44 @@ impl Capture {
             return None;
         }
         self.ignored.retain(|k| keys.contains(k));
+        // Fullscreen must not bind Enter or Alt, whichever is released first.
+        // A standalone Alt can only be distinguished on release.
+        let alt = |k| matches!(k, 0x12 | 0xa4 | 0xa5);
+        if keys.contains(&13) && keys.iter().copied().any(alt) {
+            self.pending_alt = None;
+            for &key in keys {
+                if (key == 13 || alt(key)) && !self.ignored.contains(&key) {
+                    self.ignored.push(key);
+                }
+            }
+        }
         // Leave F5-F10 and the sensitivity brackets to native hotkeys.
         let mut fresh = keys.iter().copied().filter(|k| {
             !matches!(*k, 0 | 0x0e | 0x0f | 0x74..=0x79 | 0xdb | 0xdd | 0xff)
                 && !self.ignored.contains(k)
         });
-        mouse
+        let key = mouse
             .or_else(|| fresh.clone().find(|k| !matches!(*k, 0x10..=0x12 | 0xa0..=0xa5)))
-            .or_else(|| fresh.next())
+            .or_else(|| fresh.next());
+        if key.is_some_and(alt) {
+            self.pending_alt = key;
+            return None;
+        }
+        key.or_else(|| self.pending_alt.take())
+    }
+}
+
+#[test]
+fn fullscreen_does_not_steal_a_binding() {
+    for alt in [0x12, 0xa4, 0xa5] {
+        for remaining in [13, alt] {
+            let mut capture = Capture::new();
+            for held in [&[][..], &[alt], &[alt, 13], &[remaining], &[]] {
+                assert_eq!(capture.next(false, held, None), None);
+            }
+            assert_eq!(capture.next(false, &[alt], None), None);
+            assert_eq!(capture.next(false, &[], None), Some(alt));
+        }
     }
 }
 

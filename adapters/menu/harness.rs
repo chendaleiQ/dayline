@@ -1,6 +1,14 @@
 #![allow(dead_code)]
 extern crate self as larp_game;
 extern crate self as larp_gpu;
+extern crate self as larp_overlay;
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<[u8; 3]>,
+    pub alpha: Vec<u8>,
+    pub corner: u32,
+}
 mod overlay;
 pub extern crate settings;
 use settings::When;

@@ -204,7 +204,7 @@ impl Config {
                     // reject unsupported values and never pass them to engines.
                     let retired = matches!(
                         (id.as_str(), value.as_str()),
-                        ("frame_rate", "120" | "unlimited")
+                        ("frame_rate", "unlimited")
                             | ("resolution", "3840x1600" | "2560x1080")
                             | ("ultrawide" | "hdr", "auto")
                     );

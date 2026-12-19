@@ -7,7 +7,7 @@ use ::windows::Win32::{
 use std::{
     env,
     fs::File,
-    io::{self, Seek},
+    io,
     os::windows::fs::OpenOptionsExt,
     path::PathBuf,
     process::Command,
@@ -19,18 +19,27 @@ const PREFIX: &str = ".dayline-update-";
 const HELPER: &str = "Dayline-Update.exe";
 const LOADER: &str = "WebView2Loader.dll";
 
-fn index() -> Result<(Vec<u8>, Vec<Release>)> {
-    let mut bytes = Vec::new();
-    winhttp::get("index.json", Instant::now() + Duration::from_secs(15), None)?
+fn index(transfer: Option<&Transfer>) -> Result<(Vec<u8>, Vec<Release>)> {
+    signed_index(&hex::decode(KEY.trim())?, |source| {
+        if let Some(transfer) = transfer {
+            transfer.active()?;
+        }
+        let mut bytes = Vec::new();
+        winhttp::get(
+            source,
+            "index.json",
+            Instant::now() + Duration::from_secs(15),
+            None,
+        )?
         .body
         .take(MAX_INDEX + 1)
         .read_to_end(&mut bytes)?;
-    let releases = verify(&bytes, &hex::decode(KEY.trim())?)?;
-    Ok((bytes, releases))
+        Ok(bytes)
+    })
 }
 
 pub fn check(home: &Path) -> Result<Info> {
-    let (_, releases) = index()?;
+    let (_, releases) = index(None)?;
     Ok(Info {
         current: CURRENT,
         latest: releases[0].tag.clone(),
@@ -50,7 +59,7 @@ fn installed(root: &Path) -> Result<bool> {
 
 pub fn download(root: &Path, tag: &str, transfer: &Transfer) -> Result<TempDir> {
     ensure!(tag != CURRENT, "已经是该版本");
-    let (raw, versions) = index().context("检查更新清单失败")?;
+    let (raw, versions) = index(Some(transfer)).context("检查更新清单失败")?;
     let target = versions
         .iter()
         .find(|r| r.tag == tag)
@@ -68,14 +77,10 @@ pub fn download(root: &Path, tag: &str, transfer: &Transfer) -> Result<TempDir> 
         .open(work.join(name))?;
     let path = format!("{tag}/{name}");
     let deadline = Instant::now() + Duration::from_secs(1800);
-    transfer::receive(&mut file, transfer, size, |range| {
-        winhttp::get(&path, deadline, range)
+    transfer::download_verified(&mut file, transfer, size, sha, |source, range| {
+        winhttp::get(source, &path, deadline, range)
     })
     .context("下载更新包失败")?;
-    file.sync_all()
-        .context("保存更新包失败，请检查剩余磁盘空间")?;
-    file.rewind()?;
-    copy_verified(file, io::sink(), size, sha)?;
     transfer.prepare()?;
     fs::write(work.join("index.json"), raw)?;
     fs::copy(env::current_exe()?, work.join(HELPER)).context("无法准备更新助手")?;

@@ -1,6 +1,7 @@
 """Build compatibility engines from immutable source commits, with no upstream launcher."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -23,12 +24,12 @@ BUILD = ROOT / 'build'
 OUTPUT = BUILD / 'payload' / 'cores'
 DOWNLOADS = BUILD / 'downloads'
 PINS = {
-    'vodka': ('https://github.com/skuza-oss/vodka.git', '6a4f304a73eb96a7ba3504a956ec93f4d6527614'),
+    'vodka': ('https://github.com/skuza-oss/vodka.git', 'da4549a766325faecbd58d7c0b830b1614d2b44b'),
     'larp': (larpcity.REPO + '.git', 'd659cb9a8f767c9dcc6a5c412fabce8f62fdfca8'),
     'kovak': ('https://github.com/Diegodevcpp/Kovak.git', '1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1'),
 }
 ARCHIVES = {
-    'vodka': '33adef9bf127396137a40876e6ff0eae59da65ca95745c61224234db10961971',
+    'vodka': 'e12bd35aa927ef22825e6ae130b85f83de66baf06bf6e869c755f0d3662de040',
     'kovak': 'edab0eba82748708d43809d496384960b266c5275af329de1fa42c62f0a5c106'
 }
 TARGET = 'x86_64-pc-windows-' + ('msvc' if os.name == 'nt' else 'gnu')
@@ -94,7 +95,13 @@ def patch(name, tree, files):
         # only to this build's clean extraction of the official VODKA tag.
         subprocess.run(['git', 'apply', '--binary', '--directory=' + tree.relative_to(ROOT).as_posix(),
                         'adapters/renderer/vodka-ui.patch'], cwd=ROOT, check=True)
-        fonts.extend(tree / 'crates/larp-gpu/src/overlay/chinese.bin')
+        assets = ROOT / 'adapters/renderer'
+        ui = tree / 'crates/larp-gpu/src/overlay'
+        with ui.with_suffix('.rs').open('a', encoding='utf-8') as output:
+            output.write('\n' + (assets / 'panel.rs').read_text(encoding='utf-8'))
+        for name_rs in ('dayline.rs', 'hud.rs', 'hud_rows.rs'):
+            shutil.copyfile(assets / name_rs, ui / name_rs)
+        fonts.extend(ui / 'chinese.bin')
     if name == 'larp':
         renderer.apply(tree)
         if not renderer.apply(tree, check=True):
@@ -187,6 +194,11 @@ def compile_core(name, tree, amd=False):
     args.extend([f'--remap-path-prefix={Path.home()}=/builder', f'--remap-path-prefix={ROOT}=/dayline'])
     env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join(args)
     env['LARP_COMMIT'] = PINS[name][1][:12] + '-dayline' + ('-amd' if amd else '')
+    if name == 'vodka':
+        # The interrupted-pipeline journal and the release binary must name
+        # this build, rather than sharing the upstream's fallback "dev".
+        version = json.loads((ROOT / 'package.json').read_bytes())['version']
+        env['VODKA_BUILD_ID'] = f"dayline-{version}-{PINS[name][1][:12]}"
     if amd:
         env['VODKA_BUILD_AMD'] = '1'
     if TARGET.endswith('-gnu'):
@@ -201,6 +213,8 @@ def compile_core(name, tree, amd=False):
                     '--target-dir', str(target_dir), '-p', 'kovak' if name == 'kovak' else 'larp'],
                    cwd=tree, check=True, env=env)
     exe = (target_dir / TARGET / 'release' / (name + '.exe')).read_bytes()
+    if name == 'vodka' and f"VODKA-BUILD-ID:{env['VODKA_BUILD_ID']};".encode() not in exe:
+        raise ValueError('Stale VODKA executable')
     if not exe.startswith(b'MZ') or not all(k in exe for k in (b'D3D12SDKVersion', b'D3D12SDKPath', b'UNIFIED_MENU_FILE',
                                                              b'prepare-shaders', b'dayline-pipelines', b'UNIFIED_SAVES_DIR',
                                                              b'UNIFIED_PSO_SEED', b'UNIFIED_PSO_MODS_DIR', b'DAYLINE_CACHE_WARN')):

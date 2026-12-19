@@ -14,6 +14,92 @@ def patch(text, old, replacement):
     return text.replace(old, replacement, 1)
 
 
+def vodka_menu(text, folder, plan):
+    # VODKA 0.8 splits navigation and settings commits into sibling modules.
+    # Keep the core's pad identities, closing holds and settings.ini writer.
+    text = patch(text, "mod unified;", """use crate::modules::gameinput::mnk;
+use larp_game::settings::When;
+use change::change;
+
+fn close(s: &mut State) {
+    input::close(s, BACK_SOURCES, Instant::now());
+}
+
+fn dayline_hidden(def: &larp_game::settings::Setting, value: Option<usize>) -> bool {
+    // XeSS frame generation needs a new swap chain at launch. Opt::when()
+    // checks the current backend, so also check the prospective choice.
+    value.is_some_and(|i| change::hidden(def, i)
+        || (def.key == "frame_generator" && def.choices[i].text == "xess"))
+}
+
+mod unified;""")
+    path = folder / "change.rs"
+    code = patch(path.read_text(encoding="utf-8"), "fn hidden(def: &Setting, index: usize)",
+                 "pub(super) fn hidden(def: &Setting, index: usize)")
+    plan[path] = code.encode()
+
+    path = folder / "input.rs"
+    code = path.read_text(encoding="utf-8")
+    # The unified menu has keyboard and pad navigation. Leave the native
+    # click queue inactive so it cannot grow while listening for mouse keys.
+    opened = "            pointer::set_open(true);"
+    code = patch(code, opened, """            if unified::enabled() {
+                unified::show(s);
+                return true;
+            }
+""" + opened)
+    capture = "    if s.menu.rebind.is_some() {"
+    code = patch(code, capture, """    if s.menu.open && unified::enabled() {
+        return unified::poll(s, pressed, held, raw_vks);
+    }
+
+""" + capture)
+    close = "pub(super) fn close(s: &mut State, sources: u32, now: Instant) {"
+    code = patch(code, close, close + "\n    unified::closed(s);")
+    suspend = "pub(super) fn suspend_at(s: &mut State, now: Instant) {"
+    code = patch(code, suspend, suspend + """
+    if unified::enabled() {
+        if s.menu.held != !0 {
+            s.menu.held = !0;
+            s.menu.repeat = None;
+            mnk::set_capturing_rebind(false);
+            unified::closed(s);
+            unified::show(s);
+        }
+        return;
+    }""")
+    plan[path] = code.encode()
+    return text
+
+
+def legacy_menu(engine, text):
+    if engine == "kovak":
+        text = patch(text, "mod unified;", """fn dayline_hidden(def: &kovak_game::settings::Setting, value: Option<usize>) -> bool {
+    hidden(def, index(value))
+}
+
+mod unified;""")
+    show = "fn show(s: &mut State) {"
+    text = patch(text, show, show + "\n    if unified::enabled() { return unified::show(s); }")
+    close = "fn close(s: &mut State) {"
+    text = patch(text, close, close + "\n    unified::closed(s);")
+    poll = """    if s.menu.open && unified::enabled() {
+        return unified::poll(s, pressed, held, raw_vks);
+    }
+"""
+    if engine == "larp":
+        text = patch(text, "if s.menu.prompt_due && !s.menu.open {",
+                     "if s.menu.prompt_due && !s.menu.open && !unified::enabled() {")
+        text = patch(text, "if pressed & FIRST_PERSON != 0",
+                     "if !(s.menu.open && unified::enabled()) && pressed & FIRST_PERSON != 0")
+        hook = "    if !s.menu.open {\n        let snapshot ="
+    else:
+        text = patch(text, "if pressed & FIRST_PERSON != 0",
+                     "if !(s.menu.open && unified::enabled()) && pressed & FIRST_PERSON != 0")
+        hook = "    if !s.menu.open {\n        if s.menu.swallow"
+    return patch(text, hook, poll + hook)
+
+
 def inject(engine, source, check=False, vodka=None):
     if engine not in {"larp", "vodka", "kovak"}:
         raise ValueError(f"Unknown engine {engine}")
@@ -51,34 +137,16 @@ def inject(engine, source, check=False, vodka=None):
     text = menu.read_text(encoding="utf-8")
     marker = "#[derive(Default)]\npub(super) struct Menu {"
     text = patch(text, marker, "mod unified;\n\n" + marker + "\n    unified: Option<unified::Menu>,")
-    show = "fn show(s: &mut State) {"
-    text = patch(text, show, show + "\n    if unified::enabled() { return unified::show(s); }")
-    close = "fn close(s: &mut State) {" if engine != "vodka" else "fn close_with(s: &mut State, sources: u32) {"
-    text = patch(text, close, close + "\n    unified::closed(s);")
-    poll = """    if s.menu.open && unified::enabled() {
-        return unified::poll(s, pressed, held, raw_vks);
-    }
-"""
-    if engine == "larp":
-        text = patch(text, "if s.menu.prompt_due && !s.menu.open {",
-                     "if s.menu.prompt_due && !s.menu.open && !unified::enabled() {")
-        text = patch(text, "if pressed & FIRST_PERSON != 0",
-                     "if !(s.menu.open && unified::enabled()) && pressed & FIRST_PERSON != 0")
-        hook = "    if !s.menu.open {\n        let snapshot ="
-    elif engine == "kovak":
-        text = patch(text, "if pressed & FIRST_PERSON != 0",
-                     "if !(s.menu.open && unified::enabled()) && pressed & FIRST_PERSON != 0")
-        hook = "    if !s.menu.open {\n        if s.menu.swallow"
+    if engine == "vodka":
+        text = vodka_menu(text, menu.with_suffix(""), plan)
     else:
-        hook = "    // While listening for a rebind, capture"
-    text = patch(text, hook, poll + hook)
+        text = legacy_menu(engine, text)
     plan[menu] = text.encode()
 
-    # Keep the game's own caption and performance counters. The VODKA
-    # fork still calls itself "larp" in the upstream caption.
+    # Keep the game's own caption and performance counters.
     caption = gpu / "host.rs"
     original, engine_name = {
-        "vodka": ("larp", "VODKA"),
+        "vodka": ("VODKA", "VODKA"),
         "larp": ("LarpCity {}", "LarpCity {}"),
         "kovak": ("kovak", "Kovak"),
     }[engine]

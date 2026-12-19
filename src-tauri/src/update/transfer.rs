@@ -84,6 +84,14 @@ impl Transfer {
         Ok(())
     }
 
+    pub(super) fn active(&self) -> Result<()> {
+        self.change(|_| {})
+    }
+
+    fn retry(&self) -> Result<()> {
+        self.change(|p| p.retries += 1)
+    }
+
     pub(super) fn prepare(&self) -> Result<()> {
         self.change(|p| p.phase = Phase::Preparing)
     }
@@ -113,9 +121,18 @@ impl<R> Response<R> {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Sources {
+    Single(Source),
+    Mixed,
+}
+
 struct Writer<'a> {
+    sources: Sources,
     file: &'a mut File,
-    error: Option<anyhow::Error>,
+    // Ok(source) requests a fresh GET after every worker stops. Never append
+    // a full response to a partially filled file or trust an overlong stream.
+    stop: Option<Result<Source>>,
 }
 
 fn part<R: Read>(
@@ -124,38 +141,54 @@ fn part<R: Read>(
     size: u64,
     mut range: Range<u64>,
     mut first: Option<Response<R>>,
-    fetch: &impl Fn(Option<Range<u64>>) -> Result<Response<R>>,
-) -> Result<()> {
+    mut source: Source,
+    fetch: &impl Fn(Source, Option<Range<u64>>) -> Result<Response<R>>,
+) -> Result<Option<Source>> {
     let mut buf = vec![0; 128 * 1024];
     for attempt in 0..=2 {
         if attempt > 0 {
-            transfer.change(|p| p.retries += 1)?;
+            source = source.other();
+            transfer.retry()?;
             thread::sleep(Duration::from_millis(250 * attempt));
         }
-        transfer.change(|_| {})?;
-        if output.lock().unwrap().error.is_some() {
-            return Ok(());
+        transfer.active()?;
+        if output.lock().unwrap().stop.is_some() {
+            return Ok(None);
         }
-        let response = match first.take().map_or_else(|| fetch(Some(range.clone())), Ok) {
-            Ok(response) => response,
+        let response = first
+            .take()
+            .map_or_else(|| fetch(source, Some(range.clone())), Ok);
+        let mut body = match response.and_then(|response| {
+            if response.content_range.is_none() && range != (0..size) {
+                response.validate(&(0..size), size)?;
+                return Ok(None);
+            }
+            response.validate(&range, size)?;
+            Ok(Some(response.body.take(range.end - range.start + 1)))
+        }) {
+            Ok(Some(body)) => body,
+            Ok(None) => return Ok(Some(source)),
             Err(_) if attempt < 2 => continue,
             Err(e) => return Err(e),
         };
-        response.validate(&range, size)?;
-        let mut body = response.body.take(range.end - range.start + 1);
         loop {
-            transfer.change(|_| {})?;
+            transfer.active()?;
             let n = match body.read(&mut buf) {
-                Ok(0) if range.is_empty() => return Ok(()),
+                Ok(0) if range.is_empty() => return Ok(None),
                 Ok(0) | Err(_) if attempt < 2 && !range.is_empty() => break,
                 Ok(0) => anyhow::bail!("更新包下载不完整"),
                 Err(e) => return Err(e.into()),
                 Ok(n) => n,
             };
-            ensure!(n as u64 <= range.end - range.start, "更新包超过签名大小");
+            if n as u64 > range.end - range.start {
+                return Ok(Some(source.other()));
+            }
             let mut out = output.lock().unwrap();
-            if out.error.is_some() {
-                return Ok(());
+            if out.stop.is_some() {
+                return Ok(None);
+            }
+            if matches!(out.sources, Sources::Single(first) if first != source) {
+                out.sources = Sources::Mixed;
             }
             out.file.seek(SeekFrom::Start(range.start))?;
             out.file.write_all(&buf[..n]).context("写入更新包失败")?;
@@ -166,51 +199,149 @@ fn part<R: Read>(
     unreachable!()
 }
 
-pub(super) fn receive<R: Read>(
-    file: &mut File,
-    transfer: &Transfer,
-    size: u64,
-    fetch: impl Fn(Option<Range<u64>>) -> Result<Response<R>> + Sync,
-) -> Result<()> {
+fn start(transfer: &Transfer, size: u64) -> Result<()> {
     transfer.change(|p| {
         p.phase = Phase::Downloading;
         p.total = size;
-    })?;
-    let output = Mutex::new(Writer { file, error: None });
+        p.downloaded = 0;
+    })
+}
+
+fn receive<R: Read>(
+    file: &mut File,
+    transfer: &Transfer,
+    size: u64,
+    fetch: impl Fn(Source, Option<Range<u64>>) -> Result<Response<R>> + Sync,
+) -> Result<Sources> {
+    start(transfer, size)?;
     let split = (size >= 8 << 20).then_some(0..size / 4);
-    // Probe with the first useful interval, reusing a full response if Range
-    // is ignored. Servers rejecting the header can still serve a normal GET.
-    let first = fetch(split.clone()).or_else(|_| {
-        transfer.change(|p| p.retries += 1)?;
-        fetch(None)
-    })?;
-    let count = if split.is_some() && first.content_range.is_some() {
-        4
-    } else {
-        1
+    // Reuse HTTP 200 when the first request ignored Range. If both mirrors
+    // reject Range, try ordinary GETs in the same order.
+    let open = |source, range: Option<Range<u64>>| {
+        transfer.active()?;
+        let response = fetch(source, range.clone())?;
+        let span = if response.content_range.is_some() {
+            range.context("未请求分段")?
+        } else {
+            0..size
+        };
+        response.validate(&span, size)?;
+        Ok::<_, anyhow::Error>((source, response))
     };
-    let span = |i| size * i / count..size * (i + 1) / count;
-    first.validate(&span(0), size)?;
-    let run = |i, initial| {
-        if let Err(error) = part(&output, transfer, size, span(i), initial, &fetch) {
-            output.lock().unwrap().error.get_or_insert(error);
+    let try_both = |range: Option<Range<u64>>| {
+        open(Source::Cos, range.clone()).or_else(|_| {
+            transfer.retry()?;
+            open(Source::Origin, range)
+        })
+    };
+    let (source, first) = match try_both(split.clone()) {
+        Err(_) if split.is_some() => {
+            transfer.retry()?;
+            try_both(None)?
         }
+        result => result?,
+    };
+    let count = if first.content_range.is_some() { 4 } else { 1 };
+    let span = |i| size * i / count..size * (i + 1) / count;
+    let output = Mutex::new(Writer {
+        file,
+        stop: None,
+        sources: Sources::Single(source),
+    });
+    let run = |i, initial| {
+        let stop = match part(&output, transfer, size, span(i), initial, source, &fetch) {
+            Ok(None) => return,
+            Ok(Some(source)) => Ok(source),
+            Err(e) => Err(e),
+        };
+        output.lock().unwrap().stop.get_or_insert(stop);
     };
     thread::scope(|scope| {
         for i in 1..count {
             let run = &run;
             if let Err(error) = thread::Builder::new().spawn_scoped(scope, move || run(i, None)) {
-                output.lock().unwrap().error.get_or_insert(error.into());
+                output.lock().unwrap().stop.get_or_insert(Err(error.into()));
                 return;
             }
         }
         // Synchronous WinHTTP handles stay on the thread that opened them.
         run(0, Some(first));
     });
-    if let Some(error) = output.into_inner().unwrap().error {
-        return Err(error);
+    let Writer {
+        stop, mut sources, ..
+    } = output.into_inner().unwrap();
+    if let Some(stop) = stop {
+        let source = stop?;
+        full(file, transfer, size, source, &fetch)?;
+        sources = Sources::Single(source);
     }
-    transfer.change(|p| p.phase = Phase::Verifying)
+    transfer.change(|p| p.phase = Phase::Verifying)?;
+    Ok(sources)
+}
+
+// Never mix sources in a clean retry after a hash failure.
+fn full<R: Read>(
+    file: &mut File,
+    transfer: &Transfer,
+    size: u64,
+    source: Source,
+    fetch: impl Fn(Source, Option<Range<u64>>) -> Result<Response<R>>,
+) -> Result<()> {
+    transfer.retry()?;
+    start(transfer, size)?;
+    file.set_len(0)?;
+    file.rewind()?;
+    let response = fetch(source, None)?;
+    response.validate(&(0..size), size)?;
+    let mut body = response.body.take(size + 1);
+    let mut buf = vec![0; 128 * 1024];
+    let mut total = 0;
+    loop {
+        transfer.active()?;
+        let n = body.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        total += n as u64;
+        ensure!(total <= size, "更新包超过签名大小");
+        file.write_all(&buf[..n]).context("写入更新包失败")?;
+        transfer.change(|p| p.downloaded = total)?;
+    }
+    ensure!(total == size, "更新包下载不完整");
+    Ok(())
+}
+
+pub(super) fn download_verified<R: Read>(
+    file: &mut File,
+    transfer: &Transfer,
+    size: u64,
+    digest: &str,
+    fetch: impl Fn(Source, Option<Range<u64>>) -> Result<Response<R>> + Sync,
+) -> Result<()> {
+    let sources = receive(file, transfer, size, &fetch)?;
+    let verify_file = |file: &mut File| {
+        file.sync_all()
+            .context("保存更新包失败，请检查剩余磁盘空间")?;
+        file.rewind()?;
+        copy_verified(file, std::io::sink(), size, digest)
+    };
+    if let Err(error) = verify_file(file) {
+        if error.downcast_ref::<std::io::Error>().is_some() {
+            return Err(error);
+        }
+        // A mixed file cannot identify which mirror supplied corrupt bytes.
+        // Give each one at most one clean attempt, still under the original deadline.
+        let mut clean = |candidate| {
+            full(file, transfer, size, candidate, &fetch)?;
+            transfer.change(|p| p.phase = Phase::Verifying)?;
+            verify_file(file)
+        };
+        match sources {
+            Sources::Single(used) => clean(used.other())?,
+            Sources::Mixed => clean(Source::Origin).or_else(|_| clean(Source::Cos))?,
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -226,7 +357,8 @@ mod tests {
         let mut file = tempfile::tempfile()?;
         let total = (8 << 20) + 3;
         let calls = AtomicUsize::new(0);
-        receive(&mut file, &transfer, total, |range| {
+        receive(&mut file, &transfer, total, |source, range| {
+            assert_eq!(source, Source::Cos);
             let range = range.unwrap();
             calls.fetch_add(1, Ordering::Relaxed);
             let len = range.end - range.start;
@@ -261,8 +393,9 @@ mod tests {
         let transfer = Transfer::new();
         transfer.begin(1)?;
         let mut file = tempfile::tempfile()?;
-        receive(&mut file, &transfer, 5, |range| {
+        receive(&mut file, &transfer, 5, |source, range| {
             let (body, content_range) = if let Some(r) = range {
+                assert_eq!(source, Source::Origin);
                 assert_eq!(r, 3..5);
                 assert_eq!(transfer.status(1).unwrap().downloaded, 3);
                 ("de", Some("bytes 3-4/5".to_owned()))
@@ -292,7 +425,7 @@ mod tests {
         transfer.begin(8)?;
         let mut file = tempfile::tempfile()?;
         let total = 8 << 20;
-        receive(&mut file, &transfer, total, |range| {
+        receive(&mut file, &transfer, total, |_, range| {
             assert_eq!(range, Some(0..total / 4));
             Ok(Response {
                 body: repeat(1).take(total),
@@ -319,7 +452,7 @@ mod tests {
             transfer.begin(9)?;
             let mut out = tempfile::tempfile()?;
             assert!(
-                receive(&mut out, &transfer, 2, |_| {
+                receive(&mut out, &transfer, 2, |_, _| {
                     Ok(Response {
                         body: Cursor::new(data),
                         content_length: len,
@@ -345,7 +478,7 @@ mod tests {
         assert!(!transfer.cancel(4));
         let mut file = tempfile::tempfile()?;
         assert!(
-            receive(&mut file, &transfer, 3, |_| {
+            receive(&mut file, &transfer, 3, |_, _| {
                 assert!(transfer.cancel(5));
                 Ok(Response {
                     content_range: None,
@@ -359,6 +492,193 @@ mod tests {
         assert!(transfer.prepare().is_err());
         assert!(transfer.finish());
         assert!(transfer.status(5).is_none());
+        Ok(())
+    }
+
+    fn ok(body: &'static str) -> Response<Cursor<&'static str>> {
+        Response {
+            content_range: None,
+            content_length: None,
+            body: Cursor::new(body),
+        }
+    }
+
+    #[test]
+    fn ignored_resume_range_discards_partial_before_full_get() -> Result<()> {
+        let transfer = Transfer::new();
+        transfer.begin(4)?;
+        let mut file = tempfile::tempfile()?;
+        let calls = AtomicUsize::new(0);
+        download_verified(
+            &mut file,
+            &transfer,
+            5,
+            &hex::encode(Sha256::digest(b"abcde")),
+            |source, range| match calls.fetch_add(1, Ordering::Relaxed) {
+                0 => {
+                    assert_eq!((source, range), (Source::Cos, None));
+                    Ok(ok("bad"))
+                }
+                1 => {
+                    assert_eq!((source, range), (Source::Origin, Some(3..5)));
+                    Ok(ok("abcde"))
+                }
+                2 => {
+                    assert_eq!((source, range), (Source::Origin, None));
+                    assert_eq!(transfer.status(4).unwrap().downloaded, 0);
+                    Ok(ok("abcde"))
+                }
+                _ => panic!("unexpected GET"),
+            },
+        )?;
+        let p = serde_json::to_value(transfer.status(4))?;
+        assert_eq!(p["downloaded"], 5);
+        assert_eq!(p["retries"], 2);
+        assert_eq!(p["phase"], "verifying");
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_range_or_network_error_switches_to_other_source() -> Result<()> {
+        for invalid_header in [false, true] {
+            let transfer = Transfer::new();
+            transfer.begin(1)?;
+            let mut file = tempfile::tempfile()?;
+            receive(&mut file, &transfer, 8 << 20, |source, range| {
+                let range = range.unwrap();
+                let len = range.end - range.start;
+                if source == Source::Cos && !invalid_header {
+                    anyhow::bail!("offline");
+                }
+                Ok(Response {
+                    content_range: Some(format!(
+                        "bytes {}-{}/8388608",
+                        range.start + u64::from(source == Source::Cos),
+                        range.end - 1
+                    )),
+                    content_length: Some(len),
+                    body: repeat(1).take(len),
+                })
+            })?;
+            let p = transfer.status(1).unwrap();
+            assert_eq!(p.retries, 1);
+            assert_eq!(p.downloaded, 8 << 20);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn overlong_cos_body_restarts_on_origin() -> Result<()> {
+        let transfer = Transfer::new();
+        transfer.begin(1)?;
+        let mut file = tempfile::tempfile()?;
+        let calls = AtomicUsize::new(0);
+        download_verified(
+            &mut file,
+            &transfer,
+            3,
+            &hex::encode(Sha256::digest(b"abc")),
+            |source, range| {
+                assert_eq!(range, None);
+                let i = calls.fetch_add(1, Ordering::Relaxed);
+                assert_eq!(source, [Source::Cos, Source::Origin][i]);
+                Ok(ok(if i == 0 { "abcd" } else { "abc" }))
+            },
+        )?;
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+        assert_eq!(file.metadata()?.len(), 3);
+        Ok(())
+    }
+
+    #[test]
+    fn bad_hash_retries_clean_on_one_other_source_and_never_accepts_bad_bytes() -> Result<()> {
+        for repair in [false, true] {
+            let transfer = Transfer::new();
+            transfer.begin(6)?;
+            let mut file = tempfile::tempfile()?;
+            let calls = AtomicUsize::new(0);
+            let result = download_verified(
+                &mut file,
+                &transfer,
+                3,
+                &hex::encode(Sha256::digest(b"abc")),
+                |source, range| {
+                    assert_eq!(range, None);
+                    match calls.fetch_add(1, Ordering::Relaxed) {
+                        0 => {
+                            assert_eq!(source, Source::Cos);
+                            Ok(ok("bad"))
+                        }
+                        1 => {
+                            assert_eq!(source, Source::Origin);
+                            assert_eq!(transfer.status(6).unwrap().downloaded, 0);
+                            Ok(ok(if repair { "abc" } else { "xyz" }))
+                        }
+                        _ => panic!("unexpected GET"),
+                    }
+                },
+            );
+            assert_eq!(calls.load(Ordering::Relaxed), 2);
+            assert_eq!(result.is_ok(), repair);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn corrupt_mixed_data_recovers_without_guessing_which_source_was_bad() -> Result<()> {
+        for bad_prefix in [true, false] {
+            let transfer = Transfer::new();
+            transfer.begin(1)?;
+            let mut file = tempfile::tempfile()?;
+            let calls = AtomicUsize::new(0);
+            download_verified(
+                &mut file,
+                &transfer,
+                5,
+                &hex::encode(Sha256::digest(b"abcde")),
+                |source, range| match calls.fetch_add(1, Ordering::Relaxed) {
+                    0 => Ok(ok(if bad_prefix { "xx" } else { "ab" })),
+                    1 => {
+                        assert_eq!((source, range), (Source::Origin, Some(2..5)));
+                        Ok(Response {
+                            content_range: Some("bytes 2-4/5".into()),
+                            ..ok(if bad_prefix { "cde" } else { "xxx" })
+                        })
+                    }
+                    2 => {
+                        assert_eq!((source, range), (Source::Origin, None));
+                        Ok(ok(if bad_prefix { "abcde" } else { "abxxx" }))
+                    }
+                    3 => {
+                        assert_eq!((source, range), (Source::Cos, None));
+                        Ok(ok("abcde"))
+                    }
+                    _ => panic!("unexpected GET"),
+                },
+            )?;
+            assert_eq!(
+                calls.load(Ordering::Relaxed),
+                if bad_prefix { 3 } else { 4 }
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn range_rejected_on_only_reachable_mirror_uses_ordinary_get() -> Result<()> {
+        let transfer = Transfer::new();
+        transfer.begin(1)?;
+        let mut file = tempfile::tempfile()?;
+        receive(&mut file, &transfer, 8 << 20, |source, range| {
+            ensure!(source == Source::Origin, "offline");
+            ensure!(range.is_none(), "HTTP 416");
+            Ok(Response {
+                content_range: None,
+                content_length: None,
+                body: repeat(1).take(8 << 20),
+            })
+        })?;
+        assert_eq!(file.metadata()?.len(), 8 << 20);
         Ok(())
     }
 }

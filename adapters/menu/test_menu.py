@@ -54,6 +54,7 @@ def test_menu(vodka=VODKA):
         for rel in (menu, gpu.with_suffix(".rs"), gpu.parent / "host.rs"):
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(vodka / rel, root / rel)
+        shutil.copytree(vodka / menu.with_suffix(""), root / menu.with_suffix(""))
         shutil.copytree(vodka / gpu, root / gpu)
         inject("vodka", root)
         inject("vodka", root, True)
@@ -67,6 +68,7 @@ def test_menu(vodka=VODKA):
                    + section(source, "/// Logical grid shared", "pub(crate) fn accent_rgb")
                    + section(source, "fn tone(t: Tone)", "/// The pointer's fractional")
                    + section(source, "pub(crate) struct Picture", "/// How a back buffer"))
+        drawing += (HERE / "compositor_test.rs").read_text(encoding="utf-8")
         shutil.copytree(root / gpu, root / "overlay")
         (root / "overlay.rs").write_text(drawing + """
 pub(crate) fn show(panel: Panel) { *crate::LAST.lock().unwrap() = Some(panel); }

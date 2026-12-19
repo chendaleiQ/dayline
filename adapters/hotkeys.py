@@ -1,6 +1,10 @@
 """Use one Dayline F9 layout while retaining each core's own samples."""
 
+from pathlib import Path
+
 from .renderer.apply import once, section
+
+RENDERER = Path(__file__).parent / "renderer"
 
 
 def _session():
@@ -40,12 +44,7 @@ def _kovak(perf, ref):
     # its sampler, worker and presentation counters in place.
     begin = '    fn right(text: impl Into<String>, tone: Tone)'
     end = '    /// Formats 1–2 compact Reflex'
-    rows = section(ref, begin, '    /// What limits the frame rate')
-    for start, stop in [
-            ('            let limiter = super::super::advisor::latest();', '            if Size::of(self.toggles)'),
-            ('                // The simple panel stays small:', '                return Panel'),
-            ('            if let Some(d) = limiter {', "            // The card's last second,")]:
-        rows = rows.replace(section(rows, start, stop), '')
+    rows = ref + '\n' + (RENDERER / 'kovak_panel.rs').read_text(encoding='utf-8')
     if 'advisor' in rows:
         raise ValueError('Kovak has no VODKA advisor')
     if 'use super::super::unified::text_columns;' in perf:
@@ -106,7 +105,7 @@ def _larp(perf, ref):
     # Dayline supplies the shared Chinese names; standalone keeps its locale.
     names = section(ref, '    fn chinese_label(', '    // Keep the upstream Frame Warp')
     pools = section(ref, '    fn pool_name(', '    /// A row of a label')
-    progress = section(ref, '    fn pipeline_progress(', '    /// What limits the frame rate')
+    progress = ref[ref.index('    fn pipeline_progress('):]
     helpers = _session() + names + pools + progress + '''
     fn text_columns(value: &str) -> u16 {
         larp_core::i18n::display_width(value).min(usize::from(u16::MAX)) as u16
@@ -175,8 +174,10 @@ def apply(name, tree):
     # All callers latch the press before toggle(), including LARP's separate
     # present-time poll. Holding F9 through menu close cannot replay that edge.
     toggle = 'pub fn toggle() {'
+    visible = ('super::menu_shown()' if name == 'vodka' else
+               'super::SLOTS[super::Place::Middle as usize].shown.load(Ordering::Acquire)')
     source = once(source, toggle, toggle + '''
-    if super::SLOTS[super::Place::Middle as usize].shown.load(Ordering::Acquire) {
+    if ''' + visible + ''' {
         return;
     }''')
     if name == 'vodka':
@@ -190,7 +191,7 @@ def apply(name, tree):
         perf.write_text(source, encoding='utf-8')
         advise.write_text(text, encoding='utf-8')
         return
-    ref = (tree.parent / 'vodka-source/crates/larp-gpu/src/overlay/perf.rs').read_text(encoding='utf-8')
+    ref = (RENDERER / 'hud_rows.rs').read_text(encoding='utf-8')
     if name == 'kovak':
         painter = gpu / 'overlay.rs'
         code = _kovak_painter(painter.read_text(encoding='utf-8'))

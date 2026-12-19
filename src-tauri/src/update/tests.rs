@@ -184,3 +184,38 @@ fn real_portable_zip() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn index_prefers_origin_and_only_uses_a_verified_backup() -> Result<()> {
+    let (valid, key) = signed(json!({
+        "schema": 1, "product": "dayline",
+        "releases": [release("v0.1.10"), release("v0.1.2")]
+    }));
+    let invalid = String::from_utf8(valid.clone())?
+        .replace("v0.1.10", "v9.9.9")
+        .into_bytes();
+    let (raw, _) = signed_index(&key, |source| {
+        assert_eq!(source, Source::Origin);
+        Ok(valid.clone())
+    })?;
+    assert_eq!(raw, valid);
+
+    for offline in [false, true] {
+        let mut attempts = Vec::new();
+        let (raw, versions) = signed_index(&key, |source| {
+            attempts.push(source);
+            match source {
+                Source::Origin if offline => anyhow::bail!("offline"),
+                Source::Origin => Ok(invalid.clone()),
+                Source::Cos => Ok(valid.clone()),
+            }
+        })?;
+        assert_eq!(attempts, [Source::Origin, Source::Cos]);
+        assert_eq!(raw, valid);
+        assert_eq!(versions[1].tag, "v0.1.2");
+        assert_eq!(versions[1].asset(false).0, PORTABLE);
+        assert_eq!(versions[1].asset(true).0, SETUP);
+    }
+    assert!(signed_index(&key, |_| Ok(invalid.clone())).is_err());
+    Ok(())
+}

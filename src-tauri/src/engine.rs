@@ -423,6 +423,12 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
                 }
             }
         }
+        // VODKA 0.8.1 keys offline pipeline checks by console model.
+        if base == "vodka"
+            && let Some(console) = plan.args.get("--console")
+        {
+            cmd.arg("--console").arg(console);
+        }
         return Ok(Launch {
             cmd,
             log,

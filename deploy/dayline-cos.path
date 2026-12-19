@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy a new signed Dayline release to COS
+
+[Path]
+PathChanged=/srv/dayline-updates/index.json
+Unit=dayline-cos.service
+
+[Install]
+WantedBy=multi-user.target

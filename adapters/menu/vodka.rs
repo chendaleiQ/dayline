@@ -10,7 +10,7 @@ pub(super) fn bind(name: &str, key: Option<u8>) -> bool {
 }
 
 pub(super) fn valid(def: &larp_game::settings::Setting, value: Option<usize>) -> bool {
-    !def.at_launch() && !def.ini_only() && !super::super::hidden(def, super::super::index(value))
+    !def.at_launch() && !def.ini_only() && !super::super::dayline_hidden(def, value)
 }
 
 // Sensitivity is the stick-emulation setting in bindings.ini. The native

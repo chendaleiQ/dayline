@@ -31,6 +31,21 @@ const MAX_PACKAGE: u64 = 2 << 30;
 const PORTABLE: &str = "Dayline-Win64.zip";
 const SETUP: &str = "Dayline-Setup.exe";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    Cos,
+    Origin,
+}
+
+impl Source {
+    fn other(self) -> Self {
+        match self {
+            Self::Cos => Self::Origin,
+            Self::Origin => Self::Cos,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Envelope {
@@ -116,6 +131,20 @@ fn verify(bytes: &[u8], key: &[u8]) -> Result<Vec<Release>> {
         }
     }
     Ok(index.releases)
+}
+
+// The origin publishes the canonical index. Only fall back if it cannot
+// supply a valid signed envelope. Never merge releases from two snapshots.
+fn signed_index(
+    key: &[u8],
+    mut fetch: impl FnMut(Source) -> Result<Vec<u8>>,
+) -> Result<(Vec<u8>, Vec<Release>)> {
+    let mut load = |source| {
+        let bytes = fetch(source)?;
+        let releases = verify(&bytes, key)?;
+        Ok::<_, anyhow::Error>((bytes, releases))
+    };
+    load(Source::Origin).or_else(|_| load(Source::Cos))
 }
 
 fn copy_verified(input: impl Read, mut out: impl Write, size: u64, digest: &str) -> Result<()> {

@@ -1,0 +1,11 @@
+[Unit]
+Description=Recheck Dayline COS downloads after boot and daily
+
+[Timer]
+OnBootSec=3min
+OnCalendar=daily
+Persistent=yes
+Unit=dayline-cos.service
+
+[Install]
+WantedBy=timers.target
