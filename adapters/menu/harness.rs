@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+static MOUSE: Mutex<Option<u8>> = Mutex::new(None);
 static LAST: Mutex<Option<overlay::Panel>> = Mutex::new(None);
 const UP: u32 = 1;
 const DOWN: u32 = 2;
@@ -122,7 +123,11 @@ fn game_session() {
         assert!(pic.pixels.iter().any(|p| p != &pic.pixels[0]));
     }
     press(&mut s, RIGHT);
-    assert_eq!(panel().rows[3].spans[1].text, "高");
+    assert_eq!(panel().rows[2].spans[1].text, "高");
+    let preview = panel();
+    press(&mut s, NEXT_PAGE);
+    press(&mut s, PREV_PAGE);
+    assert_eq!(preview, panel());
     assert_eq!(s.opts[0].wanted, None);
     press(&mut s, BACK);
     assert!(s.menu.open);
@@ -142,11 +147,16 @@ fn game_session() {
             .flat_map(|r| &r.spans)
             .any(|v| v.text.contains("重启游戏后生效"))
     );
-    press(&mut s, NEXT_PAGE);
+    press(&mut s, DOWN);
+    assert_eq!(panel().rows[6].spans[0].text, "跳跃");
     for key in [b'G', 46] {
         press(&mut s, CONFIRM);
         assert!(unified::poll(&mut s, 0, CONFIRM, &[13]));
         assert!(unified::poll(&mut s, 0, 0, &[16]));
+        for reserved in (0x74..=0x79).chain([0xdb, 0xdd]) {
+            assert!(unified::poll(&mut s, 0, 0, &[16, reserved]));
+            assert_eq!(panel().rows[6].spans[1].text, "请按下新按键");
+        }
         assert!(unified::poll(&mut s, 0, 0, &[16, key]));
     }
     press(&mut s, CONFIRM);
@@ -157,8 +167,13 @@ fn game_session() {
         fs::read_to_string("changes.tsv").unwrap(),
         "sky\t2\nmode\t1\ncontrol.jump\tkey\tG\ncontrol.jump\tkey\t\n"
     );
-    press(&mut s, NEXT_PAGE);
-    assert_eq!(panel().rows[5].spans[1].text, "关");
+    press(&mut s, CONFIRM);
+    press(&mut s, 0);
+    *MOUSE.lock().unwrap() = Some(5);
+    press(&mut s, 0);
+    assert_eq!(panel().rows[6].spans[1].text, "Mouse4");
+    press(&mut s, UP);
+    assert_eq!(panel().rows[4].spans[1].text, "关");
     press(&mut s, BACK);
     assert!(!s.menu.open);
 
@@ -168,36 +183,72 @@ fn game_session() {
     s.menu.unified = None;
     s.menu.open = true;
     unified::show(&mut s);
-    let groups = ["显示", "画质", "镜头", "操作", "键位"];
-    for (i, count) in [5, 7, 3, 5, 7].into_iter().enumerate() {
-        let page = panel();
-        let tabs: Vec<_> = page.rows[0].spans.iter().skip(1).map(|s|s.text.as_str()).collect();
-        assert_eq!(tabs, groups);
-        assert!(page.rows[1].spans[0].text.starts_with(groups[i]));
-        assert_eq!(page.rows[3..10].iter().filter(|r| !r.spans.is_empty()).count(), count);
-        for (w, h) in [(640, 360), (960, 540), (1280, 720), (1920, 1080), (3840, 2160)] {
-            let pic = overlay::render(&page, w, h);
-            assert!(pic.width <= w && pic.height <= h);
-            assert!(pic.pixels.iter().any(|pixel| pixel != &pic.pixels[0]));
-            if w == 1920 && let Some(dir) = std::env::var_os("VODKA_TEST_PICTURES") {
-                let name = format!("{}-{i}.ppm", std::env::var("LARP_OVERLAY_THEME").unwrap());
-                let mut data = format!("P6\n{} {}\n255\n", pic.width, pic.height).into_bytes();
-                data.extend_from_slice(pic.pixels.as_flattened());
-                fs::write(std::path::Path::new(&dir).join(name), data).unwrap();
+    let records = fs::read_to_string("quick.tsv").unwrap();
+    let items: Vec<_> = records.lines().map(|r| {
+        let mut cols = r.split('\t').skip(1);
+        (cols.next().unwrap(), cols.next().unwrap())
+    }).collect();
+    assert_eq!(items.len(), 28);
+    let first = panel();
+    let mut groups = Vec::new();
+    for (i, &(group, label)) in items.iter().enumerate() {
+        let view = panel();
+        assert_eq!(view.rows[0].spans.len(), 1);
+        assert_eq!(view.rows[0].spans[0].text, format!("游戏设置  ·  {} / 28", i + 1));
+        assert!(!view.rows.iter().filter(|r| r.band == overlay::Band::Hints).flat_map(|r| &r.spans)
+            .any(|s| s.text.contains("Tab") || s.text.contains("翻页") || s.text.contains("LB / RB")));
+        let mut selected = Vec::new();
+        let mut heading = "";
+        let mut visible = 0;
+        for (n, row) in view.rows.iter().enumerate() {
+            match row.band {
+                overlay::Band::Plain if row.spans.first().is_some_and(|v| v.tone == overlay::Tone::Value) => {
+                    heading = &row.spans[0].text;
+                    assert!(matches!(view.rows[n + 1].band, overlay::Band::Setting { .. }));
+                }
+                overlay::Band::Setting { selected: focus, .. } => {
+                    assert!(!heading.is_empty());
+                    visible += 1;
+                    if focus { selected.push((heading, row.spans[0].text.as_str())); }
+                }
+                _ => {}
             }
         }
-        if groups[i] == "键位" {
-            assert_eq!(page.rows[3].spans[1].text, "Mouse1");
-            assert_eq!(page.rows[4].spans[1].text, "Mouse2");
+        assert_eq!(visible, 8);
+        assert_eq!(selected, [(group, label)]);
+        if groups.last().copied() != Some(group) || i == items.len() - 1 {
+            if groups.last().copied() != Some(group) { groups.push(group); }
+            for (w, h) in [(640, 360), (960, 540), (1280, 720), (1920, 1080), (3840, 2160)] {
+                let pic = overlay::render(&view, w, h);
+                assert!(pic.width <= w && pic.height <= h);
+                assert!(pic.pixels.iter().any(|pixel| pixel != &pic.pixels[0]));
+                if w == 1920 && let Some(dir) = std::env::var_os("VODKA_TEST_PICTURES") {
+                    let name = format!("{}-{i}.ppm", std::env::var("LARP_OVERLAY_THEME").unwrap());
+                    let mut data = format!("P6\n{} {}\n255\n", pic.width, pic.height).into_bytes();
+                    data.extend_from_slice(pic.pixels.as_flattened());
+                    fs::write(std::path::Path::new(&dir).join(name), data).unwrap();
+                }
+            }
+        }
+        if i + 1 == items.len() {
+            assert_eq!(view.rows[2].spans[1].text, "Mouse1");
+            assert_eq!(view.rows[3].spans[1].text, "Mouse2");
             let mut views = std::collections::HashSet::new();
             for button in 1..=5 {
                 let mut example = panel();
-                example.rows[3].spans[1].text = format!("Mouse{button}, G");
+                example.rows[2].spans[1].text = format!("Mouse{button}, G");
                 assert!(views.insert(overlay::render(&example, 1280, 720).pixels));
             }
-            for _ in 0..7 { press(&mut s, DOWN); }
-            assert!(panel().rows[1].spans[1].text.contains("8 / 8"));
         }
-        press(&mut s, NEXT_PAGE);
+        press(&mut s, DOWN);
     }
+    assert_eq!(groups, ["显示", "画质", "镜头", "操作", "键位"]);
+    assert_eq!(panel(), first);
+    for (_, label) in items.iter().rev() {
+        press(&mut s, UP);
+        let view = panel();
+        let focus = view.rows.iter().find(|r| matches!(r.band, overlay::Band::Setting { selected: true, .. })).unwrap();
+        assert_eq!(&focus.spans[0].text, label);
+    }
+    assert_eq!(panel(), first);
 }

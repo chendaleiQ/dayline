@@ -7,22 +7,17 @@ use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub(crate) struct Menu {
-    pub(super) groups: Vec<Group>,
-    pub(super) page: usize,
+    pub(super) items: Vec<Item>,
+    pub(super) focus: usize,
     pub(super) preview: Option<usize>,
     pub(super) capture: Option<Capture>,
     pub(super) note: String,
     output: PathBuf,
 }
 
-pub(super) struct Group {
-    pub(super) name: String,
-    pub(super) items: Vec<Item>,
-    pub(super) focus: usize,
-}
-
 pub(super) struct Item {
     pub(super) id: String,
+    pub(super) group: String,
     pub(super) label: String,
     pub(super) description: String,
     pub(super) current: usize,
@@ -38,8 +33,6 @@ pub(super) struct Capture {
 }
 
 pub(super) enum Action {
-    Previous,
-    Next,
     Up,
     Down,
     Left,
@@ -73,10 +66,11 @@ impl Capture {
             return None;
         }
         self.ignored.retain(|k| keys.contains(k));
-        let mut fresh = keys
-            .iter()
-            .copied()
-            .filter(|k| !matches!(*k, 0 | 0x0e | 0x0f | 0x79 | 0xff) && !self.ignored.contains(k));
+        // Leave F5-F10 and the sensitivity brackets to native hotkeys.
+        let mut fresh = keys.iter().copied().filter(|k| {
+            !matches!(*k, 0 | 0x0e | 0x0f | 0x74..=0x79 | 0xdb | 0xdd | 0xff)
+                && !self.ignored.contains(k)
+        });
         mouse
             .or_else(|| fresh.clone().find(|k| !matches!(*k, 0x10..=0x12 | 0xa0..=0xa5)))
             .or_else(|| fresh.next())
@@ -186,8 +180,9 @@ impl Menu {
             }
             let available =
                 available == "1" && (binding || values.is_empty() || values.iter().any(|v| v != "!"));
-            let item = Item {
+            menu.items.push(Item {
                 id: id.into(),
+                group: section.into(),
                 label: label.into(),
                 description: descriptions.get(id).copied().unwrap_or_default().into(),
                 current,
@@ -195,26 +190,16 @@ impl Menu {
                 native: key.into(),
                 values,
                 available,
-            };
-            if let Some(group) = menu.groups.iter_mut().find(|g| g.name == section) {
-                group.items.push(item);
-            } else {
-                menu.groups.push(Group {
-                    name: section.into(),
-                    items: vec![item],
-                    focus: 0,
-                });
-            }
+            });
         }
-        if menu.groups.is_empty() {
+        if menu.items.is_empty() {
             return Err(invalid());
         }
         Ok(menu)
     }
 
     pub(super) fn active(&self) -> &Item {
-        let g = &self.groups[self.page];
-        &g.items[g.focus]
+        &self.items[self.focus]
     }
 
     pub(super) fn append(&self, value: &str) -> io::Result<()> {
@@ -227,8 +212,7 @@ impl Menu {
     }
 
     pub(super) fn finish(&mut self, index: usize, binding: Option<String>, note: &str) {
-        let g = &mut self.groups[self.page];
-        let item = &mut g.items[g.focus];
+        let item = &mut self.items[self.focus];
         if let Some(key) = binding {
             item.labels[index] = key;
         }
@@ -246,7 +230,7 @@ impl Menu {
     pub(super) fn act(&mut self, action: Action) -> Effect {
         use Action::*;
         self.note.clear();
-        if self.groups.is_empty() {
+        if self.items.is_empty() {
             return if matches!(action, Back) {
                 Effect::Close
             } else {
@@ -259,16 +243,10 @@ impl Menu {
                     return Effect::Close;
                 }
             }
-            Previous | Next => {
-                self.preview = None;
-                let n = self.groups.len();
-                self.page = (self.page + if matches!(action, Next) { 1 } else { n - 1 }) % n;
-            }
             Up | Down => {
                 self.preview = None;
-                let g = &mut self.groups[self.page];
-                let n = g.items.len();
-                g.focus = (g.focus + if matches!(action, Down) { 1 } else { n - 1 }) % n;
+                let n = self.items.len();
+                self.focus = (self.focus + if matches!(action, Down) { 1 } else { n - 1 }) % n;
             }
             _ if !self.active().available => self.note = "当前核心不支持此项".into(),
             Confirm if self.active().binding().is_some() => {

@@ -63,13 +63,13 @@ pub(crate) fn render(panel: &Panel, w: u32, h: u32) -> Picture {
         shutil.copytree(base / "unified", root / "unified")
         (root / "unified/host.rs").write_text("""
 pub fn valid(_: &crate::settings::Setting, _: Option<usize>) -> bool { true }
-pub fn mouse_button() -> Option<u8> { None }
+pub fn mouse_button() -> Option<u8> { crate::MOUSE.lock().unwrap().take() }
 pub fn listen(_: bool) {}
 pub fn normalize(v: u8) -> u8 { v }
 pub fn bind(name: &str, _: Option<u8>) -> bool { name == "jump" }
 """, encoding="utf-8")
         shutil.copyfile(HERE / "harness.rs", root / "harness.rs")
-        # Render every real label and all tabs in both themes, in addition
+        # Render every real label and all groups in both themes, in addition
         # to the synthetic fixture covering keyboard actions and live apply.
         catalog = {row["id"]: row for row in json.loads((HERE.parents[1] / "catalog.json").read_text())}
         pages = json.loads((HERE.parent / "quick-menu.json").read_text())

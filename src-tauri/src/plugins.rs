@@ -34,6 +34,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
     let garage = root.join("plugins/garage");
     let has_kr = kr.join("Kerosene.asi").is_file() && kr.join("ViceHook.dll").is_file();
     let has_vice = vice.join("ViceMenu.asi").is_file() && vice.join("ViceHook.dll").is_file();
+    let has_lua = vice.join("ViceLua.asi").is_file();
     let mut out = vec![
         Plugin {
             id: "kerosene".into(),
@@ -56,7 +57,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
         Plugin {
             id: "vicemenu".into(),
             name: "ViceMenu".into(),
-            version: "0.15.0".into(),
+            version: "0.18.0".into(),
             description: "故事模式修改器，支持 Lua 扩展。手柄按 RB + 十字键右打开菜单。".into(),
             compatible: has_vice,
             enabled: false,
@@ -67,7 +68,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
             name: "Garage · 私人车库".into(),
             version: "1.2.0".into(),
             description: "在 ViceMenu 的 Lua 模组里保存和召回车辆，保留车漆、轮圈与改装件。".into(),
-            compatible: has_vice && garage.join("scripts/garage/main.lua").is_file(),
+            compatible: has_vice && has_lua && garage.join("scripts/garage/main.lua").is_file(),
             enabled: false,
             dir: garage,
         },
@@ -119,6 +120,45 @@ pub fn import(home: &Path, path: &Path) -> Result<()> {
 
 /// Rebuild the search directory for each session. Do not delete users' source
 /// folders. Keep runtime-created settings separately for each core and plugin.
+fn selected_plugins(root: &Path, home: &Path, config: &Config) -> Result<Vec<Plugin>> {
+    if !config.mods {
+        return Ok(Vec::new());
+    }
+    Ok(list(root, home)?
+        .into_iter()
+        .filter(|plugin| {
+            config
+                .plugins
+                .get(&plugin.id)
+                .copied()
+                .unwrap_or(plugin.enabled)
+        })
+        .collect())
+}
+
+// Predict the launch flags without activating a plugin or moving its files.
+pub(crate) fn cache_profile(root: &Path, home: &Path, config: &Config) -> Result<&'static str> {
+    let mut mode = "off";
+    for plugin in selected_plugins(root, home, config)? {
+        if !plugin.compatible || plugin.id == "garage" {
+            continue;
+        }
+        for entry in fs::read_dir(&plugin.dir)? {
+            let path = entry?.path();
+            if native(&path) && plain(&path)?.is_file() {
+                if path
+                    .file_name()
+                    .is_some_and(|n| n.eq_ignore_ascii_case("Kerosene.asi"))
+                {
+                    return Ok("kr");
+                }
+                mode = "on";
+            }
+        }
+    }
+    Ok(mode)
+}
+
 pub fn activate(
     root: &Path,
     home: &Path,
@@ -132,16 +172,7 @@ pub fn activate(
     let mut names = BTreeSet::new();
     let mut trainer = "none";
     let mut garage = false;
-    for plugin in list(root, home)? {
-        if !config.mods
-            || !config
-                .plugins
-                .get(&plugin.id)
-                .copied()
-                .unwrap_or(plugin.enabled)
-        {
-            continue;
-        }
+    for plugin in selected_plugins(root, home, config)? {
         if !plugin.compatible {
             paused.push(plugin.name);
             continue;

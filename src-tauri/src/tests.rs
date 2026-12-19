@@ -234,6 +234,7 @@ fn mod_loading_unloads_hosts_and_protects_users_files() -> Result<()> {
         "chaos/ChaosAddon.asi",
         "vicemenu/ViceHook.dll",
         "vicemenu/ViceMenu.asi",
+        "vicemenu/ViceLua.asi",
         "garage/scripts/garage/main.lua",
     ] {
         let path = h.root.join("plugins").join(filename);
@@ -511,6 +512,10 @@ fn packaged_engines_and_plugin_combinations() -> Result<()> {
                     28
                 );
                 engine::exe_hash(&core.instance(&h.home).join("active/ViceHook.dll"))?;
+                assert_eq!(
+                    core.instance(&h.home).join("active/ViceLua.asi").is_file(),
+                    trainer == "vicemenu"
+                );
                 c.mods = false;
                 engine::prepare(&h, &c)?;
                 assert_eq!(
@@ -706,17 +711,94 @@ esac
     };
     drain(&mut s)?;
     let status = serde_json::to_value(s.status())?;
+    assert_eq!(status["precompile"]["stage"], "预编译结束，有未完成项目");
     let lines = status["precompile"]["results"].as_array().unwrap();
     assert_eq!(lines.len(), 3);
-    for (line, text) in lines
-        .iter()
-        .zip(["暂无历史管线", "新编译 4，复用 6", "历史管线未完成"])
-    {
+    for (line, text) in lines.iter().zip([
+        "暂无历史管线",
+        "新建 4，复用 6",
+        "着色器 5/5，历史管线未完成",
+    ]) {
         assert!(line.as_str().unwrap().contains(text), "{line}");
     }
     assert_eq!(fs::read_to_string(&sentinel)?.lines().count(), 6);
     assert_eq!(s.config.core, "larp");
     assert_eq!(Config::load(&s.host.home)?.core, "larp");
+
+    // Reuse the same executable for each run. Warnings and source names
+    // belong to a single core, not the whole queue or subsequent runs.
+    let run = |s: &mut Session, all: bool, shaders: &str, pipelines: &str| -> Result<_> {
+        for core in s.host.cores() {
+            let output = if all && core.id != "larp" {
+                "DAYLINE_NO_HISTORY"
+            } else {
+                pipelines
+            };
+            fs::write(
+                &core.path,
+                format!(
+                    "#!/bin/sh\ncase \"$1\" in\nprepare-shaders) echo '{shaders}' ;;\ndayline-pipelines) echo '{output}' ;;\nesac\n"
+                ),
+            )?;
+        }
+        s.start_precompile(all)?;
+        drain(s)?;
+        let status = serde_json::to_value(s.status())?;
+        Ok(status["precompile"].clone())
+    };
+    let prepared = "prepared 5/5 shaders (0 skipped, 0 unreadable inputs)";
+    let drained = "DAYLINE_DRAINED 10 4 2 4 0";
+    let partial = "预编译结束，有未完成项目";
+    let seeded = format!("DAYLINE_SEED vodka\n{drained}");
+    let task = run(&mut s, true, prepared, &seeded)?;
+    assert_eq!(task["stage"], "部分核心暂无管线记录");
+    assert!(
+        task["results"][1]
+            .as_str()
+            .unwrap()
+            .contains("采用本机 VODKA 记录")
+    );
+    assert!(!task["results"][2].as_str().unwrap().contains("采用本机"));
+    let task = run(&mut s, true, prepared, "DAYLINE_NO_HISTORY")?;
+    assert_eq!(task["stage"], "仅完成着色器预编译");
+    let task = run(
+        &mut s,
+        false,
+        prepared,
+        &format!("DAYLINE_CACHE_WARN\n{drained}"),
+    )?;
+    assert_eq!(task["stage"], partial);
+    assert!(
+        task["results"][0]
+            .as_str()
+            .unwrap()
+            .contains("缓存未完整保存")
+    );
+    for shaders in [
+        "prepared 4/5 shaders (1 skipped)",
+        "prepared 5/5 shaders (0 skipped, 1 unreadable inputs)",
+        "Shader preparation: 1 pipeline checks deferred after an interrupted run.\nprepared 5/5 shaders",
+        "Shader preparation: 1 mesh pipeline checks unsupported on this device.\nprepared 5/5 shaders",
+        "Shader preparation: 1 pipeline checks failed.\nprepared 5/5 shaders",
+    ] {
+        assert_eq!(
+            run(&mut s, false, shaders, drained)?["stage"],
+            partial,
+            "{shaders}"
+        );
+    }
+    for output in ["DAYLINE_DRAINED 10 4 2 3 0", "DAYLINE_DRAINED 10 4 2 4 1"] {
+        assert_eq!(
+            run(&mut s, false, prepared, output)?["stage"],
+            partial,
+            "{output}"
+        );
+    }
+    assert_eq!(
+        run(&mut s, false, prepared, drained)?["stage"],
+        "本机已知管线预编译完成"
+    );
+
     fs::write(s.host.core(&cfg)?.path, "#!/bin/sh\nexec sleep 20\n")?;
     let first = serde_json::to_value(s.start_precompile(false)?)?;
     assert_eq!(first["precompile"]["total"], 1);
@@ -831,5 +913,128 @@ fn different_histories_require_explicit_choice_and_exclusive_access() -> Result<
         external.data(&h.home)
     );
     assert!(crate::saves::source(&h, &external, "larp", true).is_err());
+    Ok(())
+}
+
+#[test]
+fn preparation_identifies_live_mod_flags_without_loading_plugins() -> Result<()> {
+    for mode in ["off", "kr", "on"] {
+        let temp = tempfile::tempdir()?;
+        let h = host(temp.path(), false)?;
+        let mut c = config(temp.path())?;
+        c.theme = "light".into();
+        c.mods = mode != "off";
+        c.plugins.insert("kerosene".into(), mode == "kr");
+        c.plugins.insert("vicemenu".into(), mode == "on");
+        for file in [
+            "kerosene/larp/Kerosene.asi",
+            "kerosene/larp/ViceHook.dll",
+            "vicemenu/ViceHook.dll",
+            "vicemenu/ViceMenu.asi",
+            "vicemenu/ViceLua.asi",
+        ] {
+            let path = h.root.join("plugins").join(file);
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::write(path, file)?;
+        }
+        for core in h.cores() {
+            c.core.clone_from(&core.id);
+            let offline = engine::command(&h, &c, Some(engine::Preparation::Pipelines))?.cmd;
+            let prefix = if core.id == "kovak" { "KOVAK" } else { "LARP" };
+            assert!(!core.instance(&h.home).join("active").exists());
+            assert_eq!(env(&offline, "UNIFIED_PSO_MODS").as_deref(), Some(mode));
+            assert!(env(&offline, &format!("{prefix}_MODS_DIR")).is_none());
+            assert_eq!(
+                env(&offline, &format!("{prefix}_NO_MODS")).as_deref(),
+                Some("1")
+            );
+            let live = engine::prepare(&h, &c)?.cmd;
+            assert_eq!(
+                env(&live, &format!("{prefix}_MODS_DIR")),
+                env(&offline, "UNIFIED_PSO_MODS_DIR")
+            );
+            assert_eq!(
+                env(&live, &format!("{prefix}_NO_MODS")).is_some(),
+                mode == "off"
+            );
+            assert_eq!(
+                env(&live, &format!("{prefix}_TRAINER")).is_some(),
+                mode == "kr"
+            );
+            assert_eq!(
+                env(&live, "LARP_OVERLAY_THEME"),
+                env(&offline, "LARP_OVERLAY_THEME")
+            );
+            assert!(env(&live, "UNIFIED_PSO_MODS").is_none());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn only_offline_pipeline_pass_borrows_local_recipes() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let h = host(tmp.path(), false)?;
+    let mut c = config(tmp.path())?;
+    let source = h.core(&c)?.instance(&h.home).join("cache/pipelines");
+    fs::create_dir_all(&source)?;
+    for (file, data) in [
+        ("created-pipelines.bin", b"VICPSOS1"),
+        ("created-shaders.bin", b"VICPSHD1"),
+    ] {
+        fs::write(
+            source.join(file),
+            [data.as_slice(), &[1, 0, 0, 0, 9]].concat(),
+        )?;
+    }
+    c.core = "larp".into();
+    let replay = engine::command(&h, &c, Some(engine::Preparation::Pipelines))?.cmd;
+    assert_eq!(
+        env(&replay, "UNIFIED_PSO_SEED_NAME").as_deref(),
+        Some("vodka")
+    );
+    assert_eq!(
+        PathBuf::from(env(&replay, "UNIFIED_PSO_SEED").unwrap()),
+        source
+    );
+    assert_eq!(
+        PathBuf::from(env(&replay, "LARP_CACHE_DIR").unwrap()),
+        h.core(&c)?.instance(&h.home).join("cache")
+    );
+    for pass in [None, Some(engine::Preparation::Shaders)] {
+        let cmd = engine::command(&h, &c, pass)?.cmd;
+        assert!(env(&cmd, "UNIFIED_PSO_SEED").is_none());
+    }
+    Ok(())
+}
+
+#[test]
+fn legacy_shortcuts_keep_usable_secondary_keys_across_profiles() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let mut c = config(tmp.path())?;
+    let profile = c.profiles.get_mut("默认").unwrap();
+    profile.insert("control.jump".into(), "F9, J".into());
+    profile.insert("control.aim_key".into(), "0xDb".into());
+    c.profiles.insert("二".into(), c.values().clone());
+    model::store(&tmp.path().join("config.json"), &c)?;
+    let mut fixed = Config::load(tmp.path())?;
+    for profile in fixed.profiles.values() {
+        assert_eq!(profile["control.jump"], "J");
+        assert_eq!(
+            profile["control.aim_key"],
+            model::catalog()
+                .iter()
+                .find(|item| item.id == "control.aim_key")
+                .unwrap()
+                .default
+        );
+    }
+    for key in [
+        "F5", "f6", "F7", "0x77", "0x78", "F9", "F10", "0xDB", "0xdd",
+    ] {
+        assert!(
+            model::apply_record(&mut fixed, "larp", &format!("control.jump\tkey\t{key}")).is_err()
+        );
+    }
     Ok(())
 }

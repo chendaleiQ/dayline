@@ -7,12 +7,12 @@ mkdir -p build
 fresh=$(mktemp -d "$PWD/build/refresh.XXXXXXXX")
 trap 'rm -rf "$fresh"' EXIT
 status=0
-python3 scripts/upstream.py --json "$fresh/report.json" --check || status=$?
+python3 scripts/upstream.py --json "$fresh/report.json" --garage-archives "$fresh/garage" --check || status=$?
 test -s "$fresh/report.json"
 mv "$fresh/report.json" build/upstream.json
 if [ "$status" -gt 2 ]; then exit "$status"; fi
 blocked=0
-python3 scripts/sync_sources.py --report build/upstream.json --output build/update.patch || blocked=$?
+python3 scripts/sync_sources.py --report build/upstream.json --garage-archives "$fresh/garage" --output build/update.patch || blocked=$?
 if [ "$blocked" -eq 1 ]; then exit 1; fi
 if [ -s build/update.patch ]; then git apply --check build/update.patch; fi
 python3 - <<'PY'

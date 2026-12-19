@@ -11,7 +11,6 @@ use std::{
     path::Path,
 };
 
-mod mirrors;
 mod package;
 mod transfer;
 #[cfg(windows)]

@@ -140,7 +140,9 @@ ABOUT = {
     'left_stick_curve': '调整左摇杆轻微移动时的响应。', 'right_stick_curve': '调整右摇杆轻微移动时的响应。',
     'weather_fix': '尝试修复天气长时间不变化的问题。', 'perf_overlay': '选择游戏启动时显示的性能面板。游戏中可按 F9 切换。',
     'controls': '自动模式下，键鼠和手柄都可以使用。', 'sensitivity': '按各核心的基础灵敏度等比例调节鼠标转向速度。',
-    'prompts': '选择游戏内显示的按键图标。', 'language': '只更改核心的性能面板等界面语言。启动器和 F10 菜单始终使用简体中文，游戏字幕单独设置。',
+    'prompts': '选择游戏内显示的按键图标。', 'language': '核心提示语言不影响游戏字幕。启动器和 F10 菜单始终使用简体中文。',
+    'perf_alerts': '自动模式仅在显存、内存或着色器编译影响帧率时提醒。可在这里关闭提醒。',
+    'hide_pipeline_banner': '只隐藏游戏顶部的管线进度，不影响编译或缓存。',
     'first_person_fov': '调节第一人称水平视野角度。部分核心可以单独设置载具视野。',
     'fov_first_vehicle': '调节驾驶时的第一人称水平视野，适用于游戏版本 1.0.2.1。',
     'fov_third_on_foot': '调节步行时的第三人称水平视野，适用于游戏版本 1.0.2.1。',
@@ -469,7 +471,12 @@ def catalog():
     bindings(model, tr)
     kovak(model, data)
     attach(model['ds_input'], 'larp', 'env', 'LARP_DS_SDL', {'default':'default','sdl':'1','native':'0'})
-    for key in ('frame_rate', 'sensitivity', 'panel_opacity', 'haptics_gain'):
+    # Dayline owns the F9 painter. Do not expose a second set of style
+    # controls or allow a legacy profile to change one engine's layout.
+    for key in ('panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail'):
+        del model[key]
+    attach(model['hide_pipeline_banner'], 'larp', 'env', 'UNIFIED_HIDE_PIPELINE_BANNER', SWITCH)
+    for key in ('frame_rate', 'sensitivity', 'haptics_gain'):
         choices = model[key]['choices']
         choices[1:] = sorted(choices[1:], key=lambda c: float(c['value']))
     sizes = model['resolution']['choices']

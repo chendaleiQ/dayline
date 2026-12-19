@@ -393,6 +393,15 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
             cmd.env(format!("{prefix}_{key}"), path);
         }
     }
+    let theme = if config.theme == "light" {
+        "paper"
+    } else {
+        "ember"
+    };
+    cmd.env("LARP_OVERLAY_THEME", theme);
+    if base == "kovak" {
+        cmd.env("KOVAK_OVERLAY_THEME", theme);
+    }
     if let Some(pass) = offline {
         cmd.env(format!("{prefix}_NO_MODS"), "1");
         match pass {
@@ -402,7 +411,16 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
                     .args(["--prepare-mode", "full"]);
             }
             Preparation::Pipelines => {
-                cmd.arg("dayline-pipelines");
+                cmd.arg("dayline-pipelines")
+                    .env("UNIFIED_PSO_MODS_DIR", instance.join("active"))
+                    .env(
+                        "UNIFIED_PSO_MODS",
+                        plugins::cache_profile(&host.root, &host.home, config)?,
+                    );
+                if let Some((dir, name)) = crate::history::select(host, &core) {
+                    cmd.env("UNIFIED_PSO_SEED", dir)
+                        .env("UNIFIED_PSO_SEED_NAME", name);
+                }
             }
         }
         return Ok(Launch {
@@ -428,14 +446,6 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
         .env("VODKA_KEROSENE_LANGUAGE", "zh-CN")
         .env("VODKA_LANGUAGE_EXPLICIT", "1")
         .env("VODKA_OVERLAY_LANGUAGE", "zh-CN")
-        .env(
-            "LARP_OVERLAY_THEME",
-            if config.theme == "light" {
-                "paper"
-            } else {
-                "ember"
-            },
-        )
         .env("UNIFIED_MENU_FILE", &menu);
     for (key, path) in [
         ("MODS_DIR", &active),
@@ -449,16 +459,6 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
         ),
     ] {
         cmd.env(format!("{prefix}_{key}"), path);
-    }
-    if base == "kovak" {
-        cmd.env(
-            "KOVAK_OVERLAY_THEME",
-            if config.theme == "light" {
-                "paper"
-            } else {
-                "ember"
-            },
-        );
     }
     if base == "larp" && config.values().get("ds_input").is_some_and(|v| v == "sdl") {
         ensure!(bin.join("sdl/SDL3.dll").is_file(), "缺少 SDL3 运行库");

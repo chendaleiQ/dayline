@@ -183,7 +183,8 @@ test('首次选好目录就可选预编译或直接开始，导入的本地核�
   const v = fixture()
   v.tab = 'home'
   const html = render(v)
-  assert.match(html, /默认进游戏时编译/)
+  assert.match(html, /依次处理三个核心/)
+  assert.match(html, /管线只按本机记录预编译，新场景仍可能补编/)
   for (const action of ['play', 'precompile', 'precompile-all']) {
     assert.match(html, new RegExp(`data-action="${action}"(?![^>]*disabled)`))
   }
@@ -230,10 +231,23 @@ test('按当前核心和阶段显示实际进度，未知总量时不估算，�
   Object.assign(task, {active:false, stopping:false, stage:'已取消', results:['LARP <失败>']})
   const end = render(v)
   assert.match(end, /已取消/)
-  assert.match(end, /已保存的缓存可复用/)
+  assert.doesNotMatch(end, /已保存的缓存可复用/)
   assert.match(end, /LARP &lt;失败&gt;/)
   assert.doesNotMatch(end, /<progress|cancel-precompile|data-action="play"[^>]*disabled/)
   assert.equal(autoUpdateTarget(v.update, true, sessionLocked(v.status)), 'v0.1.10')
+})
+
+test('预编译结束按各核心的真实结果显示记录来源和缓存警告', () => {
+  const v = compilingFixture()
+  Object.assign(v.status.precompile, {
+    active:false, stage:'预编译结束，有未完成项目',
+    results:['VODKA · 暂无历史管线', 'LARP · 采用本机 VODKA 记录，缓存未完整保存'],
+  })
+  const html = render(v)
+  assert.match(html, /预编译结束，有未完成项目/)
+  assert.match(html, /VODKA · 暂无历史管线/)
+  assert.match(html, /LARP · 采用本机 VODKA 记录，缓存未完整保存/)
+  assert.doesNotMatch(html, /缓存可复用|预编译完成/)
 })
 
 test('预编译时仍可查看日志，禁止启动、改设置、导入、备份和自动或手动安装更新', () => {
@@ -336,8 +350,11 @@ test('取消选择、重复选择当前方案和同名重命名都不改变设�
   assert.deepEqual(c, before)
 })
 
-test('F10 is reserved and a single-key adapter preserves a multi-key profile', () => {
-  assert.equal(keyName('F10', 'F10'), undefined)
+test('shared shortcuts are reserved and a single-key adapter preserves a multi-key profile', () => {
+  for (const key of ['F5','F6','F7','F8','F9','F10','BracketLeft','BracketRight']) {
+    assert.equal(keyName(key, key), undefined)
+  }
+  assert.equal(keyName('F3', 'F3'), 'F3')
   const view = fixture()
   view.tab = 'keyboard'
   view.boot.config.core = 'larp'
@@ -404,29 +421,6 @@ test('更新入口显示构建版本，回滚列表只展示旧版本，运行�
   assert.match(installing, /<main inert>/)
   assert.match(installing, /正在检查更新清单 · Dayline v0\.1\.8/)
   assert.doesNotMatch(installing, /正在安装 Dayline/)
-})
-
-test('更新页仅说明多线路策略，测速可取消，切换后显示实际下载线路', () => {
-  const v = updateFixture()
-  const page = render(v)
-  assert.match(page, /下载线路 · 自动选择/)
-  assert.match(page, /有多条线路时.*自动测速.*自动换线/)
-  assert.doesNotMatch(page, /Cloudflare R2|腾讯云/)
-  v.update.installing = 'v0.1.10'
-  const p = v.update.progress = { phase: 'probing', source: null, downloaded: 0, total: 0, retries: 0 }
-  const probing = render(v)
-  assert.match(probing, /正在测速 · Dayline/)
-  assert.match(probing, /自动选择最快的线路/)
-  assert.match(probing, /data-action="cancel-update"/)
-  assert.doesNotMatch(probing, /当前线路|Cloudflare R2/)
-  p.phase = 'downloading'
-  p.source = 'r2'
-  assert.match(render(v), /当前线路 · Cloudflare R2/)
-  p.source = 'tencent'
-  p.total = 4194304
-  const fallback = render(v)
-  assert.match(fallback, /当前线路 · 腾讯云/)
-  assert.doesNotMatch(fallback, /Cloudflare R2|正在测速/)
 })
 
 test('更新按实际字节显示进度和速度，校验、交接与取消期间不再允许取消', () => {

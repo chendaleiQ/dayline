@@ -69,9 +69,13 @@ test('LARP 支持 45 个常规键位和 5 个附加键，不冒用其他核心�
 })
 
 test('统一菜单不提供已移除的样式设置，帧率和分辨率按数值排列', () => {
-  for (const id of ['style', 'text', 'see', 'panel_shown', 'skip_intro', 'picture_mode']) {
+  for (const id of ['style', 'text', 'see', 'panel_shown', 'skip_intro', 'picture_mode', 'panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail']) {
     assert.ok(!index[id], id)
   }
+  for (const core of cores) {
+    for (const key of ['perf_overlay', 'panel_scale', 'hide_pipeline_banner']) assert.ok(index[key][core])
+  }
+  assert.doesNotMatch(index.perf_alerts.description, /F11/)
   assert.match(index.language.description, /启动器和 F10 菜单始终使用简体中文/)
   const rates = index.frame_rate.choices.slice(1).map(c => Number(c.value))
   assert.deepEqual(rates, [...rates].sort((a, b) => a - b))
@@ -79,7 +83,7 @@ test('统一菜单不提供已移除的样式设置，帧率和分辨率按数�
   assert.deepEqual(sizes, [...sizes].sort(([w, h], [w2, h2]) => w2 - w || h2 - h))
 })
 
-test('F10 shows only shared everyday actions on five fixed tabs', () => {
+test('F10 groups shared everyday actions under five headings in one list', () => {
   const pages = JSON.parse(readFileSync(new URL('../adapters/quick-menu.json', import.meta.url)))
   assert.deepEqual(pages.map(p => p.group), ['显示', '画质', '镜头', '操作', '键位'])
   assert.ok(pages.every(p => p.items.length && p.items.length <= 8))

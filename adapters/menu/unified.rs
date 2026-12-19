@@ -4,7 +4,7 @@ mod model;
 mod paint;
 
 use super::{
-    BACK, CONFIRM, DOWN, LEFT, NEXT_PAGE, PREV_PAGE, REPEAT_AFTER, REPEAT_EVERY, RIGHT, State, UP, When,
+    BACK, CONFIRM, DOWN, LEFT, REPEAT_AFTER, REPEAT_EVERY, RIGHT, State, UP, When,
     overlay,
 };
 use model::{Action, Effect, Item};
@@ -60,7 +60,7 @@ pub(super) fn show(s: &mut State) {
 pub(super) fn closed(s: &mut State) {
     if let Some(menu) = &mut s.menu.unified {
         menu.cancel();
-        if menu.groups.is_empty() {
+        if menu.items.is_empty() {
             s.menu.unified = None;
         }
     }
@@ -160,7 +160,7 @@ pub(super) fn poll(s: &mut State, pressed: u32, held: u32, keys: &[u8]) -> bool 
     }
     let now = Instant::now();
     let mut bits = pressed;
-    if bits & (BACK | CONFIRM | PREV_PAGE | NEXT_PAGE) != 0 {
+    if bits & (BACK | CONFIRM) != 0 {
         s.menu.repeat = None;
     } else if bits & (UP | DOWN) != 0 {
         let d = if bits & UP != 0 { UP } else { DOWN };
@@ -176,8 +176,6 @@ pub(super) fn poll(s: &mut State, pressed: u32, held: u32, keys: &[u8]) -> bool 
     let action = [
         (BACK, Action::Back),
         (CONFIRM, Action::Confirm),
-        (PREV_PAGE, Action::Previous),
-        (NEXT_PAGE, Action::Next),
         (UP, Action::Up),
         (DOWN, Action::Down),
         (LEFT, Action::Left),

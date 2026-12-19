@@ -1,5 +1,6 @@
 """Offline candidate checks. All writes and git apply operations use disposable copies."""
 from hashlib import sha256
+import io
 import json
 from pathlib import Path
 import re
@@ -8,14 +9,25 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import sync_sources as sync
+import upstream
 
 
 def digest(text):
     return sha256(text.encode()).hexdigest()
+
+
+def garage_zip(files, compression=zipfile.ZIP_STORED):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', compression=compression) as archive:
+        for name, data in files:
+            archive.writestr(name, data)
+    return buf.getvalue()
 
 
 def fixture(root):
@@ -57,10 +69,10 @@ class TestSync(unittest.TestCase):
         self.report = fixture(self.root)
         self.items = self.report['components']
 
-    def run_cli(self, expected):
+    def run_cli(self, expected, *args):
         (self.root / 'report.json').write_text(json.dumps(self.report))
         process = subprocess.run([sys.executable, '-B', 'scripts/sync_sources.py', '--report', 'report.json',
-                                  '--output', 'build/update.patch'], cwd=self.root, capture_output=True, text=True)
+                                  '--output', 'build/update.patch', *args], cwd=self.root, capture_output=True, text=True)
         self.assertEqual(process.returncode, expected, process.stderr)
         return (self.root / 'build/update.patch').read_text()
 
@@ -79,6 +91,97 @@ class TestSync(unittest.TestCase):
         versions = {e['id']: e['version'] for e in json.loads((self.root / sync.ENGINES).read_text())}
         self.assertEqual(versions['vodka'], '90.3.1')
         self.assertIn('| VODKA | 90.3.1 |', (self.root / 'README.md').read_text())
+
+    def repack(self, updated=None):
+        item = self.items['vicehook']
+        plugins = self.root / sync.PLUGINS
+        name, locked = re.search(r"'(garage-[0-9.]+\.zip)': '([a-f0-9]{64})'", plugins.read_text()).groups()
+        contents = [('scripts/garage/main.lua', b'function init() end'), ('scripts/garage/LICENSE', b'license')]
+        old = garage_zip(contents)
+        new = garage_zip(updated or reversed(contents), zipfile.ZIP_DEFLATED)
+        pin, candidate = (sha256(data).hexdigest() for data in (old, new))
+        plugins.write_text(plugins.read_text().replace(locked, pin))
+        base = item['source_url'] + '/download/'
+        item['assets'][1] = dict(name=name, url=base + item['tag'] + '/' + name, sha256=candidate)
+        self.archives = self.root / 'evidence'
+        self.old, self.new = [self.archives / (digest + '.zip') for digest in (pin, candidate)]
+        return item, {name: pin}, old, new
+
+    def test_garage_repack_download_and_offline_patch(self):
+        item, locked, old, new = self.repack()
+        self.assertNotIn('ViceHook-90.3.1-', self.run_cli(2))
+        source = item['source_url']
+        with patch.dict(upstream.LOCK, vicehook=(source, item['pinned'], locked)), \
+                patch.object(upstream.urllib.request, 'build_opener') as opener:
+            download = opener.return_value.open
+            download.side_effect = [io.BytesIO(old), io.BytesIO(new)]
+            upstream.garage_archives(item, self.archives)
+            self.assertEqual([c.args[0] for c in download.call_args_list],
+                             [f"{source}/download/{tag}/{item['assets'][1]['name']}"
+                              for tag in (item['pinned'], item['tag'])])
+        args = ('--garage-archives', self.archives)
+        result = self.run_cli(0, *args)
+        self.assertIn('ViceHook-90.3.1-', result)
+        self.assertIn(self.new.stem, result)
+        subprocess.run(['git', 'apply', '--check', 'build/update.patch'], cwd=self.root, check=True)
+        for path, data in ((self.old, old), (self.new, new)):
+            path.write_bytes(data + b'tampered')
+            self.assertNotIn('ViceHook-90.3.1-', self.run_cli(2, *args))
+            path.write_bytes(data)
+        item['assets'][1]['sha256'] = None
+        pins = {'vicehook': {'tag': item['tag'], 'sha256': {next(iter(locked)): self.new.stem}}}
+        self.assertIn('vicehook', sync.generate(self.root, self.report, pins, self.archives)[1])
+
+    def test_garage_files_must_match_even_with_valid_digests(self):
+        for change in [('scripts/garage/LICENSE', b'different'), ('scripts/garage/other', b'license')]:
+            item, _, old, new = self.repack([('scripts/garage/main.lua', b'function init() end'), change])
+            self.archives.mkdir(exist_ok=True)
+            self.old.write_bytes(old)
+            self.new.write_bytes(new)
+            result, blocked = sync.generate(self.root, self.report, {}, self.archives)
+            self.assertEqual(set(blocked), {'vicehook'})
+            self.assertNotIn(item['assets'][0]['sha256'], result)
+
+    def test_garage_rejects_unsafe_ambiguous_or_oversized_archives(self):
+        main = ('scripts/garage/main.lua', b'body')
+        link = zipfile.ZipInfo('scripts/garage/link')
+        link.external_attr = 0o120777 << 16
+        unsafe = ['../outside', '/absolute', 'scripts/garage/../escape', 'scripts/garage/main.lua:stream',
+                  'scripts/garage/MAIN.LUA', 'scripts/garage/CON.txt', 'scripts/garage/file.',
+                  'scripts/garage/a\\b', link]
+        samples = [garage_zip([main, (name, b'x')]) for name in unsafe]
+        samples.extend([
+            garage_zip([main, ('scripts/garage/big', b'x' * sync.GARAGE_PAYLOAD_LIMIT)], zipfile.ZIP_DEFLATED),
+            garage_zip([main, ('scripts/garage/big', b'x' * sync.GARAGE_ZIP_LIMIT)]),
+            garage_zip([main] + [(f'scripts/garage/{i}', b'x') for i in range(128)]),
+            garage_zip([main]).replace(b'body', b'corrupt', 1),
+            b'not a zip',
+        ])
+        for data in samples:
+            digest = sha256(data).hexdigest()
+            (self.root / (digest + '.zip')).write_bytes(data)
+            with self.subTest(digest=digest), self.assertRaises(ValueError):
+                sync.garage_contents(self.root, digest)
+
+    def test_garage_staging_rejects_other_origins_and_invalid_downloads(self):
+        item, locked, old, new = self.repack()
+        with patch.dict(upstream.LOCK, vicehook=(item['source_url'], item['pinned'], locked)), \
+                patch.object(upstream.urllib.request, 'build_opener') as opener:
+            candidate = item['assets'][1]
+            original_url = candidate['url']
+            candidate['url'] = 'https://example.org/' + candidate['name']
+            with self.assertRaises(ValueError):
+                upstream.garage_archives(item, self.archives)
+            candidate['url'] = original_url
+            upstream.garage_archives(dict(item, assets=[dict(candidate, sha256=self.old.stem)]), self.archives)
+            opener.assert_not_called()
+            for i, pair in enumerate([(new, new), (old, old), (old, b'x' * (sync.GARAGE_ZIP_LIMIT + 1))]):
+                opener.return_value.open.side_effect = [io.BytesIO(data) for data in pair]
+                with self.assertRaises(ValueError):
+                    upstream.garage_archives(item, self.archives / str(i))
+        for url in ('http://github.com/release', 'https://github.com.example.org/fake'):
+            with self.assertRaises(ValueError):
+                upstream.ReleaseRedirect().redirect_request(None, None, 302, '', {}, url)
 
     def test_new_source_cannot_downgrade_the_engine(self):
         self.items['vodka']['tag'] = 'v0.0.0'

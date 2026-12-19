@@ -3,8 +3,7 @@ use super::{Item, Menu, Timing};
 use larp_gpu::overlay::{Band, Panel, Row, Span, Tone};
 
 const COLUMNS: u16 = 84;
-const VISIBLE: usize = 7;
-const TABS: usize = 5;
+const VISIBLE: usize = 8;
 
 fn span(column: u16, text: impl Into<String>, tone: Tone) -> Span {
     Span {
@@ -55,17 +54,13 @@ fn description(text: &str) -> Vec<String> {
 }
 
 pub(super) fn panel(menu: &Menu, timing: impl Fn(&Item, usize) -> Timing) -> Panel {
-    let mut title = vec![span(1, "游戏设置", Tone::Heading)];
-    let first = window(menu.page, menu.groups.len(), TABS);
-    for (i, group) in menu.groups.iter().enumerate().skip(first).take(TABS) {
-        title.push(span(
-            27 + (i - first) as u16 * 11,
-            &group.name,
-            if i == menu.page { Tone::Value } else { Tone::Dim },
-        ));
-    }
-    let mut rows = vec![line(Band::Title, title)];
-    let Some(group) = menu.groups.get(menu.page) else {
+    let title = if menu.items.is_empty() {
+        "游戏设置".to_owned()
+    } else {
+        format!("游戏设置  ·  {} / {}", menu.focus + 1, menu.items.len())
+    };
+    let mut rows = vec![line(Band::Title, vec![span(1, title, Tone::Heading)])];
+    if menu.items.is_empty() {
         rows.push(line(
             Band::Plain,
             vec![span(1, "无法读取菜单，请从启动器重新启动游戏", Tone::Later)],
@@ -75,39 +70,17 @@ pub(super) fn panel(menu: &Menu, timing: impl Fn(&Item, usize) -> Timing) -> Pan
             columns: COLUMNS,
             rows,
         };
-    };
-    let info = format!(
-        "{}  ·  第 {} / {} 页",
-        group.name,
-        menu.page + 1,
-        menu.groups.len()
-    );
-    rows.push(line(
-        Band::Plain,
-        vec![
-            span(1, info, Tone::Dim),
-            span(
-                69,
-                format!("{} / {}", group.focus + 1, group.items.len()),
-                Tone::Dim,
-            ),
-        ],
-    ));
-    rows.push(line(Band::Rule, vec![]));
-    let start = window(group.focus, group.items.len(), VISIBLE);
-    for n in start..start + VISIBLE {
-        let Some(item) = group.items.get(n) else {
-            rows.push(line(
-                Band::Setting {
-                    selected: false,
-                    editing: false,
-                    toggle: None,
-                },
-                vec![],
-            ));
-            continue;
-        };
-        let selected = n == group.focus;
+    }
+    // Headers are never focus targets. Repeat the first visible group name
+    // when scrolling into its middle, and never leave a heading on its own.
+    let start = window(menu.focus, menu.items.len(), VISIBLE);
+    let mut headings = 0;
+    for (n, item) in menu.items.iter().enumerate().skip(start).take(VISIBLE) {
+        if n == start || item.group != menu.items[n - 1].group {
+            rows.push(line(Band::Plain, vec![span(1, &item.group, Tone::Value)]));
+            headings += 1;
+        }
+        let selected = n == menu.focus;
         let listening = selected && menu.capture.is_some();
         let editing = selected && (listening || menu.preview.is_some());
         let index = if selected {
@@ -157,6 +130,11 @@ pub(super) fn panel(menu: &Menu, timing: impl Fn(&Item, usize) -> Timing) -> Pan
             ],
         ));
     }
+    // The eight-item viewport spans at most three of the quick-menu
+    // groups. Reserve their space so the panel and help text stay put.
+    for _ in headings..3 {
+        rows.push(line(Band::Plain, vec![]));
+    }
     rows.push(line(Band::Rule, vec![]));
     let active = menu.active();
     for part in description(&active.description) {
@@ -188,7 +166,6 @@ pub(super) fn panel(menu: &Menu, timing: impl Fn(&Item, usize) -> Timing) -> Pan
             ("↑ ↓", "移动"),
             ("← →", "预览"),
             ("A / Enter", confirm),
-            ("LB / RB / Tab", "翻页"),
             (
                 "B / Esc",
                 if menu.preview.is_some() {

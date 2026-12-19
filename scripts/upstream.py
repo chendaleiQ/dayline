@@ -1,15 +1,19 @@
 """Read-only upstream metadata check. --check exits 1 on updates, 2 if inconclusive."""
 import argparse
 import concurrent.futures
+import hashlib
 import json
 from pathlib import Path
 import re
 import sys
+import urllib.parse
+import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch import SOURCES, cores, larpcity, plugins
 
 from release_feed import REPOS, get, release, version, Offline
+from sync_sources import GARAGE_ZIP_LIMIT
 
 LOCK = {'larp': (larpcity.REPO + '/releases', 'v' + larpcity.VERSION, dict(larpcity.PACKAGES.values()))}
 for key, prefix in [('vodka', 'vodka-'), ('kovak', 'kovak-'),
@@ -40,6 +44,8 @@ def github(result, key):
     result['tag'] = tag
     base = f'{source}/download/{tag}'
     entries = {a['name']: a.get('digest') for a in row['assets']}
+    if len(entries) != len(row['assets']):
+        raise ValueError('Duplicate release asset')
     names = {'vodka': ['vodka-win64.zip'], 'kovak': ['kovak-win64.zip'],
              'kerosene': [f'Kerosene-{tag[1:]}-larp.zip'],
              'vicehook': [f'ViceHook-{tag[1:]}-windows-x64.zip']}[key]
@@ -103,13 +109,54 @@ def inspect(key):
     return result
 
 
+class ReleaseRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urlsplit(newurl)
+        if target.scheme != 'https' or target.netloc not in (
+                'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'):
+            raise ValueError('Unexpected Garage release redirect')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def garage_archives(report, directory):
+    """Fetch evidence only for a new ViceHook tag reusing a Garage version."""
+    source, pin, locked = LOCK['vicehook']
+    tag = report['tag']
+    if report['source_url'] != source or report['pinned'] != pin or version(tag) <= version(pin):
+        raise ValueError('Unexpected ViceHook release for Garage comparison')
+    garage, = [entry for entry in report['assets'] if entry['name'].startswith('garage-')]
+    name, candidate = garage['name'], sha(garage['sha256'])
+    if name not in locked or candidate == locked[name]:
+        return
+    if garage['url'] != f'{source}/download/{tag}/{name}':
+        raise ValueError('Unexpected Garage URL')
+    # No API credentials and no shared build cache. Never overwrite player or
+    # build files, even when a release is truncated or a digest has changed.
+    opener = urllib.request.build_opener(ReleaseRedirect())
+    directory.mkdir(parents=True, exist_ok=True)
+    for release_tag, expected in [(pin, sha(locked[name])), (tag, candidate)]:
+        url = f'{source}/download/{release_tag}/{name}'
+        with opener.open(url, timeout=20) as response:
+            data = response.read(GARAGE_ZIP_LIMIT + 1)
+        if len(data) > GARAGE_ZIP_LIMIT or hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f'Invalid Garage download for {release_tag}')
+        with (directory / (expected + '.zip')).open('xb') as output:
+            output.write(data)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--json', nargs='?', const='-', metavar='PATH', help='JSON output (default stdout)')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--garage-archives', type=Path, help='stage Garage repack evidence in a fresh directory')
     args = parser.parse_args(argv)
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(LOCK)) as pool:
         reports = dict(zip(LOCK, pool.map(inspect, LOCK)))
+    if args.garage_archives and reports['vicehook']['status'] == 'update':
+        try:
+            garage_archives(reports['vicehook'], args.garage_archives)
+        except Exception as exc:
+            reports['vicehook'].update(status='unknown', error=f'Garage comparison: {type(exc).__name__}: {exc}')
     if args.json:
         output = json.dumps(dict(schema=1, components=reports), indent=2, ensure_ascii=False)
         if args.json == '-':

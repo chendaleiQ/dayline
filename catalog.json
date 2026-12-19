@@ -8565,7 +8565,7 @@
     "id": "language",
     "group": "菜单",
     "label": "核心提示语言",
-    "description": "只更改核心的性能面板等界面语言。启动器和 F10 菜单始终使用简体中文，游戏字幕单独设置。",
+    "description": "核心提示语言不影响游戏字幕。启动器和 F10 菜单始终使用简体中文。",
     "choices": [
       {
         "value": "default",
@@ -8998,204 +8998,10 @@
     }
   },
   {
-    "id": "panel_corner",
-    "group": "菜单",
-    "label": "面板位置",
-    "description": "选择小型和中型性能面板的位置。",
-    "choices": [
-      {
-        "value": "default",
-        "label": "默认"
-      },
-      {
-        "value": "top-left",
-        "label": "左上"
-      },
-      {
-        "value": "top-right",
-        "label": "右上"
-      },
-      {
-        "value": "bottom-left",
-        "label": "左下"
-      },
-      {
-        "value": "bottom-right",
-        "label": "右下"
-      },
-      {
-        "value": "below-status-bars",
-        "label": "状态栏下方"
-      }
-    ],
-    "default": "default",
-    "kind": "choice",
-    "larp": {
-      "file": "menu",
-      "key": "panel_corner",
-      "values": {
-        "default": "default",
-        "top-left": "top-left",
-        "top-right": "top-right",
-        "bottom-left": "bottom-left",
-        "bottom-right": "bottom-right",
-        "below-status-bars": "below-status-bars"
-      }
-    }
-  },
-  {
-    "id": "panel_opacity",
-    "group": "菜单",
-    "label": "面板背景",
-    "description": "调整中型和大型性能面板的背景不透明度。",
-    "choices": [
-      {
-        "value": "default",
-        "label": "默认"
-      },
-      {
-        "value": "0",
-        "label": "0%"
-      },
-      {
-        "value": "25",
-        "label": "25%"
-      },
-      {
-        "value": "50",
-        "label": "50%"
-      },
-      {
-        "value": "75",
-        "label": "75%"
-      },
-      {
-        "value": "100",
-        "label": "100%"
-      }
-    ],
-    "default": "default",
-    "kind": "choice",
-    "larp": {
-      "file": "menu",
-      "key": "panel_opacity",
-      "values": {
-        "default": "default",
-        "50": "50",
-        "0": "0",
-        "25": "25",
-        "75": "75",
-        "100": "100"
-      }
-    }
-  },
-  {
-    "id": "panel_color",
-    "group": "菜单",
-    "label": "面板颜色",
-    "description": "选择性能面板的背景颜色。",
-    "choices": [
-      {
-        "value": "default",
-        "label": "默认"
-      },
-      {
-        "value": "black",
-        "label": "黑色"
-      },
-      {
-        "value": "plum",
-        "label": "梅紫色"
-      },
-      {
-        "value": "graphite",
-        "label": "石墨色"
-      },
-      {
-        "value": "navy",
-        "label": "藏蓝色"
-      },
-      {
-        "value": "petrol",
-        "label": "蓝绿色"
-      },
-      {
-        "value": "forest",
-        "label": "森林绿"
-      },
-      {
-        "value": "wine",
-        "label": "酒红色"
-      },
-      {
-        "value": "violet",
-        "label": "紫色"
-      },
-      {
-        "value": "brown",
-        "label": "棕色"
-      },
-      {
-        "value": "midnight",
-        "label": "午夜蓝"
-      }
-    ],
-    "default": "default",
-    "kind": "choice",
-    "larp": {
-      "file": "menu",
-      "key": "panel_color",
-      "values": {
-        "default": "default",
-        "black": "black",
-        "plum": "plum",
-        "graphite": "graphite",
-        "navy": "navy",
-        "petrol": "petrol",
-        "forest": "forest",
-        "wine": "wine",
-        "violet": "violet",
-        "brown": "brown",
-        "midnight": "midnight"
-      }
-    }
-  },
-  {
-    "id": "panel_small_detail",
-    "group": "菜单",
-    "label": "帧时间和 1% 低帧",
-    "description": "在小型性能面板中显示帧时间和 1% 低帧率。",
-    "choices": [
-      {
-        "value": "default",
-        "label": "默认"
-      },
-      {
-        "value": "on",
-        "label": "开启"
-      },
-      {
-        "value": "off",
-        "label": "关闭"
-      }
-    ],
-    "default": "default",
-    "kind": "choice",
-    "larp": {
-      "file": "menu",
-      "key": "panel_small_detail",
-      "values": {
-        "default": "default",
-        "on": "1",
-        "off": "0"
-      }
-    }
-  },
-  {
     "id": "perf_alerts",
     "group": "菜单",
     "label": "性能提醒",
-    "description": "“自动”仅在显存、系统内存或着色器编译导致帧率下降时提醒你，按 F11 可隐藏提醒。“始终显示”会在屏幕顶部显示限制帧率的因素。“关闭”则不显示提醒。",
+    "description": "自动模式仅在显存、内存或着色器编译影响帧率时提醒。可在这里关闭提醒。",
     "choices": [
       {
         "value": "default",
@@ -9262,7 +9068,7 @@
     "id": "hide_pipeline_banner",
     "group": "菜单",
     "label": "隐藏着色器进度",
-    "description": "准备着色器时隐藏进度条。",
+    "description": "只隐藏游戏顶部的管线进度，不影响编译或缓存。",
     "choices": [
       {
         "value": "default",
@@ -9291,6 +9097,15 @@
     "kovak": {
       "file": "env",
       "key": "KOVAK_HIDE_PIPELINE_BANNER",
+      "values": {
+        "default": "default",
+        "off": "0",
+        "on": "1"
+      }
+    },
+    "larp": {
+      "file": "env",
+      "key": "UNIFIED_HIDE_PIPELINE_BANNER",
       "values": {
         "default": "default",
         "off": "0",
