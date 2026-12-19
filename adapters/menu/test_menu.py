@@ -11,6 +11,39 @@ from inject import HERE, inject
 from kovak import VODKA, section
 
 
+def menu_tables(root, core, pages, catalog):
+    # Mirror model::menu for the default profile. Preserve the launcher indices,
+    # including unsupported choices, in both the label and native tables.
+    with ((root / "quick.tsv").open("w", encoding="utf-8") as menu,
+          (root / "quick-help.tsv").open("w", encoding="utf-8") as help_file,
+          (root / "quick-native.tsv").open("w", encoding="utf-8") as native):
+        for page in pages:
+            for key in page["items"]:
+                row = catalog[key]
+                mapping = row[core]
+                current = row["default"]
+                print(key, row["description"].replace("\n", " "), sep="\t", file=help_file)
+                if row["kind"] == "key":
+                    value = current.split(",")[0].strip() if mapping.get("single") else current
+                    labels, index = [value or "未绑定"], 0
+                    name = "@" + mapping["key"]
+                    raw = []
+                else:
+                    labels = [c["label"] for c in row["choices"]]
+                    choices = [c["value"] for c in row["choices"]]
+                    index = choices.index(current)
+                    if mapping["file"] == "settings":
+                        name = mapping["key"]
+                    elif key in ("sensitivity", "invert_y", "display_mode"):
+                        name = "$control"
+                    else:
+                        name = "-"
+                    values = mapping.get("values")
+                    raw = [v if v == "default" or values is None else values.get(v, "!") for v in choices]
+                print(key, name, *raw, sep="\t", file=native)
+                print(key, page["group"], row["label"], index, int(name != "-"), *labels, sep="\t", file=menu)
+
+
 def test_menu(vodka=VODKA):
     with tempfile.TemporaryDirectory(prefix="vodka-menu-") as temp:
         root = Path(temp)
@@ -66,35 +99,42 @@ pub fn valid(_: &crate::settings::Setting, _: Option<usize>) -> bool { true }
 pub fn mouse_button() -> Option<u8> { crate::MOUSE.lock().unwrap().take() }
 pub fn listen(_: bool) {}
 pub fn normalize(v: u8) -> u8 { v }
-pub fn bind(name: &str, _: Option<u8>) -> bool { name == "jump" }
+pub fn bind(name: &str, _: Option<u8>) -> bool { matches!(name, "jump" | "X") }
+pub fn control(id: &str, raw: &str, apply: bool) -> bool {
+    let valid = match id {
+        "sensitivity" => raw == "default" || raw.parse::<f32>().is_ok_and(|v| v > 0.0),
+        "invert_y" => matches!(raw, "default" | "0" | "1"),
+        "display_mode" => env!("DAYLINE_CORE") == "larp" && matches!(raw, "default" | "windowed" | "borderless"),
+        _ => false,
+    };
+    if valid && apply {
+        *crate::CONTROL.lock().unwrap() = Some((id.to_owned(), raw.to_owned()));
+    }
+    valid
+}
 """, encoding="utf-8")
         shutil.copyfile(HERE / "harness.rs", root / "harness.rs")
-        # Render every real label and all groups in both themes, in addition
-        # to the synthetic fixture covering keyboard actions and live apply.
-        catalog = {row["id"]: row for row in json.loads((HERE.parents[1] / "catalog.json").read_text())}
-        pages = json.loads((HERE.parent / "quick-menu.json").read_text())
-        keys = [key for page in pages for key in page["items"]]
-        with (root / "quick-help.tsv").open("w", encoding="utf-8") as help_file, \
-             (root / "quick-native.tsv").open("w", encoding="utf-8") as native_file:
-            for key in keys:
-                row = catalog[key]
-                print(key, row["description"].replace("\n", " "), sep="\t", file=help_file)
-                mapping = row["vodka"]
-                if row["kind"] == "key":
-                    print(key, "@" + mapping["key"], sep="\t", file=native_file)
-                else:
-                    print(key, "-", sep="\t", file=native_file)
-        with (root / "quick.tsv").open("w", encoding="utf-8") as menu_file:
-            for page in pages:
-                for key in page["items"]:
-                    row = catalog[key]
-                    labels = [c["label"] for c in row["choices"]] or [row["default"]]
-                    print(key, page["group"], row["label"], 0, 1, *labels, sep="\t", file=menu_file)
+        # Compile the pinned setting definitions themselves. The mocks above
+        # stand in for device callbacks, never for choice text or timing.
+        catalog = {row["id"]: row for row in json.loads((HERE.parents[1] / "catalog.json").read_text(encoding="utf-8"))}
+        pages = json.loads((HERE.parent / "quick-menu.json").read_text(encoding="utf-8"))
         exe = root / ("menu.exe" if os.name == "nt" else "menu")
-        subprocess.run(["rustc", "--edition=2024", "--test", "harness.rs", "-o", exe], cwd=root, check=True)
-        for theme in ("ember", "paper"):
-            subprocess.run([exe], cwd=root, check=True, env=dict(os.environ, UNIFIED_MENU_FILE=str(root / "menu.tsv"),
-                                                                 LARP_OVERLAY_THEME=theme))
+        for core, settings in {
+            "vodka": vodka / "crates/larp-game/src/settings.rs",
+            "larp": VODKA.parent / "larp-source/crates/larp-game/src/settings.rs",
+            "kovak": VODKA.parent / "kovak-source/engine/title/src/settings.rs",
+        }.items():
+            menu_tables(root, core, pages, catalog)
+            # Build as a library so the upstream's unrelated cfg(test) modules
+            # (including locale checks requiring larp_core) stay out of this harness.
+            subprocess.run(["rustc", "--edition=2024", "--crate-type=rlib", settings.resolve(),
+                            "-o", "libsettings.rlib"], cwd=root, check=True)
+            subprocess.run(["rustc", "--edition=2024", "--test", "harness.rs",
+                            "--extern", "settings=libsettings.rlib", "-o", exe], cwd=root,
+                           env=dict(os.environ, DAYLINE_CORE=core), check=True)
+            for theme in ("ember", "paper"):
+                subprocess.run([exe], cwd=root, check=True,
+                               env=dict(os.environ, UNIFIED_MENU_FILE=str(root / "menu.tsv"), LARP_OVERLAY_THEME=theme))
 
 
 if __name__ == "__main__":

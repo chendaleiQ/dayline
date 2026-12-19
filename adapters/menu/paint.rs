@@ -1,5 +1,5 @@
 //! One layout for all engines. No engine-specific page names or options.
-use super::{Item, Menu, Timing};
+use super::Menu;
 use larp_gpu::overlay::{Band, Panel, Row, Span, Tone};
 
 const COLUMNS: u16 = 84;
@@ -53,7 +53,7 @@ fn description(text: &str) -> Vec<String> {
     lines
 }
 
-pub(super) fn panel(menu: &Menu, timing: impl Fn(&Item, usize) -> Timing) -> Panel {
+pub(super) fn panel(menu: &Menu) -> Panel {
     let title = if menu.items.is_empty() {
         "游戏设置".to_owned()
     } else {
@@ -94,12 +94,10 @@ pub(super) fn panel(menu: &Menu, timing: impl Fn(&Item, usize) -> Timing) -> Pan
             ("等待输入", Tone::Now)
         } else if item.binding().is_some() {
             ("改键", Tone::Now)
+        } else if item.reset {
+            ("画面重置", Tone::Now)
         } else {
-            match timing(item, index) {
-                Timing::Restart => ("重启生效", Tone::Later),
-                Timing::Live => ("立即生效", Tone::Now),
-                Timing::Reset => ("画面重置", Tone::Now),
-            }
+            ("立即生效", Tone::Now)
         };
         let value = if listening {
             "请按下新按键"
@@ -130,9 +128,8 @@ pub(super) fn panel(menu: &Menu, timing: impl Fn(&Item, usize) -> Timing) -> Pan
             ],
         ));
     }
-    // The eight-item viewport spans at most three of the quick-menu
-    // groups. Reserve their space so the panel and help text stay put.
-    for _ in headings..3 {
+    // An eight-item viewport can span four groups, including short ones.
+    for _ in headings..4 {
         rows.push(line(Band::Plain, vec![]));
     }
     rows.push(line(Band::Rule, vec![]));

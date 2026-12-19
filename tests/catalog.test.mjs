@@ -91,7 +91,13 @@ test('F10 groups shared everyday actions under five headings in one list', () =>
     assert.ok(pages.at(-1).items.includes(key))
   }
   const ids = pages.flatMap(p => p.items)
-  assert.equal(ids.length, 28)
+  assert.equal(ids.length, 23)
+  for (const key of ['resolution','hdr','prompts','ds_triggers','ds_haptics']) {
+    assert.ok(index[key] && !ids.includes(key), key)
+  }
+  for (const key of ['sensitivity','invert_y','display_mode','frame_rate','gamma','first_person','upscaler']) {
+    assert.ok(ids.includes(key), key)
+  }
   assert.equal(new Set(ids).size, ids.length)
   for (const id of ids) {
     assert.ok(index[id], id)

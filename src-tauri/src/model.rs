@@ -302,9 +302,15 @@ pub fn menu(dir: &Path, base: &str, profile: &Values) -> Result<PathBuf> {
                 engine_key = format!("@{}", m.key)
             } else if m.file == "settings" {
                 engine_key = m.key.clone()
+            } else if matches!(
+                item.id.as_str(),
+                "sensitivity" | "invert_y" | "display_mode"
+            ) {
+                // These have live setters outside the core's picture settings.
+                engine_key = "$control".to_owned()
             }
         }
-        let available = u8::from(mapping.is_some());
+        let available = u8::from(engine_key != "-");
         let id = &item.id;
         rows.push_str(&format!(
             "{id}\t{}\t{}\t{index}\t{available}",

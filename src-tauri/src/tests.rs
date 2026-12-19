@@ -109,7 +109,7 @@ fn switch_keeps_profile_and_menu_while_retargeting_native_files() -> Result<()> 
             );
         }
         let menu = fs::read_to_string(env(cmd, "UNIFIED_MENU_FILE").unwrap())?;
-        assert_eq!(menu.lines().count(), 28);
+        assert_eq!(menu.lines().count(), 23);
         assert!(!menu.contains("gpu_crash_diagnostics") && !menu.contains("stream_budget"));
         assert_eq!(
             menu.lines()
@@ -121,6 +121,26 @@ fn switch_keeps_profile_and_menu_while_retargeting_native_files() -> Result<()> 
         assert!(
             menu.lines()
                 .all(|line| line.split('\t').nth(4) == Some("1"))
+        );
+        let native = fs::read_to_string(
+            PathBuf::from(env(cmd, "UNIFIED_MENU_FILE").unwrap()).with_file_name("native.tsv"),
+        )?;
+        for name in ["sensitivity", "invert_y"] {
+            assert!(
+                native
+                    .lines()
+                    .any(|l| l.starts_with(&format!("{name}\t$control\tdefault\t")))
+            );
+        }
+        assert!(native.contains(if id == "larp" {
+            "display_mode\t$control\t"
+        } else {
+            "display_mode\tdisplay_mode\t"
+        }));
+        assert!(
+            !native
+                .lines()
+                .any(|line| line.split('\t').nth(1) == Some("-"))
         );
         menus.insert(menu);
         c.save(&host.home)?;
@@ -509,7 +529,7 @@ fn packaged_engines_and_plugin_combinations() -> Result<()> {
                     fs::read_to_string(plan.changes.with_file_name("menu.tsv"))?
                         .lines()
                         .count(),
-                    28
+                    23
                 );
                 engine::exe_hash(&core.instance(&h.home).join("active/ViceHook.dll"))?;
                 assert_eq!(

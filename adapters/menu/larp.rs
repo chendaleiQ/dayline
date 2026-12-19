@@ -20,3 +20,33 @@ pub(super) fn bind(name: &str, key: Option<u8>) -> bool {
 pub(super) fn valid(_: &larp_game::settings::Setting, _: Option<usize>) -> bool {
     true
 }
+
+// These live outside larp_game::settings::SETTINGS. The launcher journal
+// persists the choice, including a reset to the core's startup defaults.
+pub(super) fn control(id: &str, raw: &str, apply: bool) -> bool {
+    match id {
+        "sensitivity" => {
+            let value = match raw {
+                "default" => 1.0,
+                _ => match raw.parse::<f32>() {
+                    Ok(v) if (mouse::MIN_SENS..=mouse::MAX_SENS).contains(&v) => v,
+                    _ => return false,
+                },
+            };
+            mouse::live_enabled() && (!apply || mouse::set_sensitivity(value).is_ok())
+        }
+        "invert_y" => match raw {
+            "default" | "0" | "1" => {
+                mouse::live_enabled() && (!apply || mouse::set_invert_y(raw == "1").is_ok())
+            }
+            _ => false,
+        },
+        "display_mode" => match raw {
+            "default" | "windowed" | "borderless" => {
+                !apply || larp_gpu::set_borderless(raw == "borderless")
+            }
+            _ => false,
+        },
+        _ => false,
+    }
+}

@@ -8,6 +8,10 @@ use std::path::{Path, PathBuf};
 #[derive(Default)]
 pub(crate) struct Menu {
     pub(super) items: Vec<Item>,
+    // Re-evaluate device capabilities on each open without losing edits,
+    // including choices temporarily hidden by a missing graphics hook.
+    pub(super) original: Vec<Item>,
+    pub(super) refresh: bool,
     pub(super) focus: usize,
     pub(super) preview: Option<usize>,
     pub(super) capture: Option<Capture>,
@@ -15,6 +19,7 @@ pub(crate) struct Menu {
     output: PathBuf,
 }
 
+#[derive(Clone)]
 pub(super) struct Item {
     pub(super) id: String,
     pub(super) group: String,
@@ -25,6 +30,7 @@ pub(super) struct Item {
     pub(super) native: String,
     pub(super) values: Vec<String>,
     pub(super) available: bool,
+    pub(super) reset: bool,
 }
 
 pub(super) struct Capture {
@@ -190,11 +196,14 @@ impl Menu {
                 native: key.into(),
                 values,
                 available,
+                reset: false,
             });
         }
         if menu.items.is_empty() {
             return Err(invalid());
         }
+        menu.original = menu.items.clone();
+        menu.refresh = true;
         Ok(menu)
     }
 
@@ -217,6 +226,10 @@ impl Menu {
             item.labels[index] = key;
         }
         item.current = index;
+        if let Some(original) = self.original.iter_mut().find(|r| r.id == item.id) {
+            original.current = index;
+            original.labels[index].clone_from(&item.labels[index]);
+        }
         self.cancel();
         self.note = note.to_owned();
     }
