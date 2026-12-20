@@ -58,7 +58,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
         Plugin {
             id: "vicemenu".into(),
             name: "ViceMenu".into(),
-            version: "0.25.0".into(),
+            version: "0.26.0".into(),
             description: "故事模式修改器，支持 Lua 扩展。手柄按 RB + 十字键右打开菜单。".into(),
             compatible: has_vice,
             enabled: false,

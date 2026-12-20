@@ -16,7 +16,7 @@
 
 - [Kerosene 0.14.0-alpha](https://github.com/ACDevkit/Kerosene/releases/tag/v0.14.0-alpha) 的 larp 变体，附带各自版本的 ViceHook。
 - [Kerosene 本地源码](https://github.com/chendaleiQ/Kerosene) 的 examples/chaos-addon，基于 2fb1ef09278750566e2e7bf2823b3fd85e072bb1 构建。声明见 licenses/chaos。
-- [ViceHook 0.25.0](https://github.com/0x000NULL/vicehook/releases/tag/v0.25.0) 提供 ViceMenu、ViceLua、ViceHook.dll 和 Ethan Aldrich 的 Garage 1.2.0。声明见 licenses/vicehook。
+- [ViceHook 0.26.0](https://github.com/0x000NULL/vicehook/releases/tag/v0.26.0) 提供 ViceMenu、ViceLua、ViceHook.dll 和 Ethan Aldrich 的 Garage 1.2.0。声明见 licenses/vicehook。
 
 ## 库与字体
 

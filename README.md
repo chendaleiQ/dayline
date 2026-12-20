@@ -1,4 +1,4 @@
-# Dayline 0.1.10
+# Dayline 0.1.11
 
 Dayline 是独立的 Windows x64 多核心启动器。名字取自清晨地平线上第一道天光。无论下方切换哪个核心，玩家都从同一套界面出发。安装版和免安装版二选一即可。
 
@@ -92,4 +92,4 @@ VODKA 的着色器预编译与管线回放会跟随当前方案的 Series S 或 
 
 服务器每 10 分钟跟踪三个核心和两个插件项目的发行版，包括预发布版。自动构建和测试通过后发布，保留最近 10 版。自动测试覆盖设置、模组、菜单、安装与文件校验，不代表每款显卡和游戏场景都已验证。更新清单签名与 Windows 代码签名分开，程序目前没有 Windows 代码签名。
 
-构建方法见 BUILD.md。各组件来源和许可证见 THIRD-PARTY.md 及包内声明。当前版本的[源码和构建脚本](https://main-1300270325.cos.ap-shanghai.myqcloud.com/dayline-updates/v0.1.10/Dayline-Source.zip)与安装包一起提供。
+构建方法见 BUILD.md。各组件来源和许可证见 THIRD-PARTY.md 及包内声明。当前版本的[源码和构建脚本](https://main-1300270325.cos.ap-shanghai.myqcloud.com/dayline-updates/v0.1.11/Dayline-Source.zip)与安装包一起提供。
