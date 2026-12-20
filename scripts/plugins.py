@@ -9,9 +9,9 @@ BUILD = ROOT / 'build'
 OUT = BUILD / 'payload'
 PLUGINS = OUT / 'plugins'
 HASHES = {
-    'Kerosene-0.14.0-alpha-larp.zip': '96670568da388bc843266c3d0da31a5c756065734b75f6f12d9f8e829375ec5a',
-    'ViceHook-0.27.0-windows-x64.zip': 'd32801abaf5234f2b812362ce9496e1dcbc8fe208b4ec5ac6d50d848c39f7d63',
-    'garage-1.2.0.zip': 'cd52ad7e1234088cfe673d304ac43bdfb5d39a6b78e4427c68024047a3966440',
+    'Kerosene-0.14.1-alpha-larp.zip': 'cdd5b6b7faf4a0910d88f38998e672f046ccd4d1078aecd63ff1d76476922c6d',
+    'ViceHook-0.27.1-windows-x64.zip': '37d386ba9ffe739c5cccdfa72eb494ab686b62d46a0b8bbb6450a3e4cd57e15d',
+    'garage-1.2.0.zip': '41072466b7b525a298251d8b9ebff00f6d3e749000cb97fc390f0088f72b3e36',
 }
 
 
@@ -31,7 +31,7 @@ def put(root, path, data):
 
 
 def stage():
-    with verified('Kerosene-0.14.0-alpha-larp.zip') as z:
+    with verified('Kerosene-0.14.1-alpha-larp.zip') as z:
         for name in z.namelist():
             if name.endswith('/'):
                 continue
@@ -39,7 +39,7 @@ def stage():
                 put(PLUGINS / 'kerosene/larp', name[5:], z.read(name))
             elif name.startswith('licenses/') or name == 'INSTALL.txt':
                 put(OUT / 'licenses/kerosene/larp', name, z.read(name))
-    with verified('ViceHook-0.27.0-windows-x64.zip') as z:
+    with verified('ViceHook-0.27.1-windows-x64.zip') as z:
         for name in ['ViceMenu.asi', 'ViceHook.dll', 'ViceLua.asi']:
             put(PLUGINS / 'vicemenu', name, z.read('bin/' + name))
         for name in ['LICENSE', 'NOTICE.md','docs/VICEMENU.md','docs/COMPAT.md']:
