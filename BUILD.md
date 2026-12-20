@@ -97,3 +97,7 @@ adapters/prompts.py 在构建时从固定的 LARP 提交读取提示绘制函数
 在已安装原站接收器的主机上以 root 运行 `sh deploy/install-cos.sh`。更新 `/srv/dayline-updates/index.json` 会触发 `dayline-cos.path`，失败后每 5 分钟重试，开机和每天复核一次。同步只接受签名清单内的版本和文件，优先上传新版。首次上传会通过匿名 HTTPS 回读完整文件并校验 SHA-256，确认原站清单未变化后才写入相同的 COS 清单。手动复核可用 `systemctl start dayline-cos.service` 和 `journalctl -u dayline-cos.service`。如需停止同步，可停用 path 和 timer 并停止 service，原站仍可提供更新。
 
 Windows 在线验收在同步完成后运行 `check-draft.yml`，传入 `live=true` 和上一版本的标签。验收对比两站签名清单，检查 COS 分段返回的范围和内容，再用旧版更新助手校验候选包、应用更新并确认重启和存档保留。
+
+### Windows 交叉链接预检
+
+新装 LLVM-MinGW 后运行 `python3 -B scripts/mingw.py --check`，完整构建会自动执行。脚本向 x64 编译器查询 compiler-rt 内置库，配合工具链中的静态 libunwind，在 `build/mingw-runtime/` 生成 Rust Windows GNU 目标所需的 libgcc.a 和 libgcc_eh.a 别名。三个核心和启动器共用这一路径，原工具链保持只读。预检实际链接一个 Windows x64 程序，缺少目标或运行库时可在下载依赖和编译核心前发现。

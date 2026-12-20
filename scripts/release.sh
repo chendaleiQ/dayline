@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1
+python3 scripts/mingw.py --check
 pnpm install --frozen-lockfile
 python3 scripts/fetch.py
 for core in vodka larp kovak; do

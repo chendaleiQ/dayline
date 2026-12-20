@@ -12,6 +12,7 @@ export CXXFLAGS_x86_64_pc_windows_gnu='-fms-extensions'
 export WINDRES=x86_64-w64-mingw32-windres
 separator=$(printf '\037')
 flags="${CARGO_ENCODED_RUSTFLAGS:-$(printf '%s' "${RUSTFLAGS:-}" | tr ' ' '\037')}"
-export CARGO_ENCODED_RUSTFLAGS="${flags:+$flags$separator}--remap-path-prefix=$HOME=/builder${separator}--remap-path-prefix=$PWD=/dayline"
+runtime=$(python3 -B scripts/mingw.py)
+export CARGO_ENCODED_RUSTFLAGS="${flags:+$flags$separator}--remap-path-prefix=$HOME=/builder${separator}--remap-path-prefix=$PWD=/dayline${separator}$runtime"
 cd src-tauri
 cargo +1.98.1 "$@" --target x86_64-pc-windows-gnu --release

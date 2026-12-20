@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 
 import larpcity
+import mingw
 import fonts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +34,6 @@ ARCHIVES = {
     'kovak': 'edab0eba82748708d43809d496384960b266c5275af329de1fa42c62f0a5c106'
 }
 TARGET = 'x86_64-pc-windows-' + ('msvc' if os.name == 'nt' else 'gnu')
-CROSS = Path(os.getenv('LLVM_MINGW', ROOT.parent / 'vodka-dual/dist/larpcity/cross')).resolve()
 
 
 def source_repo(name):
@@ -192,6 +192,8 @@ def compile_core(name, tree, amd=False):
     flags = env.get('CARGO_ENCODED_RUSTFLAGS')
     args = flags.split('\x1f') if flags else env.get('RUSTFLAGS', '').split()
     args.extend([f'--remap-path-prefix={Path.home()}=/builder', f'--remap-path-prefix={ROOT}=/dayline'])
+    if TARGET.endswith('-gnu'):
+        args.append(mingw.runtime_flag())
     env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join(args)
     env['LARP_COMMIT'] = PINS[name][1][:12] + '-dayline' + ('-amd' if amd else '')
     if name == 'vodka':
@@ -202,7 +204,7 @@ def compile_core(name, tree, amd=False):
     if amd:
         env['VODKA_BUILD_AMD'] = '1'
     if TARGET.endswith('-gnu'):
-        env.update(PATH=str(CROSS / 'bin') + os.pathsep + env['PATH'],
+        env.update(PATH=str(mingw.CROSS / 'bin') + os.pathsep + env['PATH'],
                    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER='x86_64-w64-mingw32-gcc',
                    CC_x86_64_pc_windows_gnu='x86_64-w64-mingw32-gcc',
                    AR_x86_64_pc_windows_gnu='x86_64-w64-mingw32-ar',
