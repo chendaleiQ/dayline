@@ -19,7 +19,7 @@ for name in plugins.HASHES:
     if name.startswith("Kerosene-"):
         SOURCES[name] = "https://github.com/ACDevkit/Kerosene/releases/download/v0.14.0-alpha/"
     else:
-        SOURCES[name] = "https://github.com/0x000NULL/vicehook/releases/download/v0.19.0/"
+        SOURCES[name] = "https://github.com/0x000NULL/vicehook/releases/download/v0.25.0/"
 
 
 def download(url, path):
