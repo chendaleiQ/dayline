@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "dayline"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "anyhow",
  "hex",
