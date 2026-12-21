@@ -105,6 +105,13 @@ def apply(name: str, tree: Path, repo: Path, revision: str):
                 ["git", "-C", str(repo), "show", f"{revision}:crates/larp-game/src/{file}"],
                 encoding="utf-8").replace("larp_formats::", f"{'kovak' if name == 'kovak' else 'larp'}_formats::")
         text = port(text, upstream("prompts.rs"))
+        if name == "vodka":
+            # Keep VODKA's missing-source regression on the same path as the hook.
+            text = replace(text,
+                           "super::draw_key_caps(&own, &square, &|c| super::labels_for(Some(&bound), c))",
+                           "super::key_caps_with_bound(&own, Some(&bound), &square)")
+        if "draw_key_caps(" in text:
+            raise ValueError(f"{name} still calls the replaced keycap renderer")
         (game / "prompts/mouse_icons.rs").write_text(upstream("prompts/mouse_icons.rs"), encoding="utf-8")
         hook = game / "prompts/hook.rs"
         original = """super::draw_key_caps(original, &glyph, &|controls| {
