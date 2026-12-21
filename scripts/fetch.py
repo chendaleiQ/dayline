@@ -12,12 +12,12 @@ import plugins
 
 CACHE = cores.DOWNLOADS
 SOURCES = {
-    "vodka-win64.zip": "https://github.com/skuza-oss/vodka/releases/download/v0.8.1/",
+    "vodka-win64.zip": "https://github.com/skuza-oss/vodka/releases/download/v0.9.0-rc.4/",
     "kovak-win64.zip": "https://github.com/Diegodevcpp/Kovak/releases/download/v1.3.0/",
 }
 for name in plugins.HASHES:
     if name.startswith("Kerosene-"):
-        SOURCES[name] = "https://github.com/ACDevkit/Kerosene/releases/download/v0.14.1-alpha/"
+        SOURCES[name] = "https://github.com/ACDevkit/Kerosene/releases/download/v0.14.2-alpha/"
     else:
         SOURCES[name] = "https://github.com/0x000NULL/vicehook/releases/download/v0.28.1/"
 

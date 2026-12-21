@@ -25,12 +25,12 @@ BUILD = ROOT / 'build'
 OUTPUT = BUILD / 'payload' / 'cores'
 DOWNLOADS = BUILD / 'downloads'
 PINS = {
-    'vodka': ('https://github.com/skuza-oss/vodka.git', 'da4549a766325faecbd58d7c0b830b1614d2b44b'),
+    'vodka': ('https://github.com/skuza-oss/vodka.git', '2c103816123d2fb1e4d79acba11674e3e5d9d4dc'),
     'larp': (larpcity.REPO + '.git', 'd659cb9a8f767c9dcc6a5c412fabce8f62fdfca8'),
     'kovak': ('https://github.com/Diegodevcpp/Kovak.git', '1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1'),
 }
 ARCHIVES = {
-    'vodka': 'e12bd35aa927ef22825e6ae130b85f83de66baf06bf6e869c755f0d3662de040',
+    'vodka': '5de3c4e891f360195c30c3c4aee7449c113c63b140f694f6e9120a0e4d4d2d56',
     'kovak': 'edab0eba82748708d43809d496384960b266c5275af329de1fa42c62f0a5c106'
 }
 TARGET = 'x86_64-pc-windows-' + ('msvc' if os.name == 'nt' else 'gnu')

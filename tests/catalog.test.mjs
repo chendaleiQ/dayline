@@ -61,6 +61,32 @@ test('三个核心共用分辨率、帧率、阴影、超分和键位，并保�
   assert.equal(index.sensitivity.kovak.values['1'], '0.135')
 })
 
+test('VODKA 的新增图形设置和飞行开关只写入支持它们的核心', () => {
+  for (const id of ['frame_pacing', 'color_filter', 'neural_rendering_passes', 'neural_rendering_style',
+    'neural_rendering_strength', 'neural_rendering_detail', 'neural_rendering_local_tone',
+    'neural_rendering_skin_detail', 'neural_rendering_auto_mask', 'neural_rendering_preset']) {
+    const row = index[id]
+    assert.equal(row.vodka.file, 'settings')
+    assert.equal(row.vodka.key, id)
+    assert.deepEqual(cores.filter(core => row[core]), ['vodka'])
+    assert.match(row.description, /[一-龥]/)
+  }
+  for (const [id, key] of [['aircraft_bumper_yaw', 'AircraftBumperYaw'], ['aircraft_tenkeyless', 'AircraftTenkeyless']]) {
+    assert.deepEqual(index[id].vodka, {file: 'controls', key, values: {default: 'default', off: '0', on: '1'}})
+    assert.deepEqual(cores.filter(core => index[id][core]), ['vodka'])
+  }
+})
+
+test('VODKA 复用 LARP 的三个飞行键位，只有 VODKA 的飞机开火限制为单键', () => {
+  for (const [key, action] of [['flight_roll_left', 'AircraftRollLeft'], ['flight_roll_right', 'AircraftRollRight'], ['flight_fire', 'AircraftFire']]) {
+    const row = index['control.' + key]
+    assert.equal(row.default, '')
+    assert.deepEqual(row.vodka, {file: 'controls', key: action, single: key === 'flight_fire'})
+    assert.deepEqual(row.larp, {file: 'controls', key, single: false})
+    assert.ok(!row.kovak)
+  }
+})
+
 test('LARP 支持 45 个常规键位和 5 个附加键，不冒用其他核心的独立动作', () => {
   const larp = rows.filter(row => row.kind === 'key' && row.larp)
   assert.equal(larp.length, 50)
@@ -76,7 +102,7 @@ test('LARP 支持 45 个常规键位和 5 个附加键，不冒用其他核心�
 })
 
 test('统一菜单不提供已移除的样式设置，帧率和分辨率按数值排列', () => {
-  for (const id of ['style', 'text', 'see', 'panel_shown', 'skip_intro', 'picture_mode', 'panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail']) {
+  for (const id of ['style', 'text', 'see', 'panel_shown', 'skip_intro', 'picture_mode', 'panel_key', 'panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail']) {
     assert.ok(!index[id], id)
   }
   for (const core of cores) {

@@ -40,7 +40,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
         Plugin {
             id: "kerosene".into(),
             name: "Kerosene · KR".into(),
-            version: "0.14.1-alpha".into(),
+            version: "0.14.2-alpha".into(),
             description: "手柄按 RB + 十字键左打开菜单。仅供离线故事模式使用。".into(),
             compatible: has_kr,
             enabled: true,

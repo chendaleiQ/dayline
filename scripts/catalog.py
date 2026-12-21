@@ -84,7 +84,10 @@ def input_data():
             for k, label, about, val in re.findall(
                 r'key: "(\w+)",\s*aliases: &\[[^\]]*\],\s*label: "(.*?)",\s*about: "(.*?)",\s*default_text: "(.*?)",', controls)}
     ini_only = re.findall(r'"(\w+)"', between(mouse, 'pub(crate) const INI_ONLY_BINDINGS:', '];'))
-    assert (len(actions), len(single), len(keys)) == (39, 11, 45), (len(actions), len(single), len(keys))
+    expected = BINDINGS.keys() | VODKA_FLIGHT.keys()
+    assert actions.keys() == expected, actions.keys() ^ expected
+    assert single <= actions.keys() and len(single) == 12, single
+    assert len(keys) == 45, len(keys)
     assert set(ini_only) == set(LARP_AUXILIARY) and keys.keys().isdisjoint(ini_only), ini_only
     return actions, single, keys, ini_only
 
@@ -102,7 +105,7 @@ WORDS = {
     'below-status-bars': '状态栏下方', 'blue': '蓝色', 'red': '红色', 'amber': '琥珀色', 'magenta': '品红色',
     'white': '白色', 'black': '黑色', 'plum': '梅紫色', 'graphite': '石墨色', 'navy': '藏蓝色',
     'petrol': '蓝绿色', 'forest': '森林绿', 'wine': '酒红色', 'violet': '紫色', 'brown': '棕色',
-    'midnight': '午夜蓝',
+    'midnight': '午夜蓝', 'natural': '自然', 'standard': '标准', 'cinematic': '电影',
     'dlss': 'DLSS', 'fsr': 'FSR', 'xess': 'XeSS', 'mvfg': 'MVFG', 'dittosr': 'DittoSR', 'ditto': 'DittoSR',
     'rcas': 'RCAS', 'cas': 'CAS', 'nis': 'NIS', 'click': '单击左摇杆', 'hold': '按住左摇杆', 'tap': '连续轻按 A', 'holda': '按住 A',
     'en': '英语', 'de': '德语', 'fr': '法语', 'it': '意大利语', 'es': '西班牙语', 'pt-BR': '葡萄牙语（巴西）',
@@ -131,6 +134,16 @@ ABOUT = {
     'hdr_brightness': '调节 HDR 画面的整体亮度。', 'hdr_paper_white': '调节 HDR 模式下菜单和界面的亮度，单位为尼特。',
     'neural_rendering': '使用 DLSS 5 的神经渲染处理画面，需硬件与运行库支持。',
     'neural_rendering_scale': '调整神经渲染模型处理画面的分辨率比例。',
+    'neural_rendering_passes': '每帧重复处理的次数。次数越多，显卡负担和显存占用越高。8 GB 显卡或可用显存不足时只处理一次。',
+    'neural_rendering_style': '自然保留游戏原本的曝光和色彩。标准和电影会增强对比度、加深阴影。',
+    'neural_rendering_strength': '调整神经渲染画面与原始画面的混合比例。数值越低，保留的原始光照越多。',
+    'neural_rendering_detail': '调整表面细节和细微对比度。降低此项可减弱锐化，不影响分辨率。',
+    'neural_rendering_local_tone': '调整局部对比度和色调映射强度，默认为 0%。',
+    'neural_rendering_skin_detail': '调整人物皮肤的细节强度。自动使用模型默认值。',
+    'neural_rendering_auto_mask': '让 DLSS 5 自动为人物和前景生成遮罩，默认开启。',
+    'neural_rendering_preset': '自动由驱动选择。A 是主模型，B 更轻量、速度更快。',
+    'taa': '0 为关闭，大于 0 为开启，默认值为 1。VODKA 使用外部超分辨率技术时会保持开启。',
+    'texture_detail': '将游戏请求的流送纹理降低一或两级，可节省显存。可在 F9 性能面板查看显存占用。',
     'frame_warp': '启用实验性的 NVIDIA Reflex 2 帧变换，降低视角移动的延迟。',
     'frame_warp_reach': '限制帧变换对单帧画面的最大旋转角度。',
     'draw_scale': '统一调整物体和草地的显示距离。单独设置的细节距离优先。',
@@ -164,12 +177,12 @@ ABOUT = {
     'mfg_unlocker': '在支持的显卡上解锁额外帧生成倍率，部分型号需要另装组件。',
 }
 GROUP_KEYS = {
-    '显示': 'console resolution display_mode frame_rate vsync sync_interval allow_tearing ultrawide stretch hdr hdr_peak_brightness hdr_brightness hdr_black_level hdr_paper_white gamma exposure',
+    '显示': 'console resolution display_mode frame_rate frame_pacing vsync sync_interval allow_tearing ultrawide stretch hdr hdr_peak_brightness hdr_brightness hdr_black_level hdr_paper_white gamma exposure color_filter',
     '画质': 'graphics_quality_preset texture_detail draw_scale crowd_density traffic_density texture_quality directional_shadow_quality local_shadow_quality lighting_quality global_illumination_quality reflection_quality water_quality volumetrics_quality mirror_quality particle_quality tessellation subsurface_scatter_quality taa scaling_mode mip_bias',
-    '超分与帧生成': 'upscaler upscaler_mode upscaler_sharpening upscaler_sharpener ray_reconstruction frame_generation frame_generator fg_backend mfg_unlocker reflex antilag2 frame_warp frame_warp_reach dlss_preset dlss_int8 neural_rendering neural_rendering_scale',
+    '超分与帧生成': 'upscaler upscaler_mode upscaler_sharpening upscaler_sharpener ray_reconstruction frame_generation frame_generator fg_backend mfg_unlocker reflex antilag2 frame_warp frame_warp_reach dlss_preset dlss_int8 neural_rendering neural_rendering_scale neural_rendering_passes neural_rendering_style neural_rendering_strength neural_rendering_detail neural_rendering_local_tone neural_rendering_skin_detail neural_rendering_auto_mask neural_rendering_preset',
     '镜头与特效': 'first_person first_person_fov fov_first_vehicle fov_third_on_foot fov_third_vehicle motion_blur motion_blur_limit motion_blur_scale depth_of_field vignette aim_vignette dark_edges heat_haze film_grain lens_flares weather_fix rain_fix',
     '手柄': 'controls prompts ds_triggers ds_trigger_strength ds_lightbar ds_haptics haptics_gain left_stick_sensitivity left_stick_curve right_stick_sensitivity right_stick_curve ds_input',
-    '键鼠设置': 'enabled sensitivity native_aim aim_sensitivity invert_y wheel_invert menu_mouse keyboard_driving vehicle_auto_center native_actions auto_pad_layout wheel_weapon_switch sprint_mode ads_sensitivity lmb_melee walk_scale soft_trigger_scale smooth_steering wheel_phone_back wheel_radial_panels flight_mouse stick_drag_range',
+    '键鼠设置': 'enabled sensitivity native_aim aim_sensitivity invert_y wheel_invert menu_mouse keyboard_driving vehicle_auto_center native_actions aircraft_bumper_yaw aircraft_tenkeyless auto_pad_layout wheel_weapon_switch sprint_mode ads_sensitivity lmb_melee walk_scale soft_trigger_scale smooth_steering wheel_phone_back wheel_radial_panels flight_mouse stick_drag_range',
     '菜单': 'language game_language hud_placement hud_scale perf_overlay panel_scale panel_corner panel_opacity panel_color panel_small_detail perf_alerts advisor hide_pipeline_banner',
     '性能与内存': 'stream_budget card_budget kept_mips_mb inflate_cache_mb dstorage_cache_gb subrender_workers preload_threads keep_graphics_pipelines lazy_pipelines async_compute gpu_crash_diagnostics nvapi_cvv',
 }
@@ -285,7 +298,7 @@ def engine(model):
     add('vsync', '显示', '垂直同步', '减少画面撕裂，可能增加操作延迟。', 'env', 'LARP_VSYNC', SWITCH)
     add('allow_tearing', '显示', '允许画面撕裂', '可能降低输入延迟。出现水平断层时可以关闭。', 'env',
         'LARP_NO_TEARING', {'off': '1', 'on': '0'}, both)
-    add('ultrawide', '显示', '超宽屏适配', '为超宽屏输出启用画幅适配。', 'env', 'LARP_ULTRAWIDE', SWITCH)
+    add('ultrawide', '显示', '超宽屏适配', '为超宽屏输出启用画幅适配。VODKA 仅在分辨率为默认时使用此开关，指定分辨率后按所选尺寸自动适配。', 'env', 'LARP_ULTRAWIDE', SWITCH)
     add('dlss_preset', '超分与帧生成', 'DLSS 模型预设', '选择 DLSS 超分辨率模型，支持情况取决于运行库。', 'env',
         'LARP_DLSS_PRESET', list('MLKJEDCBA'))
     attach(model['dlss_preset'], 'larp', 'env', 'LARP_DLSS_PRESET', list('ABCDEFGHIJKLMNO'))
@@ -319,6 +332,8 @@ def engine(model):
         ('native_aim', 'NativeAim', '原生鼠标瞄准', '使用原生鼠标输入控制瞄准。'),
         ('menu_mouse', 'MenuMouse', '菜单鼠标', '允许在游戏菜单中使用鼠标。'),
         ('native_actions', 'NativeActions', '原生键鼠动作', '启用独立的车灯、快速投掷等动作。'),
+        ('aircraft_bumper_yaw', 'AircraftBumperYaw', '经典飞行操控', '使用肩键偏航，启用独立的飞机滚转和开火键。调整手柄映射需开启原生键鼠动作。'),
+        ('aircraft_tenkeyless', 'AircraftTenkeyless', '无小键盘飞行操控', '需先开启经典飞行操控。驾驶飞机时，用四个键盘视角键控制俯仰和滚转。'),
         ('auto_pad_layout', 'AutoPadLayout', '自动调整手柄布局', '使用键鼠时自动适配游戏的手柄按键方案。'),
         ('wheel_weapon_switch', 'WheelWeaponSwitch', '滚轮切换武器', '用鼠标滚轮切换武器。'),
         ('invert_y', 'InvertY', '反转鼠标纵轴', '鼠标向前移动时视角向下。'),
@@ -377,6 +392,14 @@ BINDINGS = {
 }
 
 
+# VODKA shares these optional, initially unbound controls with LARP only.
+VODKA_FLIGHT = {
+    'AircraftRollLeft': 'flight_roll_left',
+    'AircraftRollRight': 'flight_roll_right',
+    'AircraftFire': 'flight_fire',
+}
+
+
 # LARP's build_bindings reads these additional keys from controls.ini. They
 # emit the same pad buttons as existing actions, without context filtering.
 LARP_AUXILIARY = {
@@ -390,7 +413,6 @@ LARP_AUXILIARY = {
 
 def bindings(model, tr):
     actions, single, keys, ini_only = input_data()
-    assert set(actions) == set(BINDINGS)
     for action, (other, label) in BINDINGS.items():
         uid = 'control.auto_sprint' if action == 'Sprint' else 'control.' + (other or re.sub(r'(?<!^)(?=[A-Z])', '_', action).lower())
         default = actions[action]
@@ -421,6 +443,11 @@ def bindings(model, tr):
         }.get(key) or tr[about]
         model[uid] = dict(id=uid, label=tr[label], group='键位', description=description, kind='key',
                           default=default, choices=[], larp=dict(file='controls', key=key, single=False))
+    for action, key in VODKA_FLIGHT.items():
+        row = model['control.' + key]
+        assert row['default'] == actions[action], action
+        row['vodka'] = dict(file='controls', key=action, single=action in single)
+        row['description'] += 'VODKA 需开启经典飞行操控。'
     # Keep Dayline's existing defaults, including Enter and Backspace on the
     # shared A/B rows. Explicit "none" suppresses LARP's implicit shortcuts.
     for key in ini_only:
@@ -471,9 +498,8 @@ def catalog():
     bindings(model, tr)
     kovak(model, data)
     attach(model['ds_input'], 'larp', 'env', 'LARP_DS_SDL', {'default':'default','sdl':'1','native':'0'})
-    # Dayline owns the F9 painter. Do not expose a second set of style
-    # controls or allow a legacy profile to change one engine's layout.
-    for key in ('panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail'):
+    # Dayline owns the F9 shortcut and painter across all three cores.
+    for key in ('panel_key', 'panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail'):
         del model[key]
     attach(model['hide_pipeline_banner'], 'larp', 'env', 'UNIFIED_HIDE_PIPELINE_BANNER', SWITCH)
     for key in ('frame_rate', 'sensitivity', 'haptics_gain'):

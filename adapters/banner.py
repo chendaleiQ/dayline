@@ -12,9 +12,9 @@ def batch_counts(make: str, vodka: bool) -> str:
     sample = "            let waiting = WAITING.load(Ordering::Relaxed);"
     if vodka:
         initial = "(baseline.loads, baseline.passes, baseline.makes)"
-        read = """let totals = ProgressCounts::sample();
-            let cache_totals = (totals.loads, totals.passes, totals.makes);"""
-        make = once(make, "window.tick(ProgressCounts::sample(), waiting,", "window.tick(totals, waiting,")
+        # Share the core's sample with its stall/activity tracking.
+        sample = "            let counts = ProgressCounts::sample();"
+        read = "let cache_totals = (counts.loads, counts.passes, counts.makes);"
     else:
         initial = "(0u64, 0u64, 0u64)"
         read = """let cache_totals = (

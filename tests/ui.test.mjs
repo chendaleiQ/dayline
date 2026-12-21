@@ -84,7 +84,7 @@ test('某核心不支持的值仍显示为已选，且禁用', () => {
   assert.deepEqual(valuesOf(v.boot.config), {})
 })
 
-test('旧方案中的 120 FPS 仅在 VODKA 可用，切换核心保留原值，退役选项仍不可选', () => {
+test('旧方案中的两种超宽分辨率和 120 FPS 在 VODKA 恢复可用，切换核心保留原值', () => {
   const v = fixture()
   v.changedOnly = true
   const values = valuesOf(v.boot.config)
@@ -95,8 +95,10 @@ test('旧方案中的 120 FPS 仅在 VODKA 可用，切换核心保留原值，�
       Object.assign(values, old)
       const html = render(v)
       const restored = core === 'vodka' && rate === '120'
-      assert.equal(html.match(/此值不支持，已保留/g)?.length, restored ? 3 : 4)
-      assert.ok(html.includes(`value="${resolution}" disabled selected>${resolution.replace('x', ' × ')} · 不支持</option>`))
+      const wide = core === 'vodka'
+      assert.equal(html.match(/此值不支持，已保留/g)?.length, 4 - Number(wide) - Number(restored))
+      const option = `value="${resolution}" ${wide ? '' : 'disabled'} selected>${resolution.replace('x', ' × ')}`
+      assert.ok(html.includes(option + (wide ? '' : ' · 不支持') + '</option>'))
       for (const [id, text] of [['frame_rate', label], ['ultrawide', '自动'], ['hdr', '自动']]) {
         if (id === 'frame_rate' && restored) {
           assert.match(html, /data-choice="frame_rate" value="120"\s+aria-pressed="true"\s+title="120 FPS">120<\/button>/)
@@ -106,7 +108,7 @@ test('旧方案中的 120 FPS 仅在 VODKA 可用，切换核心保留原值，�
       }
       assert.deepEqual(values, old)
       for (const def of visibleRows(v)) {
-        assert.equal(supported(def, core, values[def.id]), def.id === 'frame_rate' && restored)
+        assert.equal(supported(def, core, values[def.id]), def.id === 'resolution' ? wide : def.id === 'frame_rate' && restored)
         assignValue(v.boot.config, def, def.default)
       }
       assert.deepEqual(values, {})

@@ -9,7 +9,7 @@ BUILD = ROOT / 'build'
 OUT = BUILD / 'payload'
 PLUGINS = OUT / 'plugins'
 HASHES = {
-    'Kerosene-0.14.1-alpha-larp.zip': 'cdd5b6b7faf4a0910d88f38998e672f046ccd4d1078aecd63ff1d76476922c6d',
+    'Kerosene-0.14.2-alpha-larp.zip': '66e75693733d5f0900007d3d38be8c2af951f5146ad56c8ba6ebf31615f22456',
     'ViceHook-0.28.1-windows-x64.zip': '1f680106b9502a3d7cdaec89749875ab07e2cb22f9b08ca73a4272abf6870834',
     'garage-1.2.0.zip': '5b7accf67e029cd8069ba15e6444c0a34029ba3c9f03ab6a87643ec2bbf81d34',
 }
@@ -31,7 +31,7 @@ def put(root, path, data):
 
 
 def stage():
-    with verified('Kerosene-0.14.1-alpha-larp.zip') as z:
+    with verified('Kerosene-0.14.2-alpha-larp.zip') as z:
         for name in z.namelist():
             if name.endswith('/'):
                 continue

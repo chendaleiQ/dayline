@@ -167,7 +167,19 @@ def apply(name, tree):
     perf = gpu / 'overlay/perf.rs'
     source = perf.read_text(encoding='utf-8')
     keys = inputs.read_text(encoding='utf-8')
-    if 'const F9: u8 = 0x78;' not in keys or 'keys.retain(|k| k.virtual_key != F9);' not in keys:
+    if name == 'vodka':
+        # rc.3 added a live performance key. Keep F9 reserved for Dayline
+        # even when a legacy settings file or environment requests another key.
+        if ('static PERF_KEY: AtomicU8 = AtomicU8::new(0x78);' not in keys
+                or 'keys.retain(|k| k.virtual_key != key);' not in keys):
+            raise ValueError('Unexpected VODKA performance key handling')
+        setter = 'pub(crate) fn set_perf_key(vk: u8) {'
+        keys = once(keys, setter, """static DAYLINE_KEYS: std::sync::LazyLock<bool> =
+    std::sync::LazyLock::new(|| std::env::var_os("UNIFIED_MENU_FILE").is_some());
+
+""" + setter + """
+    let vk = if *DAYLINE_KEYS { 0x78 } else { vk };""")
+    elif 'const F9: u8 = 0x78;' not in keys or 'keys.retain(|k| k.virtual_key != F9);' not in keys:
         raise ValueError('Core must consume the F9 key')
     if 'match n % 3 {' not in source or '_ => Size::Off,' not in source:
         raise ValueError('Unexpected F9 cycle')
@@ -181,9 +193,8 @@ def apply(name, tree):
         return;
     }''')
     if name == 'vodka':
-        keys = once(keys, '    (pad, alert_key(keys))', '''    static DAYLINE: std::sync::LazyLock<bool> =
-        std::sync::LazyLock::new(|| std::env::var_os("UNIFIED_MENU_FILE").is_some());
-    if *DAYLINE { (pad, keys) } else { (pad, alert_key(keys)) }''')
+        keys = once(keys, '    (pad, alert_key(keys), menu_block)',
+                    '    (pad, if *DAYLINE_KEYS { keys } else { alert_key(keys) }, menu_block)')
         advise = gpu / 'overlay/advisor_zh.rs'
         text = once(advise.read_text(encoding='utf-8'), '按 F11 隐藏  |  在 F10 → HDR/特效 → 性能提醒 中关闭',
                     '可在启动器中关闭性能提醒')
