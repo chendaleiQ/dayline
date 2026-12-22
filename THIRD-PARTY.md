@@ -6,7 +6,7 @@
 
 | 项目 | 构建依据 |
 | --- | --- |
-| [VODKA](https://github.com/skuza-oss/vodka/releases/tag/v0.8.1) | da4549a766325faecbd58d7c0b830b1614d2b44b，源码与配套资源来自同一发行版 |
+| [VODKA](https://github.com/skuza-oss/vodka/releases/tag/v0.9.0-rc.4) | 2c103816123d2fb1e4d79acba11674e3e5d9d4dc，源码与配套资源来自同一发行版 |
 | [LarpCity](https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.4-rc.2) | d659cb9a8f767c9dcc6a5c412fabce8f62fdfca8，核对三种 FULL 包。AMD 变体基于相同源树启用 AMD 编译开关，未复刻上游历史分支的每个提交 |
 | [Kovak](https://github.com/Diegodevcpp/Kovak/releases/tag/v1.3.0) | 1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1 |
 
@@ -14,7 +14,7 @@
 
 ## 插件
 
-- [Kerosene 0.14.1-alpha](https://github.com/ACDevkit/Kerosene/releases/tag/v0.14.1-alpha) 的 larp 变体，附带各自版本的 ViceHook。
+- [Kerosene 0.14.2-alpha](https://github.com/ACDevkit/Kerosene/releases/tag/v0.14.2-alpha) 的 larp 变体，附带各自版本的 ViceHook。
 - [Kerosene 本地源码](https://github.com/chendaleiQ/Kerosene) 的 examples/chaos-addon，基于 2fb1ef09278750566e2e7bf2823b3fd85e072bb1 构建。声明见 licenses/chaos。
 - [ViceHook 0.28.1](https://github.com/0x000NULL/vicehook/releases/tag/v0.28.1) 提供 ViceMenu、ViceLua、ViceHook.dll 和 Ethan Aldrich 的 Garage 1.2.0。声明见 licenses/vicehook。
 

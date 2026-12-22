@@ -204,9 +204,7 @@ impl Config {
                     // reject unsupported values and never pass them to engines.
                     let retired = matches!(
                         (id.as_str(), value.as_str()),
-                        ("frame_rate", "unlimited")
-                            | ("resolution", "3840x1600" | "2560x1080")
-                            | ("ultrawide" | "hdr", "auto")
+                        ("frame_rate", "unlimited") | ("ultrawide" | "hdr", "auto")
                     );
                     ensure!(retired || item.valid(value), "{} 的值无效", item.label);
                 }

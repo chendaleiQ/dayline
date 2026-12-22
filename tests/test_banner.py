@@ -29,6 +29,11 @@ class BannerTests(unittest.TestCase):
         fonts.extend(atlas)
         glyphs = fonts.unpack(atlas.read_bytes())
         text = Path(banner.__file__).with_suffix(".rs").read_text(encoding="utf-8")
+        # VODKA renders memory pressure in addition to the shared cache rows.
+        panel = patch.read_text(encoding="utf-8").split("+fn dayline_panel(", 1)[1].split("\ndiff --git ", 1)[0]
+        self.assertIn("正在回收缓存", panel)
+        self.assertIn("{slots}/{ceiling}", panel)
+        text += panel
         self.assertEqual({c for c in text if ord(c) > 127 and not any(glyphs.get(c, b""))}, set())
 
     def test_kovak_routes_top_through_the_shared_painter(self):
@@ -69,7 +74,8 @@ fn progress_panel(made: u64, of: u64) -> crate::overlay::Panel {
         overlay = src / "overlay.rs"
         overlay.touch()
         pipeline = src / "pipeline/make.rs"
-        pipeline.write_text(QUEUE + """let text = window.tick(ProgressCounts::sample(), waiting, of, listing);
+        pipeline.write_text(QUEUE + """            let counts = ProgressCounts::sample();
+            let text = window.tick(counts, waiting, of, listing);
             let state = (text, made, of, pressure);
                 crate::overlay::show_at_top(dayline_panel(text, made, of, pressure));
 if zh { "渲染管线" } else { "Pipelines" }
@@ -78,10 +84,10 @@ if zh { "渲染管线" } else { "Pipelines" }
             banner.apply("vodka", self.tree)
         make = pipeline.read_text(encoding="utf-8")
         self.assertEqual(make.count("ProgressCounts::sample()"), 1)
-        self.assertIn("window.tick(totals, waiting, of, listing)", make)
+        self.assertIn("window.tick(counts, waiting, of, listing)", make)
         self.assertIn("dayline_panel(text, made, of, pressure)", make)
         self.assertIn("(baseline.loads, baseline.passes, baseline.makes)", make)
-        self.assertIn("(totals.loads, totals.passes, totals.makes)", make)
+        self.assertIn("(counts.loads, counts.passes, counts.makes)", make)
         self.assertIn("cache_from = cache_totals;", make)
         self.assertIn("text.meter && of != 0 && crate::overlay::simplified_chinese()", make)
         self.assertIn("pipeline_cache_rows(&mut panel, cache)", make)

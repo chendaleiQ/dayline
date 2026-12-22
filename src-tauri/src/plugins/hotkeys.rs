@@ -177,6 +177,10 @@ fn edit(text: &str, ini: Ini, key: &str, reset: bool) -> Result<String> {
     }
     let add = match ini {
         Ini::Loader if reset || text.is_empty() => Some("reload_key=Insert".to_string()),
+        // KR reads its language from settings.ini. Seed only a fresh profile.
+        Ini::Kr if lines.trim().is_empty() => {
+            Some(format!("menu_key={key}{newline}language=zh-CN"))
+        }
         Ini::Kr => Some(format!("menu_key={key}")),
         // ViceMenu already uses F4 if open is absent.
         Ini::Vice if key != "F4" => Some(format!("open={key}")),
@@ -368,7 +372,23 @@ mod tests {
             edit("[keys]\nup=UP\n[menu]\nx=1", Ini::Vice, "F12", false)?,
             "[keys]\nup=UP\nopen=F12\n[menu]\nx=1"
         );
-        assert_eq!(edit("", Ini::Kr, "F4", false)?, "menu_key=F4\n");
+        Ok(())
+    }
+
+    #[test]
+    fn only_new_kr_profiles_start_in_simplified_chinese() -> Result<()> {
+        let fresh = edit("", Ini::Kr, "F4", false)?;
+        assert_eq!(fresh, "menu_key=F4\nlanguage=zh-CN\n");
+        assert_eq!(edit(&fresh, Ini::Kr, "F4", false)?, fresh);
+        assert_eq!(
+            edit("language=fr-FR\r\n", Ini::Kr, "Page Down", false)?,
+            "language=fr-FR\r\nmenu_key=Page Down\r\n"
+        );
+        assert_eq!(edit("", Ini::Vice, "F4", false)?, "");
+        assert_eq!(
+            edit("", Ini::Loader, "F4", false)?,
+            "[keys]\nreload_key=Insert\n"
+        );
         Ok(())
     }
 

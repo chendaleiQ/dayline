@@ -59,6 +59,10 @@
         "label": "默认"
       },
       {
+        "value": "5120x2160",
+        "label": "5120 × 2160"
+      },
+      {
         "value": "5120x1440",
         "label": "5120 × 1440"
       },
@@ -71,12 +75,28 @@
         "label": "3840 × 2160"
       },
       {
+        "value": "3840x1600",
+        "label": "3840 × 1600"
+      },
+      {
         "value": "3840x1200",
         "label": "3840 × 1200"
       },
       {
+        "value": "3840x1080",
+        "label": "3840 × 1080"
+      },
+      {
         "value": "3440x1440",
         "label": "3440 × 1440"
+      },
+      {
+        "value": "2880x1920",
+        "label": "2880 × 1920"
+      },
+      {
+        "value": "2880x1800",
+        "label": "2880 × 1800"
       },
       {
         "value": "2560x1600",
@@ -85,6 +105,14 @@
       {
         "value": "2560x1440",
         "label": "2560 × 1440"
+      },
+      {
+        "value": "2560x1080",
+        "label": "2560 × 1080"
+      },
+      {
+        "value": "2160x1440",
+        "label": "2160 × 1440"
       },
       {
         "value": "1920x1200",
@@ -103,6 +131,26 @@
         "label": "1664 × 936"
       },
       {
+        "value": "1600x1200",
+        "label": "1600 × 1200"
+      },
+      {
+        "value": "1600x900",
+        "label": "1600 × 900"
+      },
+      {
+        "value": "1440x1080",
+        "label": "1440 × 1080"
+      },
+      {
+        "value": "1440x900",
+        "label": "1440 × 900"
+      },
+      {
+        "value": "1280x960",
+        "label": "1280 × 960"
+      },
+      {
         "value": "1280x800",
         "label": "1280 × 800"
       },
@@ -118,15 +166,28 @@
       "key": "LARP_RESOLUTION",
       "values": {
         "default": "default",
+        "5120x2160": "5120x2160",
+        "5120x1440": "5120x1440",
         "3840x2400": "3840x2400",
         "3840x2160": "3840x2160",
+        "3840x1600": "3840x1600",
+        "3840x1080": "3840x1080",
         "3440x1440": "3440x1440",
+        "2880x1920": "2880x1920",
+        "2880x1800": "2880x1800",
         "2560x1600": "2560x1600",
         "2560x1440": "2560x1440",
+        "2560x1080": "2560x1080",
+        "2160x1440": "2160x1440",
         "1920x1200": "1920x1200",
         "1920x1080": "1920x1080",
         "1680x1050": "1680x1050",
         "1664x936": "1664x936",
+        "1600x1200": "1600x1200",
+        "1600x900": "1600x900",
+        "1440x1080": "1440x1080",
+        "1440x900": "1440x900",
+        "1280x960": "1280x960",
         "1280x800": "1280x800",
         "1280x720": "1280x720"
       }
@@ -293,6 +354,37 @@
     }
   },
   {
+    "id": "frame_pacing",
+    "group": "显示",
+    "label": "平滑帧间隔",
+    "description": "当游戏帧率低于上限时，让每帧的间隔保持均匀。可能会略微增加输入延迟。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "frame_pacing",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
     "id": "vsync",
     "group": "显示",
     "label": "垂直同步",
@@ -448,7 +540,7 @@
     "id": "ultrawide",
     "group": "显示",
     "label": "超宽屏适配",
-    "description": "为超宽屏输出启用画幅适配。",
+    "description": "为超宽屏输出启用画幅适配。VODKA 仅在分辨率为默认时使用此开关，指定分辨率后按所选尺寸自动适配。",
     "choices": [
       {
         "value": "default",
@@ -1373,6 +1465,52 @@
         "+1.0": "+1.0",
         "+1.5": "+1.5",
         "+2.0": "+2.0"
+      }
+    }
+  },
+  {
+    "id": "color_filter",
+    "group": "显示",
+    "label": "色彩滤镜",
+    "description": "减轻画面偏黄的问题。0% 保留原始画面，100% 时校正效果最强。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "0%",
+        "label": "0%"
+      },
+      {
+        "value": "25%",
+        "label": "25%"
+      },
+      {
+        "value": "50%",
+        "label": "50%"
+      },
+      {
+        "value": "75%",
+        "label": "75%"
+      },
+      {
+        "value": "100%",
+        "label": "100%"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "color_filter",
+      "values": {
+        "default": "default",
+        "0%": "0%",
+        "25%": "25%",
+        "50%": "50%",
+        "75%": "75%",
+        "100%": "100%"
       }
     }
   },
@@ -2574,7 +2712,7 @@
     "id": "taa",
     "group": "画质",
     "label": "时域抗锯齿",
-    "description": "游戏自带时域抗锯齿。0 为关闭，大于 0 为开启，游戏默认值为 1。",
+    "description": "0 为关闭，大于 0 为开启，默认值为 1。VODKA 使用外部超分辨率技术时会保持开启。",
     "choices": [
       {
         "value": "default",
@@ -3803,6 +3941,334 @@
         "75%": "75%",
         "50%": "50%",
         "25%": "25%"
+      }
+    }
+  },
+  {
+    "id": "neural_rendering_passes",
+    "group": "超分与帧生成",
+    "label": "神经渲染通道数",
+    "description": "每帧重复处理的次数。次数越多，显卡负担和显存占用越高。8 GB 显卡或可用显存不足时只处理一次。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "1x",
+        "label": "1x"
+      },
+      {
+        "value": "2x",
+        "label": "2x"
+      },
+      {
+        "value": "3x",
+        "label": "3x"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "neural_rendering_passes",
+      "values": {
+        "default": "default",
+        "1x": "1x",
+        "2x": "2x",
+        "3x": "3x"
+      }
+    }
+  },
+  {
+    "id": "neural_rendering_style",
+    "group": "超分与帧生成",
+    "label": "神经渲染风格",
+    "description": "自然保留游戏原本的曝光和色彩。标准和电影会增强对比度、加深阴影。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "natural",
+        "label": "自然"
+      },
+      {
+        "value": "standard",
+        "label": "标准"
+      },
+      {
+        "value": "cinematic",
+        "label": "电影"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "neural_rendering_style",
+      "values": {
+        "default": "default",
+        "natural": "natural",
+        "standard": "standard",
+        "cinematic": "cinematic"
+      }
+    }
+  },
+  {
+    "id": "neural_rendering_strength",
+    "group": "超分与帧生成",
+    "label": "神经渲染强度",
+    "description": "调整神经渲染画面与原始画面的混合比例。数值越低，保留的原始光照越多。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "100%",
+        "label": "100%"
+      },
+      {
+        "value": "80%",
+        "label": "80%"
+      },
+      {
+        "value": "60%",
+        "label": "60%"
+      },
+      {
+        "value": "40%",
+        "label": "40%"
+      },
+      {
+        "value": "20%",
+        "label": "20%"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "neural_rendering_strength",
+      "values": {
+        "default": "default",
+        "100%": "100%",
+        "80%": "80%",
+        "60%": "60%",
+        "40%": "40%",
+        "20%": "20%"
+      }
+    }
+  },
+  {
+    "id": "neural_rendering_detail",
+    "group": "超分与帧生成",
+    "label": "神经渲染细节",
+    "description": "调整表面细节和细微对比度。降低此项可减弱锐化，不影响分辨率。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "100%",
+        "label": "100%"
+      },
+      {
+        "value": "75%",
+        "label": "75%"
+      },
+      {
+        "value": "50%",
+        "label": "50%"
+      },
+      {
+        "value": "25%",
+        "label": "25%"
+      },
+      {
+        "value": "0%",
+        "label": "0%"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "neural_rendering_detail",
+      "values": {
+        "default": "default",
+        "100%": "100%",
+        "75%": "75%",
+        "50%": "50%",
+        "25%": "25%",
+        "0%": "0%"
+      }
+    }
+  },
+  {
+    "id": "neural_rendering_local_tone",
+    "group": "超分与帧生成",
+    "label": "神经渲染局部色调",
+    "description": "调整局部对比度和色调映射强度，默认为 0%。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "0%",
+        "label": "0%"
+      },
+      {
+        "value": "25%",
+        "label": "25%"
+      },
+      {
+        "value": "50%",
+        "label": "50%"
+      },
+      {
+        "value": "75%",
+        "label": "75%"
+      },
+      {
+        "value": "100%",
+        "label": "100%"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "neural_rendering_local_tone",
+      "values": {
+        "default": "default",
+        "0%": "0%",
+        "25%": "25%",
+        "50%": "50%",
+        "75%": "75%",
+        "100%": "100%"
+      }
+    }
+  },
+  {
+    "id": "neural_rendering_skin_detail",
+    "group": "超分与帧生成",
+    "label": "神经渲染皮肤细节",
+    "description": "调整人物皮肤的细节强度。自动使用模型默认值。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "auto",
+        "label": "自动"
+      },
+      {
+        "value": "0%",
+        "label": "0%"
+      },
+      {
+        "value": "25%",
+        "label": "25%"
+      },
+      {
+        "value": "50%",
+        "label": "50%"
+      },
+      {
+        "value": "75%",
+        "label": "75%"
+      },
+      {
+        "value": "100%",
+        "label": "100%"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "neural_rendering_skin_detail",
+      "values": {
+        "default": "default",
+        "auto": "auto",
+        "0%": "0%",
+        "25%": "25%",
+        "50%": "50%",
+        "75%": "75%",
+        "100%": "100%"
+      }
+    }
+  },
+  {
+    "id": "neural_rendering_auto_mask",
+    "group": "超分与帧生成",
+    "label": "神经渲染自动遮罩",
+    "description": "让 DLSS 5 自动为人物和前景生成遮罩，默认开启。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "neural_rendering_auto_mask",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "neural_rendering_preset",
+    "group": "超分与帧生成",
+    "label": "神经渲染预设",
+    "description": "自动由驱动选择。A 是主模型，B 更轻量、速度更快。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "auto",
+        "label": "自动"
+      },
+      {
+        "value": "A",
+        "label": "A"
+      },
+      {
+        "value": "B",
+        "label": "B"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "neural_rendering_preset",
+      "values": {
+        "default": "default",
+        "auto": "auto",
+        "A": "A",
+        "B": "B"
       }
     }
   },
@@ -6203,6 +6669,68 @@
     }
   },
   {
+    "id": "aircraft_bumper_yaw",
+    "group": "键鼠设置",
+    "label": "经典飞行操控",
+    "description": "使用肩键偏航，启用独立的飞机滚转和开火键。调整手柄映射需开启原生键鼠动作。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "controls",
+      "key": "AircraftBumperYaw",
+      "values": {
+        "default": "default",
+        "off": "0",
+        "on": "1"
+      }
+    }
+  },
+  {
+    "id": "aircraft_tenkeyless",
+    "group": "键鼠设置",
+    "label": "无小键盘飞行操控",
+    "description": "需先开启经典飞行操控。驾驶飞机时，用四个键盘视角键控制俯仰和滚转。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "controls",
+      "key": "AircraftTenkeyless",
+      "values": {
+        "default": "default",
+        "off": "0",
+        "on": "1"
+      }
+    }
+  },
+  {
     "id": "auto_pad_layout",
     "group": "键鼠设置",
     "label": "自动调整手柄布局",
@@ -7776,7 +8304,7 @@
     "id": "control.flight_roll_left",
     "label": "飞机：左滚转",
     "group": "键位",
-    "description": "驾驶飞行器时向左滚转。",
+    "description": "驾驶飞行器时向左滚转。VODKA 需开启经典飞行操控。",
     "kind": "key",
     "default": "",
     "choices": [],
@@ -7784,13 +8312,18 @@
       "file": "controls",
       "key": "flight_roll_left",
       "single": false
+    },
+    "vodka": {
+      "file": "controls",
+      "key": "AircraftRollLeft",
+      "single": false
     }
   },
   {
     "id": "control.flight_roll_right",
     "label": "飞机：右滚转",
     "group": "键位",
-    "description": "驾驶飞行器时向右滚转。",
+    "description": "驾驶飞行器时向右滚转。VODKA 需开启经典飞行操控。",
     "kind": "key",
     "default": "",
     "choices": [],
@@ -7798,13 +8331,18 @@
       "file": "controls",
       "key": "flight_roll_right",
       "single": false
+    },
+    "vodka": {
+      "file": "controls",
+      "key": "AircraftRollRight",
+      "single": false
     }
   },
   {
     "id": "control.flight_fire",
     "label": "飞机：开火（RB）",
     "group": "键位",
-    "description": "驾驶飞行器时发射机载武器。",
+    "description": "驾驶飞行器时发射机载武器。VODKA 需开启经典飞行操控。",
     "kind": "key",
     "default": "",
     "choices": [],
@@ -7812,6 +8350,11 @@
       "file": "controls",
       "key": "flight_fire",
       "single": false
+    },
+    "vodka": {
+      "file": "controls",
+      "key": "AircraftFire",
+      "single": true
     }
   },
   {

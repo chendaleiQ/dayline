@@ -28,10 +28,20 @@ pub fn toggle() { PRESSES.fetch_add(1, Ordering::Relaxed); }
 ''')
         advisor = gpu / 'advisor_zh.rs'
         advisor.write_text('按 F11 隐藏  |  在 F10 → HDR/特效 → 性能提醒 中关闭')
-        inputs.write_text('''// const F9: u8 = 0x78; keys.retain(|k| k.virtual_key != F9);
+        inputs.write_text('''use std::sync::atomic::AtomicU8;
+static PERF_KEY: AtomicU8 = AtomicU8::new(0x78);
+pub(crate) fn set_perf_key(vk: u8) {
+    PERF_KEY.store(vk, Ordering::Relaxed);
+}
+struct Key { virtual_key: u8 }
+fn filter(mut keys: Vec<Key>) -> Vec<Key> {
+    let key = PERF_KEY.load(Ordering::Relaxed);
+    keys.retain(|k| k.virtual_key != key);
+    keys
+}
 fn alert_key(_: u8) -> u8 { 0 }
-fn route(pad: u8, keys: u8) -> (u8, u8) {
-    (pad, alert_key(keys))
+fn route(pad: u8, keys: u8, menu_block: u32) -> (u8, u8, u32) {
+    (pad, alert_key(keys), menu_block)
 }
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 fn menu_shown() -> bool { SLOTS[0].shown.load(Ordering::Acquire) }
@@ -45,7 +55,10 @@ fn main() {
     SLOTS[0].shown.store(false, Ordering::Release);
     perf::toggle();
     assert_eq!(PRESSES.load(Ordering::Relaxed), 1);
-    println!("{:?}", route(5, 122));
+    set_perf_key(0x7B);
+    let keys = filter(vec![Key { virtual_key: 0x78 }, Key { virtual_key: 0x7B }]);
+    assert_eq!(keys.len(), 1);
+    println!("{} {:?}", keys[0].virtual_key, route(5, 122, 42));
 }
 ''')
         for _ in range(2):
@@ -58,9 +71,9 @@ fn main() {
             subprocess.run(['rustc', '--edition', '2021', '-o', exe, inputs], check=True)
             env = os.environ.copy()
             env.pop('UNIFIED_MENU_FILE', None)
-            self.assertEqual(subprocess.check_output([exe], env=env, text=True).strip(), '(5, 0)')
+            self.assertEqual(subprocess.check_output([exe], env=env, text=True).strip(), '120 (5, 0, 42)')
             env['UNIFIED_MENU_FILE'] = 'menu.tsv'
-            self.assertEqual(subprocess.check_output([exe], env=env, text=True).strip(), '(5, 122)')
+            self.assertEqual(subprocess.check_output([exe], env=env, text=True).strip(), '123 (5, 122, 42)')
 
     @unittest.skipUnless(shutil.which('rustc'), 'Rust harness needs rustc')
     def test_kovak_button_pair_must_belong_to_one_routed_pad(self):
@@ -138,12 +151,14 @@ fn main() {
             perf, keys, painter = [s.decode() for s in snapshot[:3]]
             self.assertIn('(0x76, menu::FIRST_PERSON)', keys)
             self.assertIn('(0x79, menu::TOGGLE)', keys)
-            self.assertIn('keys.retain(|k| k.virtual_key != F9);', keys)
             if name == 'vodka':
+                self.assertIn('if *DAYLINE_KEYS { 0x78 }', keys)
+                self.assertIn('keys.retain(|k| k.virtual_key != key);', keys)
                 self.assertIn('super::menu_shown()', perf)
                 perf += (root / tree.name / gpu / 'overlay/hud.rs').read_text()
                 perf += (root / tree.name / gpu / 'overlay/hud_rows.rs').read_text()
             else:
+                self.assertIn('keys.retain(|k| k.virtual_key != F9);', keys)
                 self.assertIn('super::SLOTS[super::Place::Middle as usize].shown.load(Ordering::Acquire)', perf)
             small, full = ('Small', 'Medium') if name == 'larp' else ('Simple', 'Full')
             for token in [f'1 => Size::{small}', f'2 => Size::{full}', '_ => Size::Off',

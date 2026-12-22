@@ -11,7 +11,7 @@ index 0ad2988..07f7ff2 100644
   "zlib-rs",
  ]
 diff --git a/crates/larp-gpu/Cargo.toml b/crates/larp-gpu/Cargo.toml
-index cb2e8d7..02e2cbf 100644
+index aeb850a..443b49d 100644
 --- a/crates/larp-gpu/Cargo.toml
 +++ b/crates/larp-gpu/Cargo.toml
 @@ -21,8 +21,10 @@ larp-formats.workspace = true
@@ -23,9 +23,9 @@ index cb2e8d7..02e2cbf 100644
 +windows-core.workspace = true
  windows = { workspace = true, features = [
 +    "Win32_Graphics_DirectWrite",
+     "Win32_Devices_Display",
      "Win32_Graphics_Direct3D",
      "Win32_Graphics_Direct3D_Fxc",
-     "Win32_Graphics_Direct3D12",
 diff --git a/crates/larp-gpu/src/overlay.rs b/crates/larp-gpu/src/overlay.rs
 index 406490a..8786d00 100644
 --- a/crates/larp-gpu/src/overlay.rs
@@ -150,10 +150,10 @@ index 0000000..79a917b
 +FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/crates/larp-gpu/src/overlay/advisor.rs b/crates/larp-gpu/src/overlay/advisor.rs
-index 02adeee..d5b717b 100644
+index d479ef6..76c926f 100644
 --- a/crates/larp-gpu/src/overlay/advisor.rs
 +++ b/crates/larp-gpu/src/overlay/advisor.rs
-@@ -375,7 +375,7 @@ fn live_diagnosis(s: &AdvisorSample, previous_cap: &mut Option<u32>) -> Diagnosi
+@@ -386,7 +386,7 @@ fn live_diagnosis(s: &AdvisorSample, previous_cap: &mut Option<u32>) -> Diagnosi
      diagnosis
  }
 
@@ -162,7 +162,7 @@ index 02adeee..d5b717b 100644
      bytes as f64 / f64::from(1u32 << 30)
  }
 
-@@ -573,6 +573,12 @@ fn ready_to_stamp(world: Option<Duration>) -> bool {
+@@ -584,6 +584,12 @@ fn ready_to_stamp(world: Option<Duration>) -> bool {
  impl Diagnosis {
      /// The same advice in F9, F10 and the limiter bar.
      pub fn limiter(&self) -> Option<Limiter> {
@@ -175,10 +175,10 @@ index 02adeee..d5b717b 100644
          let (headline, figure, tip) = match *self {
              Self::Measuring => return None,
              Self::VramFull { usage, fix } => ("VRAM is full".into(), usage.map(Usage::figure), fix.advice()),
-@@ -810,6 +816,10 @@ impl Alerts {
+@@ -824,6 +830,10 @@ impl Cause {
+     }
 
- impl Cause {
-     fn warning(self) -> Notice {
+     fn warning_with_dismiss(self, dismiss_overridden: bool) -> Notice {
 +        if super::simplified_chinese() {
 +            let [headline, detail, dismiss] = super::advisor_zh::lines(self);
 +            return Notice::Warning { headline, detail, keys: vec![KeyHint { keys: vec![], action: dismiss }] };
@@ -6431,10 +6431,10 @@ index 857bf7b..d103796 100644
 
  pub(crate) fn hide_top() {
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index c90c19e..e01227e 100644
+index d3a654c..5d7deb7 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
-@@ -2558,7 +2558,7 @@ fn progress(baseline: ProgressCounts) {
+@@ -2676,7 +2676,7 @@ fn progress(baseline: ProgressCounts) {
              let state = (text, made, of, pressure);
              if visible && shown != Some(state) {
                  shown = Some(state);
@@ -6443,7 +6443,7 @@ index c90c19e..e01227e 100644
              } else if !visible && shown.take().is_some() {
                  crate::overlay::hide_top();
              }
-@@ -2570,6 +2570,72 @@ fn progress(baseline: ProgressCounts) {
+@@ -2688,6 +2688,73 @@ fn progress(baseline: ProgressCounts) {
      }
  }
 
@@ -6489,22 +6489,23 @@ index c90c19e..e01227e 100644
 +            spans: Vec::new(),
 +        });
 +    }
-+    if let Some(Pressure { resource, slots }) = pressure {
-+        let resource = match (resource, zh) {
-+            (super::MemoryLimit::Commit, true) => "可提交内存",
-+            (super::MemoryLimit::Ram, true) => "可用内存",
-+            (super::MemoryLimit::Commit, false) => "Windows commit",
-+            (super::MemoryLimit::Ram, false) => "available RAM",
++    if let Some(Pressure { resource, slots, ceiling, reclaiming }) = pressure {
++        let status = match (resource, reclaiming, zh) {
++            (super::MemoryLimit::Commit, _, true) => "可提交内存不足",
++            (super::MemoryLimit::Ram, true, true) => "正在回收缓存",
++            (super::MemoryLimit::Ram, false, true) => "可用内存不足",
++            (super::MemoryLimit::Commit, _, false) => "Low virtual memory",
++            (super::MemoryLimit::Ram, true, false) => "Freeing shader cache",
++            (super::MemoryLimit::Ram, false, false) => "Low available RAM",
 +        };
-+        let workers = if slots == 1 { "worker" } else { "workers" };
 +        panel.rows.push(Row {
 +            band: Band::Plain,
 +            spans: vec![Span {
 +                column: 0,
 +                text: if zh {
-+                    format!("{resource}不足，最多使用 {slots} 个线程")
++                    format!("{status}，线程 {slots}/{ceiling}")
 +                } else {
-+                    format!("Low {resource} - up to {slots} {workers}")
++                    format!("{status}, {slots}/{ceiling} workers")
 +                },
 +                tone: Tone::Later,
 +            }],
@@ -6514,7 +6515,7 @@ index c90c19e..e01227e 100644
 +}
 +
  fn progress_panel(text: ProgressText, made: u64, of: u64, pressure: Option<Pressure>) -> larp_overlay::Notice {
-     let warning = pressure.map(|Pressure { resource, slots }| {
+     let warning = pressure.map(|Pressure { resource, slots, ceiling, reclaiming }| {
          let resource = match resource {
 diff --git a/crates/larp-hle/Cargo.toml b/crates/larp-hle/Cargo.toml
 index d7d54c8..d86f345 100644

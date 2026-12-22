@@ -451,7 +451,10 @@ fn retired_core_profiles_fall_back_without_moving_saves_or_losing_settings() -> 
         assert_eq!(fs::read(&external)?, old_external);
         let plan = engine::prepare(&session.host, config)?;
         assert_eq!(plan.base, expected);
-        assert_eq!(env(&plan.cmd, "LARP_RESOLUTION"), None);
+        assert_eq!(
+            env(&plan.cmd, "LARP_RESOLUTION").as_deref(),
+            (expected == "vodka").then_some("3840x1600")
+        );
         let target = sessions.join(expected).join("data").join(files::TITLE);
         let ini = fs::read_to_string(target.join("settings.ini"))?;
         for key in [
