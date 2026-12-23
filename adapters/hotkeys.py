@@ -105,6 +105,8 @@ def _larp(perf, ref):
     # Dayline supplies the shared Chinese names; standalone keeps its locale.
     names = section(ref, '    fn chinese_label(', '    // Keep the upstream Frame Warp')
     pools = section(ref, '    fn pool_name(', '    /// A row of a label')
+    sharpen = '            Pool::Sharpen => "锐化",'
+    pools = once(pools, sharpen, sharpen + '\n            Pool::Stabilise => "画面稳定",')
     progress = ref[ref.index('    fn pipeline_progress('):]
     helpers = _session() + names + pools + progress + '''
     fn text_columns(value: &str) -> u16 {
@@ -168,30 +170,26 @@ def apply(name, tree):
     source = perf.read_text(encoding='utf-8')
     keys = inputs.read_text(encoding='utf-8')
     if name == 'vodka':
-        # rc.3 added a live performance key. Keep F9 reserved for Dayline
-        # even when a legacy settings file or environment requests another key.
+        # VODKA 0.9 makes all three keys configurable. Pin them at the
+        # setters, before the advisor and mouse bindings see their values.
         if ('static PERF_KEY: AtomicU8 = AtomicU8::new(0x78);' not in keys
                 or 'keys.retain(|k| k.virtual_key != key);' not in keys):
             raise ValueError('Unexpected VODKA performance key handling')
-        setter = 'pub(crate) fn set_perf_key(vk: u8) {'
-        keys = once(keys, setter, """static DAYLINE_KEYS: std::sync::LazyLock<bool> =
-    std::sync::LazyLock::new(|| std::env::var_os("UNIFIED_MENU_FILE").is_some());
-
-""" + setter + """
-    let vk = if *DAYLINE_KEYS { 0x78 } else { vk };""")
+        for action, vk in [('perf', '0x78'), ('menu', '0x79'), ('first_person', '0x76')]:
+            setter = f'pub(crate) fn set_{action}_key(vk: u8) {{'
+            keys = once(keys, setter, setter + f'\n    let vk = if *DAYLINE_KEYS {{ {vk} }} else {{ vk }};')
+        anchor = 'static PERF_KEY: AtomicU8 = AtomicU8::new(0x78);'
+        keys = once(keys, anchor, anchor + """
+static DAYLINE_KEYS: std::sync::LazyLock<bool> =
+    std::sync::LazyLock::new(|| std::env::var_os("UNIFIED_MENU_FILE").is_some());""")
+        # Leave the edge tracker and key removal active while F10 is open.
+        # Skip the whole settings callback, including its write and repaint.
+        edge = 'if keys.len() != before && !was_held {'
+        keys = once(keys, edge, 'if keys.len() != before && !was_held && !(*DAYLINE_KEYS && mnk::menu_open()) {')
     elif 'const F9: u8 = 0x78;' not in keys or 'keys.retain(|k| k.virtual_key != F9);' not in keys:
         raise ValueError('Core must consume the F9 key')
     if 'match n % 3 {' not in source or '_ => Size::Off,' not in source:
         raise ValueError('Unexpected F9 cycle')
-    # All callers latch the press before toggle(), including LARP's separate
-    # present-time poll. Holding F9 through menu close cannot replay that edge.
-    toggle = 'pub fn toggle() {'
-    visible = ('super::menu_shown()' if name == 'vodka' else
-               'super::SLOTS[super::Place::Middle as usize].shown.load(Ordering::Acquire)')
-    source = once(source, toggle, toggle + '''
-    if ''' + visible + ''' {
-        return;
-    }''')
     if name == 'vodka':
         keys = once(keys, '    (pad, alert_key(keys), menu_block)',
                     '    (pad, if *DAYLINE_KEYS { keys } else { alert_key(keys) }, menu_block)')
@@ -199,9 +197,15 @@ def apply(name, tree):
         text = once(advise.read_text(encoding='utf-8'), '按 F11 隐藏  |  在 F10 → HDR/特效 → 性能提醒 中关闭',
                     '可在启动器中关闭性能提醒')
         inputs.write_text(keys, encoding='utf-8')
-        perf.write_text(source, encoding='utf-8')
         advise.write_text(text, encoding='utf-8')
         return
+    # LARP and Kovak latch the key before calling toggle().
+    toggle = 'pub fn toggle() {'
+    visible = 'epoch.load(Ordering::Acquire) != 0' if name == 'larp' else 'shown.load(Ordering::Acquire)'
+    source = once(source, toggle, toggle + f"""
+    if super::SLOTS[super::Place::Middle as usize].{visible} {{
+        return;
+    }}""")
     ref = (RENDERER / 'hud_rows.rs').read_text(encoding='utf-8')
     if name == 'kovak':
         painter = gpu / 'overlay.rs'

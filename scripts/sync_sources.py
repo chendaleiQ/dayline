@@ -125,6 +125,15 @@ def garage_contents(directory, digest):
                         'oversized Garage payload')
                 result[name] = archive.read(entry)
             require(result.get('scripts/garage/main.lua'), 'missing Garage entry point')
+            # ViceHook also republishes Garage for documentation corrections.
+            # Ignore only the text of these two existing files. A rename,
+            # addition, binary payload, license or runtime change still blocks.
+            for name in ('scripts/garage/README.md', 'scripts/garage/CHANGELOG.md'):
+                if name in result:
+                    text = result[name].decode('utf-8-sig')
+                    require(text.strip() and all(c in '\r\n\t' or ord(c) >= 32 for c in text),
+                            'invalid Garage documentation')
+                    result[name] = b''
             return result
     except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zlib.error) as exc:
         raise ValueError('unreadable Garage archive') from exc

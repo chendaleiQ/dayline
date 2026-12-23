@@ -124,6 +124,9 @@ jobs:
           path: build/candidate
       - run: git apply build/prepared.patch
       - run: ./scripts/check-install.ps1 -Directory build/candidate
+      - name: Verify offline preparation and empty pipeline history on each engine
+        timeout-minutes: 5
+        run: ./scripts/check-precompile.ps1
   promote:
     needs: [check, windows]
     runs-on: ubuntu-24.04

@@ -47,17 +47,26 @@ impl Preparation {
     // prepared. The driver check uses the selected replacement when available.
     pub fn prepare(&self, bytes: &[u8], hash: blake3::Hash) -> Outcome {
         use larp_shader::HwStage;
-        let Ok((mut shader, _)) = crate::shader_cache::host_shader(bytes, Some(hash.as_bytes()))
-        else {
-            return Outcome::Skipped;
-        };
         let hex = hash.to_hex();
         let name = &hex[..16];
+        // Match gameplay's cache key and register layout for replacement shaders.
+        let console = larp_shader::emit::moves_user_data()
+            && ["pixel", "compute", "vertex", "mesh"]
+                .into_iter()
+                .any(|stage| crate::shader_replace::has(name, stage));
+        let translate = if console {
+            crate::shader_cache::host_shader_console_layout
+        } else {
+            crate::shader_cache::host_shader
+        };
+        let Ok((mut shader, _)) = translate(bytes, Some(hash.as_bytes())) else {
+            return Outcome::Skipped;
+        };
         if crate::pipeline::dayline_skip(name) {
             return Outcome::Translated;
         }
         if let Some(stage) = crate::shader_replace::stage_name(shader.stage) {
-            crate::shader_replace::apply(name, stage, &mut shader);
+            crate::shader_replace::apply(name, stage, &mut shader, console);
         }
         let checked = match shader.stage {
             HwStage::Cs => self.host.compute_pipeline(&shader),

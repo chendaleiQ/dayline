@@ -1,5 +1,5 @@
 # Exercise the actual updater in a disposable, empty Windows CI profile.
-param([Parameter(Mandatory=$true)][string] $Directory)
+param([Parameter(Mandatory=$true)][string] $Directory, [switch] $OriginOnly)
 $ErrorActionPreference = 'Stop'
 $dir = (Resolve-Path $Directory).Path
 $tag = 'v' + (Get-Content -Raw package.json | ConvertFrom-Json).version
@@ -17,8 +17,12 @@ function Get-LiveIndex([string]$url, [string]$path) {
     if ($LASTEXITCODE -ne 0 -or $status -ne '200') { throw "Index unavailable at $url ($status)" }
 }
 Get-LiveIndex $origin $index
-Get-LiveIndex $cos "$index.cos"
-if ((Get-FileHash $index).Hash -ne (Get-FileHash "$index.cos").Hash) { throw 'COS and origin indexes differ' }
+$download = $origin
+if (!$OriginOnly) {
+    Get-LiveIndex $cos "$index.cos"
+    if ((Get-FileHash $index).Hash -ne (Get-FileHash "$index.cos").Hash) { throw 'COS and origin indexes differ' }
+    $download = $cos
+}
 $meta = (Get-Content $index -Raw | ConvertFrom-Json).payload | ConvertFrom-Json
 if ($meta.releases[0].tag -ne $tag) { throw 'Unexpected live version' }
 foreach ($asset in @('Dayline-Setup.exe', 'Dayline-Win64.zip')) {
@@ -30,13 +34,13 @@ foreach ($asset in @('Dayline-Setup.exe', 'Dayline-Win64.zip')) {
         if ($file.Read($sample, 0, $sample.Length) -ne $sample.Length) { throw "Short local file: $asset" }
     } finally { $file.Dispose() }
     $format = '%{http_code} %{size_download} %header{content-range}'
-    $range = curl.exe @options --max-filesize 4096 --range 4096-8191 -o "$index.part" -w $format "$cos/$tag/$asset"
-    if ($LASTEXITCODE -ne 0 -or $range -ne "206 4096 bytes 4096-8191/$size") { throw "Invalid COS range for $asset ($range)" }
+    $range = curl.exe @options --max-filesize 4096 --range 4096-8191 -o "$index.part" -w $format "$download/$tag/$asset"
+    if ($LASTEXITCODE -ne 0 -or $range -ne "206 4096 bytes 4096-8191/$size") { throw "Invalid range for $asset at $download ($range)" }
     if ([Convert]::ToBase64String($sample) -cne [Convert]::ToBase64String([IO.File]::ReadAllBytes("$index.part"))) {
-        throw "COS bytes differ for $asset"
+        throw "Download bytes differ for $asset at $download"
     }
 }
-Write-Output 'Verified identical signed indexes and matching COS ranges for both Windows packages.'
+Write-Output "Verified matching ranges for both Windows packages at $download."
 $base = if (Test-Path 'previous/Dayline-Win64.zip') { (Resolve-Path 'previous').Path } else { $dir }
 [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $base 'Dayline-Win64.zip'),$portable)
 $installer = Start-Process -FilePath (Join-Path $base 'Dayline-Setup.exe') -ArgumentList '/S' -Wait -PassThru

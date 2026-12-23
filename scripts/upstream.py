@@ -46,7 +46,7 @@ def github(result, key):
     entries = {a['name']: a.get('digest') for a in row['assets']}
     if len(entries) != len(row['assets']):
         raise ValueError('Duplicate release asset')
-    names = {'vodka': ['vodka-win64.zip'], 'kovak': ['kovak-win64.zip'],
+    names = {'kovak': ['kovak-win64.zip'],
              'kerosene': [f'Kerosene-{tag[1:]}-larp.zip'],
              'vicehook': [f'ViceHook-{tag[1:]}-windows-x64.zip']}[key]
     if key == 'vicehook':
@@ -57,7 +57,7 @@ def github(result, key):
         if not digest.startswith('sha256:'):
             raise ValueError(f'Missing release digest for {name}')
         result['assets'].append(asset(base, name, digest[7:]))
-    if key in ('vodka', 'kovak'):
+    if key == 'kovak':
         # The release target can be a branch or an annotated tag. Resolve
         # the exact Git object used by the corresponding source build.
         repo = REPOS[key].split('github.com/')[1]
@@ -67,23 +67,41 @@ def github(result, key):
         result['commit'] = commit
 
 
-def larp(result):
+def gitea(result, key):
+    """Resolve Gitea tags to peeled commits and verify the publisher's checksum list."""
     source = result['source_url']
     tag, row = release(source)
     result['tag'] = tag
     base = f'{source}/download/{tag}'
-    sums = get(base + '/SHA256SUMS.txt').decode()
-    digests = {name: digest for digest, name in re.findall(r'(?m)^([a-fA-F0-9]{64})[ \t]+\*?(\S+)', sums)}
-    for variant in ('nvidia', 'amd', 'arc'):
-        suffix = '' if variant == 'nvidia' else '-' + variant
-        name, = [a['name'] for a in row['assets'] if a['name'].endswith(f'-windows{suffix}-FULL.zip')]
-        result['assets'].append(asset(base, name, digests[name], variant=variant))
+    names = [item['name'] for item in row['assets']]
+    if len(names) != len(set(names)):
+        raise ValueError('Duplicate release asset')
+    if key == 'vodka' and not {'vodka-win64.zip', 'SHA256SUMS.txt'} <= set(names):
+        raise ValueError('Incomplete VODKA Windows release')
+    sums = get(base + '/SHA256SUMS.txt').decode('utf-8-sig')
+    digests = {}
+    for line in sums.splitlines():
+        if not line.strip():
+            continue
+        entry = re.fullmatch(r'([a-fA-F0-9]{64})[ \t]+\*?(\S+)', line.strip())
+        if not entry or entry[2] in digests:
+            raise ValueError('Invalid or duplicate release checksum')
+        digests[entry[2]] = entry[1]
+    if key == 'vodka':
+        name = 'vodka-win64.zip'
+        result['assets'].append(asset(base, name, digests[name]))
+    else:
+        for variant in ('nvidia', 'amd', 'arc'):
+            suffix = '' if variant == 'nvidia' else '-' + variant
+            name, = [n for n in names if n.endswith(f'-windows{suffix}-FULL.zip')]
+            result['assets'].append(asset(base, name, digests[name], variant=variant))
     commit = row.get('target_commitish', '')
+    if key == 'vodka' or not re.fullmatch('[0-9a-f]{40}', commit):
+        repo = urllib.parse.urlsplit(REPOS[key])
+        api = f'https://{repo.netloc}/api/v1/repos{repo.path}/tags/{tag}'
+        commit = json.loads(get(api))['commit']['sha']
     if not re.fullmatch('[0-9a-f]{40}', commit):
-        api = source.replace('/larpcity/larp/releases', '/api/v1/repos/larpcity/larp/tags/')
-        commit = json.loads(get(api + tag))['commit']['sha']
-    if not re.fullmatch('[0-9a-f]{40}', commit):
-        raise ValueError('Invalid LarpCity commit')
+        raise ValueError('Invalid release commit')
     result['commit'] = commit
 
 
@@ -91,8 +109,8 @@ def inspect(key):
     url, pinned, locked = LOCK[key]
     result = dict(source_url=url, pinned=pinned, tag=None, commit=None, assets=[], error=None)
     try:
-        if key == 'larp':
-            larp(result)
+        if key in ('larp', 'vodka'):
+            gitea(result, key)
         else:
             github(result, key)
         candidate = result['tag'] or result['commit']

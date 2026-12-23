@@ -40,7 +40,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
         Plugin {
             id: "kerosene".into(),
             name: "Kerosene · KR".into(),
-            version: "0.14.2-alpha".into(),
+            version: "0.14.5-alpha".into(),
             description: "手柄按 RB + 十字键左打开菜单。仅供离线故事模式使用。".into(),
             compatible: has_kr,
             enabled: true,
@@ -58,7 +58,7 @@ pub fn list(root: &Path, home: &Path) -> Result<Vec<Plugin>> {
         Plugin {
             id: "vicemenu".into(),
             name: "ViceMenu".into(),
-            version: "0.28.1".into(),
+            version: "0.31.0".into(),
             description: "故事模式修改器，支持 Lua 扩展。手柄按 RB + 十字键右打开菜单。".into(),
             compatible: has_vice,
             enabled: false,

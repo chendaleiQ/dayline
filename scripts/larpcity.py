@@ -10,17 +10,17 @@ import tempfile
 import zipfile
 
 DIST = Path(__file__).resolve().parents[1] / 'build' / 'downloads'
-VERSION = '1.4-rc.2'
+VERSION = '1.4-rc.3'
 REPO = 'https://git.larpcity.xyz/larpcity/larp'
 DOWNLOAD = f'{REPO}/releases/download/v{VERSION}'
 # SHA256SUMS.txt from the tagged release. Never trust checksums fetched at build time.
 PACKAGES = {
-    'nvidia': ('larp-v1.4-rc.2-windows-FULL.zip',
-               'b266771fcb105b33cb9ba7991fe73557fb79d28e9d4ce97e528fdff8c3800e37'),
-    'amd': ('larp-v1.4-amd-rc.2-windows-amd-FULL.zip',
-            '3d5e12e815942e8edc0cfa50e3d06659b2183716614f5dcc9f4027f0a7a693e3'),
-    'arc': ('larp-v1.4-arc-rc.2-windows-arc-FULL.zip',
-            'ffaec706610240b86dc30b062075db09a5fbdd2e3352b44339708c25ee971c2f'),
+    'nvidia': ('larp-v1.4-rc.3-windows-FULL.zip',
+               '19bb7c5153ee4036dc656ac0b593ff17e1de00f6cb865ca38baf6b1c4dd8ba80'),
+    'amd': ('larp-v1.4-amd-rc.3-windows-amd-FULL.zip',
+            '922ec3b6048b0041635766a28f0025abb82ae7fe00148d48b9350359117ea1ef'),
+    'arc': ('larp-v1.4-arc-rc.3-windows-arc-FULL.zip',
+            'f68d512541925407f5529811219888ca5bd4b3a9566a6701c2aa2707c5f7cd39'),
 }
 # Direct launch and optional SDL input. VODKA manages graphics add-ons.
 REQUIRED = {
@@ -63,14 +63,43 @@ def fetch(directory, name, expected):
     return path
 
 
-def runtime(path, archive_hash):
+SHADER_ROOT = 'bin/shader-replace/'
+MANIFEST = SHADER_ROOT + '.build-state/generated-manifest'
+
+
+def check_shaders(manifest, files):
+    # The verified FULL archive lists the exact set for this release. A new
+    # replacement shader need not force a manual change to a hardcoded count.
+    lines = manifest.decode('utf-8').splitlines()
+    if len(lines) < 2 or lines[0] != '# larp-shader-replace-manifest-v1':
+        raise ValueError('Invalid LarpCity shader manifest')
+    expected = set(lines[1:])
+    actual = {name.removeprefix(SHADER_ROOT) for name in files if name.startswith(SHADER_ROOT)}
+    if len(expected) != len(lines) - 1 or expected != actual:
+        raise ValueError('LarpCity shader files disagree with manifest')
+    def binaries(folder):
+        return {n[len(folder):] for n in actual if n.startswith(folder)
+                and '/' not in n[len(folder):] and n.endswith('.dxil')}
+
+    for prefix in ('', 'intel/', 'nvidia-od/', 'rt-counts/'):
+        group = binaries(prefix)
+        if not group or group != binaries(prefix + 'heap-2097152/') or not group <= actual:
+            raise ValueError(f'Incomplete LarpCity shader variants: {prefix}')
+    if any(n.rsplit('.', 1)[0] + '.dxil' not in actual for n in actual):
+        raise ValueError('LarpCity shader metadata has no binary')
+
+
+def runtime(path, expected_commit):
     files = {}
     with zipfile.ZipFile(path) as source:
         for entry in source.infolist():
             if not entry.filename.startswith('Larp/'):
                 continue
             name = entry.filename[len('Larp/'):]
-            if name not in REQUIRED and not SHADER.fullmatch(name):
+            if name not in REQUIRED and name != MANIFEST and not SHADER.fullmatch(name):
+                if (name.startswith(SHADER_ROOT) and not entry.is_dir()
+                        and name != SHADER_ROOT + '.build-state/publish.lock'):
+                    raise ValueError(f'Unexpected LarpCity shader file: {name}')
                 continue
             if name in files or not entry.file_size:
                 raise ValueError(f'Duplicate or empty LarpCity file: {name}')
@@ -78,13 +107,12 @@ def runtime(path, archive_hash):
     missing = REQUIRED - files.keys()
     if missing:
         raise ValueError(f'Missing LarpCity files: {sorted(missing)}')
-    if len(files) - len(REQUIRED) != 310:
-        raise ValueError('Expected all 310 LarpCity shader files')
+    check_shaders(files.pop(MANIFEST, b''), files)
     build = files['BUILD.txt'].decode('utf-8')
     exe_hash = hashlib.sha256(files['bin/larp.exe']).hexdigest().upper()
     if f'larp.exe SHA-256: {exe_hash}' not in build:
         raise ValueError('LarpCity executable disagrees with BUILD.txt')
     commit = re.search(r'^Commit: ([a-f0-9]{40})\r?$', build, re.MULTILINE)
-    if not commit:
-        raise ValueError('Missing LarpCity source revision in BUILD.txt')
+    if not commit or commit[1] != expected_commit:
+        raise ValueError('LarpCity source revision disagrees with BUILD.txt')
     return files

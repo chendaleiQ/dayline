@@ -95,9 +95,9 @@ def files(root):
           "Band::Plain | Band::Selected | Band::Setting { .. } | Band::Hints | Band::Progress | Band::Slider { .. } => look.row,"),
          ("Band::Plain | Band::Head => {}",
           "Band::Plain | Band::Head | Band::Setting { .. } | Band::Hints | Band::Progress | Band::Slider { .. } => {}"),
-         ("let (picture, inset) = draw_place(place, panel, (width, height), corner_scale(height), system_font)?;",
-          "let (picture, inset) = super::vodka::draw(place, panel, width, height, corner_scale(height), CORNER_INSET)\n"
-          "                .or_else(|| draw_place(place, panel, (width, height), corner_scale(height), system_font))?;"))
+         ("draw_place(job.place, panel, (o.width, o.height), scale, use_system_font(o.language))?",
+          "super::vodka::draw(job.place, panel, o.width, o.height, scale, CORNER_INSET)\n"
+          "                    .or_else(|| draw_place(job.place, panel, (o.width, o.height), scale, use_system_font(o.language)))?"))
     edit(GPU / "pipeline/make.rs",
          ("band: Band::Plain,\n                spans: vec![\n                    Span { column: 0, text: title.into()",
           "band: Band::Progress,\n                spans: vec![\n                    Span { column: 0, text: title.into()"),
@@ -106,8 +106,8 @@ def files(root):
                           "    fn generated() -> [u8; 3] { super::super::vodka::palette().ok }"),
          ("Tone::Rgb(GENERATED)", "Tone::Rgb(generated())"))
     edit(UI / "painted/small.rs", (
-        "    let k = scale(height) * panels::scale();",
-        """    let k = scale(height) * panels::scale();
+        "    let k = scale(height) * panel_scale;",
+        """    let k = scale(height) * panel_scale;
     // LarpCity's independent HUD backgrounds are dark, even on Paper.
     let palette = super::super::vodka::palette();
     let readable = |rgb: [u8; 3], fallback| {

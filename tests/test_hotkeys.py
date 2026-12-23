@@ -23,8 +23,6 @@ class HotkeyTests(unittest.TestCase):
         inputs.parent.mkdir(parents=True)
         gpu.mkdir(parents=True)
         (gpu / 'perf.rs').write_text('''// match n % 3 { _ => Size::Off, }
-use super::*;
-pub fn toggle() { PRESSES.fetch_add(1, Ordering::Relaxed); }
 ''')
         advisor = gpu / 'advisor_zh.rs'
         advisor.write_text('按 F11 隐藏  |  在 F10 → HDR/特效 → 性能提醒 中关闭')
@@ -33,10 +31,26 @@ static PERF_KEY: AtomicU8 = AtomicU8::new(0x78);
 pub(crate) fn set_perf_key(vk: u8) {
     PERF_KEY.store(vk, Ordering::Relaxed);
 }
+static MENU_KEY: AtomicU8 = AtomicU8::new(0x79);
+static FIRST_PERSON_KEY: AtomicU8 = AtomicU8::new(0x76);
+pub(crate) fn set_menu_key(vk: u8) {
+    MENU_KEY.store(vk, Ordering::Relaxed);
+}
+pub(crate) fn set_first_person_key(vk: u8) {
+    FIRST_PERSON_KEY.store(vk, Ordering::Relaxed);
+}
+mod mnk {
+    pub fn menu_open() -> bool { super::OPEN.load(super::Ordering::Relaxed) }
+}
 struct Key { virtual_key: u8 }
 fn filter(mut keys: Vec<Key>) -> Vec<Key> {
     let key = PERF_KEY.load(Ordering::Relaxed);
+    let before = keys.len();
     keys.retain(|k| k.virtual_key != key);
+    let was_held = HELD.swap(keys.len() != before, Ordering::Relaxed);
+    if keys.len() != before && !was_held {
+        PRESSES.fetch_add(1, Ordering::Relaxed);
+    }
     keys
 }
 fn alert_key(_: u8) -> u8 { 0 }
@@ -44,20 +58,25 @@ fn route(pad: u8, keys: u8, menu_block: u32) -> (u8, u8, u32) {
     (pad, alert_key(keys), menu_block)
 }
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-fn menu_shown() -> bool { SLOTS[0].shown.load(Ordering::Acquire) }
-struct Slot { shown: AtomicBool }
-static SLOTS: [Slot; 1] = [Slot { shown: AtomicBool::new(true) }];
+static OPEN: AtomicBool = AtomicBool::new(true);
+static HELD: AtomicBool = AtomicBool::new(false);
 static PRESSES: AtomicU32 = AtomicU32::new(0);
-mod perf { include!("perf.rs"); }
 fn main() {
-    perf::toggle();
-    assert_eq!(PRESSES.load(Ordering::Relaxed), 0);
-    SLOTS[0].shown.store(false, Ordering::Release);
-    perf::toggle();
-    assert_eq!(PRESSES.load(Ordering::Relaxed), 1);
+    let unified = *DAYLINE_KEYS;
+    set_menu_key(0x73);
+    set_first_person_key(0);
     set_perf_key(0x7B);
+    assert_eq!(MENU_KEY.load(Ordering::Relaxed), if unified { 0x79 } else { 0x73 });
+    assert_eq!(FIRST_PERSON_KEY.load(Ordering::Relaxed), if unified { 0x76 } else { 0 });
+    let press = || filter(vec![Key { virtual_key: if unified { 0x78 } else { 0x7B } }]);
+    assert!(press().is_empty());
+    OPEN.store(false, Ordering::Relaxed);
+    assert!(press().is_empty());
+    assert_eq!(PRESSES.load(Ordering::Relaxed), if unified { 0 } else { 1 });
+    filter(vec![]);
     let keys = filter(vec![Key { virtual_key: 0x78 }, Key { virtual_key: 0x7B }]);
     assert_eq!(keys.len(), 1);
+    assert_eq!(PRESSES.load(Ordering::Relaxed), if unified { 1 } else { 2 });
     println!("{} {:?}", keys[0].virtual_key, route(5, 122, 42));
 }
 ''')
@@ -67,7 +86,6 @@ fn main() {
         self.assertEqual(inputs.read_text().count('UNIFIED_MENU_FILE'), 1)
         if shutil.which('rustc'):
             exe = self.root / 'route'
-            shutil.copyfile(gpu / 'perf.rs', inputs.parent / 'perf.rs')
             subprocess.run(['rustc', '--edition', '2021', '-o', exe, inputs], check=True)
             env = os.environ.copy()
             env.pop('UNIFIED_MENU_FILE', None)
@@ -149,22 +167,26 @@ fn main() {
             hotkeys.apply(name, tree)
             self.assertEqual(snapshot, [(tree / path).read_bytes() for path in paths])
             perf, keys, painter = [s.decode() for s in snapshot[:3]]
-            self.assertIn('(0x76, menu::FIRST_PERSON)', keys)
-            self.assertIn('(0x79, menu::TOGGLE)', keys)
             if name == 'vodka':
-                self.assertIn('if *DAYLINE_KEYS { 0x78 }', keys)
+                for key in ('0x76', '0x78', '0x79'):
+                    self.assertIn('if *DAYLINE_KEYS { ' + key + ' }', keys)
                 self.assertIn('keys.retain(|k| k.virtual_key != key);', keys)
-                self.assertIn('super::menu_shown()', perf)
+                self.assertIn('!(*DAYLINE_KEYS && mnk::menu_open())', keys)
+                self.assertIn('perf_key(keys, crate::settings::cycle_overlay)', keys)
                 perf += (root / tree.name / gpu / 'overlay/hud.rs').read_text()
                 perf += (root / tree.name / gpu / 'overlay/hud_rows.rs').read_text()
             else:
+                self.assertIn('(0x76, menu::FIRST_PERSON)', keys)
+                self.assertIn('(0x79, menu::TOGGLE)', keys)
                 self.assertIn('keys.retain(|k| k.virtual_key != F9);', keys)
-                self.assertIn('super::SLOTS[super::Place::Middle as usize].shown.load(Ordering::Acquire)', perf)
+                visible = 'epoch.load(Ordering::Acquire) != 0' if name == 'larp' else 'shown.load(Ordering::Acquire)'
+                self.assertIn(f'super::SLOTS[super::Place::Middle as usize].{visible}', perf)
             small, full = ('Small', 'Medium') if name == 'larp' else ('Simple', 'Full')
             for token in [f'1 => Size::{small}', f'2 => Size::{full}', '_ => Size::Off',
                           '1% 低帧', '最慢帧', '渲染管线', '准备中', 'Band::Bars(bars)']:
                 self.assertIn(token, perf)
             if name == 'larp':
+                self.assertIn('Pool::Stabilise => "画面稳定"', perf)
                 self.assertIn('s.panel(current).fit(s.columns)', perf)
                 self.assertIn('corner * super::panels::scale()', painter)
                 self.assertIn('VK_F11 */ && !unified_input()', snapshot[3].decode())

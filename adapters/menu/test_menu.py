@@ -34,7 +34,7 @@ def menu_tables(root, core, pages, catalog):
                     index = choices.index(current)
                     if mapping["file"] == "settings":
                         name = mapping["key"]
-                    elif key in ("sensitivity", "invert_y", "display_mode"):
+                    elif key in ("sensitivity", "invert_y", "display_mode", "first_person"):
                         name = "$control"
                     else:
                         name = "-"
@@ -106,6 +106,7 @@ pub fn control(id: &str, raw: &str, apply: bool) -> bool {
     let valid = match id {
         "sensitivity" => raw == "default" || raw.parse::<f32>().is_ok_and(|v| v > 0.0),
         "invert_y" => matches!(raw, "default" | "0" | "1"),
+        "first_person" => env!("DAYLINE_CORE") == "larp" && matches!(raw, "default" | "off" | "on"),
         "display_mode" => env!("DAYLINE_CORE") == "larp" && matches!(raw, "default" | "windowed" | "borderless"),
         _ => false,
     };

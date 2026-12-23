@@ -18,8 +18,11 @@ def apply(name, tree):
     # Keep each engine's own writer barrier and shutdown order. Replace only
     # its exit deadline, leaving the live compiler's backpressure unchanged.
     code = blobs.read_text(encoding='utf-8')
-    wait = ('began.elapsed() < Duration::from_secs(2)' if name == 'larp'
-            else 'done.wait_timeout_while(held, Duration::from_secs(2),')
+    wait = {
+        'larp': 'began.elapsed() < Duration::from_secs(2)',
+        'vodka': 'pub(crate) fn end() {\n    flush(Duration::from_secs(2));',
+        'kovak': 'done.wait_timeout_while(held, Duration::from_secs(2),',
+    }[name]
     code = once(code, wait, wait.replace('Duration::from_secs(2)', 'dayline_writer_limit()'))
     for message in ('pipeline creations: the list for the next start is not saved',
                     'pipeline warm manifest: not saved'):

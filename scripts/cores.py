@@ -25,12 +25,12 @@ BUILD = ROOT / 'build'
 OUTPUT = BUILD / 'payload' / 'cores'
 DOWNLOADS = BUILD / 'downloads'
 PINS = {
-    'vodka': ('https://github.com/skuza-oss/vodka.git', '2c103816123d2fb1e4d79acba11674e3e5d9d4dc'),
-    'larp': (larpcity.REPO + '.git', 'd659cb9a8f767c9dcc6a5c412fabce8f62fdfca8'),
+    'vodka': ('https://git.vodka.build/skuza/vodka.git', 'b97d1a94dc5a3dd8f063efb51b03c734fbf9af59'),
+    'larp': (larpcity.REPO + '.git', '5b93652c714aeb6d8fda39e1b26be3501d85e054'),
     'kovak': ('https://github.com/Diegodevcpp/Kovak.git', '1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1'),
 }
 ARCHIVES = {
-    'vodka': '5de3c4e891f360195c30c3c4aee7449c113c63b140f694f6e9120a0e4d4d2d56',
+    'vodka': '4d03d6493c246b33a69490f38fe852b56cd525ea1ff137b9d4b28b870410e068',
     'kovak': 'edab0eba82748708d43809d496384960b266c5275af329de1fa42c62f0a5c106'
 }
 TARGET = 'x86_64-pc-windows-' + ('msvc' if os.name == 'nt' else 'gnu')
@@ -75,7 +75,7 @@ def checkout(name):
 
 def runtime(name):
     if name == 'larp':
-        variants = [larpcity.runtime(larpcity.fetch(DOWNLOADS, n, sha), sha)
+        variants = [larpcity.runtime(larpcity.fetch(DOWNLOADS, n, sha), PINS[name][1])
                     for n, sha in larpcity.PACKAGES.values()]
         files = {k: v for k, v in variants[0].items() if k not in ('BUILD.txt', 'bin/larp.exe')}
         if not all(other[k] == v for other in variants[1:] for k, v in files.items()):

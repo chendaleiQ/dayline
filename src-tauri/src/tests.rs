@@ -58,6 +58,10 @@ fn switch_keeps_profile_and_menu_while_retargeting_native_files() -> Result<()> 
     let temp = tempfile::tempdir()?;
     let host = host(temp.path(), true)?;
     let mut c = config(temp.path())?;
+    c.profiles
+        .get_mut("默认")
+        .unwrap()
+        .insert("first_person".into(), "on".into());
     let mut menus = BTreeSet::new();
     for (id, prefix) in [("vodka", "LARP"), ("larp", "LARP"), ("kovak", "KOVAK")] {
         c.core = id.to_owned();
@@ -74,6 +78,12 @@ fn switch_keeps_profile_and_menu_while_retargeting_native_files() -> Result<()> 
         let title = data.join(files::TITLE);
         let settings = fs::read_to_string(title.join("settings.ini"))?;
         assert!(settings.contains("frame_rate = 60"), "{id}");
+        if id == "larp" {
+            assert_eq!(env(cmd, "LARP_FIRST_PERSON").as_deref(), Some("on"));
+            assert!(!settings.contains("first_person_"));
+        } else {
+            assert!(settings.contains("first_person = on"));
+        }
         let args = cmd
             .get_args()
             .map(|t| t.to_string_lossy().into_owned())
@@ -132,6 +142,11 @@ fn switch_keeps_profile_and_menu_while_retargeting_native_files() -> Result<()> 
                     .any(|l| l.starts_with(&format!("{name}\t$control\tdefault\t")))
             );
         }
+        assert!(native.contains(if id == "larp" {
+            "first_person\t$control\t"
+        } else {
+            "first_person\tfirst_person\t"
+        }));
         assert!(native.contains(if id == "larp" {
             "display_mode\t$control\t"
         } else {

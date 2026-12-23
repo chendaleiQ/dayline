@@ -24,7 +24,7 @@ scripts/fetch.py 只在构建时获取固定版本的归档，下载后校验 SH
 4. pnpm run build 生成前端。scripts/windows.sh 交叉编译启动器。scripts/stage.sh 把启动器、WebView2Loader 和说明放入 build/payload。
 5. scripts/package.py 生成按用户安装的 NSIS 程序、免安装 ZIP、本地 NVIDIA ZIP 和 SHA256SUMS.txt。它将解包比对每个归档的文件名与内容。只在验证通过后替换 build/release 中的文件。
 
-### VODKA 0.8 的界面适配
+### VODKA 0.9 的界面适配
 
 保留上游的帧时间采样、显存评估、绘制线程和 D3D12 合成。adapters/renderer/vodka-ui.patch 接入窗口显示、字体和管线通知。panel.rs 提供三核心共用的菜单布局与配色，dayline.rs 将绘制结果转换成预乘透明度的 RGBA。hud.rs 将新版采样数据映射到 F9，hud_rows.rs 提供共用行，Kovak 的采样接口由 kovak_panel.rs 对接。升级时可运行菜单测试检查缩放、窗口边界和半透明背景。
 
@@ -67,13 +67,13 @@ adapters/prompts.py 在构建时从固定的 LARP 提交读取提示绘制函数
 
 在根目录执行 `sh scripts/refresh.sh`。脚本用 Python 3.11+ 和 Git 核对五个公开发行源，生成 build/upstream.json 和 build/update.patch 并检查能否应用。检查不会改变当前固定版本。通常只读取元数据。若 ViceHook 新版本附带的同版 Garage 压缩包摘要变化，则临时下载前后两个官方压缩包，分别验证摘要，并逐个比对路径与文件内容。只有安全路径与全部内容一致的重打包才可自动通过。遇到 GitHub 匿名请求限额时可用 `DAYLINE_GITHUB_TOKEN="$(gh auth token)" sh scripts/refresh.sh`。令牌仅用于 GitHub API 的直接请求。
 
-- VODKA 直接使用 skuza-oss/vodka 的同一发行版源码与资源包。adapters/renderer/vodka-ui.patch 保留中文绘制与交互适配，无需旧整合版仓库或镜像。LarpCity 核对包含预发布版在内的三套 FULL 文件。Kovak、Kerosene、ViceHook 和随附 Garage 分别核对发布文件与摘要。
+- VODKA 直接使用 git.vodka.build/skuza/vodka 的标签提交和同版本 Windows 资源包，使用发布页 SHA256SUMS.txt 核对摘要。adapters/renderer/vodka-ui.patch 保留中文绘制与交互适配，无需旧整合版仓库或镜像。LarpCity 核对三套 FULL 包的源码提交、着色器清单和两种堆大小的配套文件。Kovak、Kerosene、ViceHook 和随附 Garage 分别核对发布文件与摘要。新版 ViceHook 沿用同一 Garage 版本时，校验两份压缩包后，仅允许已有 README.md、CHANGELOG.md 的文字修订及内容不变的重新打包。
 - 相同版本摘要变化、发布物不全、网络故障及接口变化会明确报告。本地可以检查其他来源的候选补丁。自动发布要求五个来源都核验通过。只信任本地检查生成的报告。scripts/sync_sources.py 的 --trusted 只用于补入独立核对过的缺失摘要。
-- .github/workflows/upstream.yml 收到服务器信号后在临时机器检查版本。有可用补丁时，独立作业应用补丁、编译、重建设置清单、测试菜单和模组、校验安装包。候选构建没有发布权限。Windows 独立验证安装、覆盖、卸载、用户文件保留和 ZIP 一致性。全部成功后自动推送版本、标签与私有 GitHub Release，再同步至腾讯云。游戏画面、手柄和真实存档仍需要单独实机检查。
+- .github/workflows/upstream.yml 收到服务器信号后在临时机器检查版本。有可用补丁时，独立作业应用补丁、编译、重建设置清单、测试菜单和模组、校验安装包。候选构建没有发布权限。Windows 独立验证安装、覆盖、卸载、用户文件保留、ZIP 一致性，以及三个核心的预编译命令与空缓存处理。全部成功后自动推送版本、标签与公开 GitHub Release，再同步至腾讯云。游戏画面、手柄和真实存档仍需要单独实机检查。
 
 ## 服务器定时器
 
-腾讯云运行 dayline-watch.timer，每小时第 2、12、22、32、42、52 分钟检查公开元数据。发行版或附件变化时立即派发，另在每天 UTC 零点后首次成功轮询时复核一次。检查状态在 /var/lib/dayline-watch/last.json。派发失败不记录成功，下个周期会重试。单一来源失败不会清空其上次记录。
+腾讯云运行 dayline-watch.timer，每小时第 2、12、22、32、42、52 分钟检查公开元数据。发行版或附件变化时立即派发，另在每天 UTC 零点后首次成功轮询时复核一次。检查状态在 /var/lib/dayline-watch/last.json。派发失败不记录成功，下个周期会重试。单一来源失败不会清空其上次记录。如果缺失数据时已有变更触发检查，所有来源恢复后会再派发一次。
 
 服务器只运行经审核的 deploy/watch.py 和 scripts/release_feed.py。使用 systemd-creds 加密的 Dayline 专用可写部署密钥，路径 /etc/credstore.encrypted/dayline-git，凭据名 dayline-git。SSH 使用 443 端口并验证 deploy/known_hosts。脚本仅获取提交对象，向 automation/upstream 追加一个文件树与 main 一致的触发提交，不执行仓库里的构建代码。密钥具有仓库写权限，应限制服务器管理权限，停用时可在仓库撤销该密钥。
 
@@ -95,6 +95,8 @@ adapters/prompts.py 在构建时从固定的 LARP 提交读取提示绘制函数
 在原站安装兼容 `request_checksum_calculation` 的系统版 boto3，使用 `systemd-creds encrypt --name=dayline-cos - /etc/credstore.encrypted/dayline-cos` 从标准输入加密一份含 `secretId`、`secretKey` 的 JSON。不要把值写进命令行、仓库或日志。子账号仅需管理该前缀下的发布对象，允许 PutObject 和该对象的公开读 ACL。脚本不修改桶策略，也不删除旧对象。旧版本退出最近 10 版的清单后，COS 仍保留已上传的归档。
 
 在已安装原站接收器的主机上以 root 运行 `sh deploy/install-cos.sh`。更新 `/srv/dayline-updates/index.json` 会触发 `dayline-cos.path`，失败后每 5 分钟重试，开机和每天复核一次。同步只接受签名清单内的版本和文件，优先上传新版。首次上传会通过匿名 HTTPS 回读完整文件并校验 SHA-256，确认原站清单未变化后才写入相同的 COS 清单。手动复核可用 `systemctl start dayline-cos.service` 和 `journalctl -u dayline-cos.service`。如需停止同步，可停用 path 和 timer 并停止 service，原站仍可提供更新。
+
+COS 不可用时，可在下述在线验收中另设 origin_only=true，核对腾讯云源站的签名清单、分段下载和升级结果。此模式不验证 COS。
 
 Windows 在线验收在同步完成后运行 `check-draft.yml`，传入 `live=true` 和上一版本的标签。验收对比两站签名清单，检查 COS 分段返回的范围和内容，再用旧版更新助手校验候选包、应用更新并确认重启和存档保留。
 

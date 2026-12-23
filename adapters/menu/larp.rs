@@ -25,6 +25,12 @@ pub(super) fn valid(_: &larp_game::settings::Setting, _: Option<usize>) -> bool 
 // persists the choice, including a reset to the core's startup defaults.
 pub(super) fn control(id: &str, raw: &str, apply: bool) -> bool {
     match id {
+        "first_person" => {
+            if !matches!(raw, "default" | "off" | "on") {
+                return false;
+            }
+            !apply || crate::firstperson::on() == (raw == "on") || crate::firstperson::toggle_current()
+        }
         "sensitivity" => {
             let value = match raw {
                 "default" => 1.0,

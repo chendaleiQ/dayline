@@ -36,17 +36,22 @@ def apply(name, tree):
     pipeline = gpu / 'pipeline.rs'
 
     cli = replace_once(main.read_text(encoding='utf-8'), 'mod translate;', 'mod dayline_prepare;\nmod translate;')
-    run = '    /// Prepare, map and bind a title executable; with --execute, run it.'
-    cli = replace_once(cli, run, '''    /// Prepare disk shaders and check driver pipelines without running the title.
-    PrepareShaders {
-        path: PathBuf,
-        #[arg(long, value_parser = ["full"], default_value = "full")]
-        prepare_mode: String,
-    },
-''' + run)
-    cli = replace_once(cli, '        Command::Run {\n', '''        Command::PrepareShaders { path, .. } => dayline_prepare::run(path),
-        Command::Run {
-''')
+    # rc.3 already has a shader-only command. Keep its dry runs and title
+    # validation intact, dispatching only Dayline's explicit full mode here.
+    cli = replace_once(cli, '    PrepareShaders {', '''    PrepareShaders {
+        /// Prepare disk shaders and check driver pipelines without running the title.
+        #[arg(long, value_parser = ["full"], conflicts_with_all = ["dry_run", "title", "console"])]
+        prepare_mode: Option<String>,''')
+    cli = replace_once(cli, '#[arg(long, required_unless_present = "dry_run")]',
+                       '#[arg(long, required_unless_present_any = ["dry_run", "prepare_mode"])]')
+    dispatch = '        Command::PrepareShaders { paths, title, console, .. } => {'
+    cli = replace_once(cli, dispatch, '''        Command::PrepareShaders { paths, prepare_mode: Some(_), .. } => {
+            let [path] = paths.as_slice() else {
+                anyhow::bail!("full mode expects one game directory");
+            };
+            dayline_prepare::run(path.clone())
+        }
+''' + dispatch)
     library = replace_once(lib.read_text(encoding='utf-8'), 'pub mod shader_cache;',
                            'pub mod shader_cache;\npub mod dayline_prepare;')
 
@@ -61,15 +66,15 @@ impl Cache {
         DAYLINE_WRITE_FAILED.get_or_init(|| AtomicBool::new(false))
     }
 ''')
-    store = replace_once(store, '        self.enqueue_write(path.clone(), output, replace);', '''
-        if let Some(failed) = DAYLINE_WRITE_FAILED.get() {
-            if let Err(error) = write_entry(&path, &output, replace) {
-                failed.store(true, Ordering::Relaxed);
-                return Err(error);
-            }
-        } else {
-            self.enqueue_write(path.clone(), output, replace);
-        }''')
+    # Reuse rc.3's durable path, including validation and generation tracking.
+    store = replace_once(store, 'self.get_or_insert_framed(key, decode, convert, self.inner.persist)',
+                         'self.get_or_insert_framed(key, decode, convert, self.inner.persist || DAYLINE_WRITE_FAILED.get().is_some())')
+    for operation in ('validate_persisted_path(&path)', 'write_entry(&path, &output, true, true)'):
+        store = replace_once(store, operation + '?;', operation + '''.inspect_err(|_| {
+                if let Some(failed) = DAYLINE_WRITE_FAILED.get() {
+                    failed.store(true, Ordering::Relaxed);
+                }
+            })?;''')
     for path, body in [(main, cli), (lib, library), (cache, store)]:
         path.write_text(body, encoding='utf-8')
     # Expose the existing hardware worker limits and AMD safety exclusion.

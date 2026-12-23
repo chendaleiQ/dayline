@@ -1634,6 +1634,135 @@
     }
   },
   {
+    "id": "texture_sharpness",
+    "group": "画质",
+    "label": "纹理清晰度",
+    "description": "超分辨率下保留纹理细节。栅栏或织物闪烁时可改为柔和。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "sharp",
+        "label": "清晰"
+      },
+      {
+        "value": "soft",
+        "label": "柔和"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "texture_sharpness",
+      "values": {
+        "default": "default",
+        "sharp": "sharp",
+        "soft": "soft",
+        "off": "off"
+      }
+    }
+  },
+  {
+    "id": "anisotropic_filtering",
+    "group": "画质",
+    "label": "16 倍各向异性过滤",
+    "description": "让斜视的路面和墙面更清晰。更改后部分管线需要重新编译。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "anisotropic_filtering",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "raw_reflections",
+    "group": "画质",
+    "label": "原始反射",
+    "description": "由光线重建处理未滤波的反射。启动前需开启 DLSS 和光线重建，会增加显卡负载。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "raw_reflections",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "full_reflections",
+    "group": "画质",
+    "label": "全精度反射",
+    "description": "以最高细节计算光线追踪反射，会增加显卡负载。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "full_reflections",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
     "id": "draw_scale",
     "group": "画质",
     "label": "绘制距离比例",
@@ -3097,6 +3226,52 @@
     }
   },
   {
+    "id": "upscaler_stabilise",
+    "group": "超分与帧生成",
+    "label": "DLSS 画面稳定",
+    "description": "减轻 DLSS 画面中反射和阴影的闪烁。开启时同时过滤条纹并融合历史帧。光线重建、FSR 和 DittoSR 不使用此项。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "notch",
+        "label": "条纹过滤"
+      },
+      {
+        "value": "temporal",
+        "label": "时域融合"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      },
+      {
+        "value": "strong",
+        "label": "加强"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "settings",
+      "key": "upscaler_stabilise",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "notch": "notch",
+        "temporal": "temporal",
+        "on": "on",
+        "strong": "strong"
+      }
+    }
+  },
+  {
     "id": "upscaler_sharpening",
     "group": "超分与帧生成",
     "label": "超分辨率锐化",
@@ -4303,8 +4478,8 @@
       }
     },
     "larp": {
-      "file": "settings",
-      "key": "first_person",
+      "file": "env",
+      "key": "LARP_FIRST_PERSON",
       "values": {
         "default": "default",
         "off": "off",
@@ -4314,6 +4489,68 @@
     "kovak": {
       "file": "settings",
       "key": "first_person",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "first_person_on_foot",
+    "group": "镜头与特效",
+    "label": "允许步行时切换第一人称",
+    "description": "允许步行时用 F7 或游戏镜头键切换到第一人称。仅支持游戏版本 1.0.2.1。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "settings",
+      "key": "first_person_on_foot",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "first_person_vehicle",
+    "group": "镜头与特效",
+    "label": "允许驾驶时切换第一人称",
+    "description": "允许在载具中用 F7 或游戏镜头键切换到第一人称。仅支持游戏版本 1.0.2.1。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "settings",
+      "key": "first_person_vehicle",
       "values": {
         "default": "default",
         "off": "off",
@@ -5438,8 +5675,12 @@
         "label": "自动"
       },
       {
+        "value": "direct",
+        "label": "键鼠直连"
+      },
+      {
         "value": "mnk",
-        "label": "仅键鼠"
+        "label": "键鼠模拟手柄"
       },
       {
         "value": "pad",
@@ -5454,6 +5695,7 @@
       "values": {
         "default": "default",
         "auto": "auto",
+        "direct": "direct",
         "mnk": "mnk",
         "pad": "pad"
       }

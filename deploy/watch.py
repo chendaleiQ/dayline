@@ -72,13 +72,16 @@ def run(state, today):
                 failed.append(key)
                 print(key, type(exc).__name__, str(exc)[:160], file=sys.stderr)
     changed = sorted(k for k, value in current.items() if value != old.get('releases', {}).get(k))
-    if current and (changed or (not failed and old.get('date') != today)):
-        print('Checking', ', '.join(changed) or 'daily integrity')
+    # A signal sent with an unavailable feed can fail the all-source CI check.
+    # Retry once on recovery even when the missing feed has not changed.
+    recovered = not failed and old.get('partial')
+    if current and (changed or recovered or (not failed and old.get('date') != today)):
+        print('Checking', ', '.join(changed) or ('feeds recovered' if recovered else 'daily integrity'))
         commit = dispatch()
         print('Dispatched', commit)
         # Unsuccessful dispatches must be retried on the next timer tick.
         tmp = state.with_suffix('.tmp')
-        tmp.write_text(json.dumps(dict(releases=current, date=today, commit=commit), indent=2) + '\n')
+        tmp.write_text(json.dumps(dict(releases=current, date=today, commit=commit, partial=bool(failed)), indent=2) + '\n')
         tmp.replace(state)
     else:
         print('No new release signal')

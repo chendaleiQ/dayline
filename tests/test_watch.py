@@ -53,6 +53,21 @@ class WatchTests(unittest.TestCase):
             self.assertEqual(send.call_count, 3)
             self.assertEqual(json.loads(self.file.read_text())['releases']['larp']['digest'], 'updated')
 
+    def test_retry_partial_signal_once_when_unchanged_feed_recovers(self):
+        with patch.object(watch, 'inspect', side_effect=self.items.__getitem__), patch.object(
+                watch, 'dispatch', return_value='abcdef') as send:
+            day = '2026-12-23'
+            watch.run(self.file, day)
+            missing = self.items.pop('vodka')
+            self.items['larp']['tag'] = 'v1.4-rc.3'
+            self.assertEqual(watch.run(self.file, day), 1)
+            self.assertEqual(watch.run(self.file, day), 1)
+            self.assertEqual(send.call_count, 2)
+            self.items['vodka'] = missing
+            self.assertEqual(watch.run(self.file, day), 0)
+            self.assertEqual(watch.run(self.file, day), 0)
+            self.assertEqual(send.call_count, 3)
+
     def test_failed_signal_does_not_advance_state(self):
         with patch.object(watch, 'inspect', side_effect=self.items.__getitem__), patch.object(
                 watch, 'dispatch', side_effect=RuntimeError):
