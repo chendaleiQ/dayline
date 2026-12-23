@@ -24,14 +24,24 @@ class DrainTests(unittest.TestCase):
                 common = '''Some(Err(e)) => tracing::warn!(error = %e, "pipeline creations: the list for the next start is not saved"),
 Some(Err(e)) => tracing::warn!(error = %e, "pipeline warm manifest: not saved"),
 '''
-                blobs.write_text(common + ('''began.elapsed() < Duration::from_secs(2)
+                if name == 'larp':
+                    writer = '''began.elapsed() < Duration::from_secs(2)
             keep_in(store, queue, cap, name, blob, replace);
             forget(pending, name, blob);
             if let Err(payload) = written {
-''' if name == 'larp' else '''done.wait_timeout_while(held, Duration::from_secs(2), |_| {
-    if !sent {
+'''
+                else:
+                    writer = '''pub(crate) fn end() {
+    flush(Duration::from_secs(2));
+}
+fn flush(limit: Duration) {
+    done.wait_timeout_while(held, limit, |_| {
+''' if name == 'vodka' else '''done.wait_timeout_while(held, Duration::from_secs(2), |_| {
+'''
+                    writer += '''    if !sent {
         forget(name, &blob);
-'''))
+'''
+                blobs.write_text(common + writer)
                 for _ in range(2):
                     drain.apply(name, Path(tmp))
                 code = make.read_text()

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
@@ -29,6 +29,18 @@ class UpstreamTests(unittest.TestCase):
             self.assertEqual(u.inspect('vodka')['status'], 'offline')
             self.assertEqual(request.call_count, 3)
 
+    def test_retry_truncated_release_metadata(self):
+        url = 'https://git.vodka.build/api/v1/repos/skuza/vodka/releases'
+        def reply(body, headers):
+            response = MagicMock(url=url, headers=headers)
+            response.__enter__.return_value = response
+            response.read.return_value = body
+            return response
+        replies = [reply(b'[]', {'Content-Length': '120'}), reply(b'[{"tag":', {}), reply(b'[]', {})]
+        with patch.object(feed_api.urllib.request, 'urlopen', side_effect=replies) as request, patch.object(feed_api.time, 'sleep'):
+            self.assertEqual(feed_api.get(url), b'[]')
+            self.assertEqual(request.call_count, 3)
+
     def test_releases(self):
         rows = [dict(tag_name="v3.0", draft=True), dict(tag_name="v1.7-rc.3"), dict(tag_name="v1.6")]
         with patch.object(feed_api, 'get', return_value=json.dumps(rows).encode()):
@@ -38,6 +50,7 @@ class UpstreamTests(unittest.TestCase):
         import os
         with patch.dict(os.environ, {'DAYLINE_GITHUB_TOKEN': 'test'}):
             for url, authorized in [('https://api.github.com/repos/abc/project', True),
+                                    ('https://git.vodka.build/api/v1/repos/skuza/vodka', False),
                                     ('https://git.larpcity.xyz/api/v1/repos/test', False)]:
                 with patch.object(feed_api.urllib.request, 'urlopen', side_effect=TimeoutError) as req, patch.object(feed_api.time, 'sleep'):
                     with self.assertRaises(feed_api.Offline):
@@ -59,6 +72,25 @@ class UpstreamTests(unittest.TestCase):
         with patch.object(u, 'release', return_value=(tag, row)), patch.object(u, 'get', return_value=sums):
             self.assertEqual(u.inspect('larp')['status'], 'unknown')
 
+    def test_larp_replacements_follow_manifest_and_heap_pairs(self):
+        def shaders(key):
+            return [p + h + key + '.pixel.dxil' for p in ('', 'intel/', 'nvidia-od/', 'rt-counts/')
+                    for h in ('', 'heap-2097152/')]
+
+        def check(names, entries):
+            manifest = '\n'.join(['# larp-shader-replace-manifest-v1', *names]).encode()
+            u.larpcity.check_shaders(manifest, {u.larpcity.SHADER_ROOT + n: b'dxil' for n in entries})
+
+        group = shaders('f' * 16)
+        extra = shaders('a' * 16)
+        check(group, group)
+        check(group + extra, extra + group)
+        for names, files in [(group, group[:-1]), (group + group, group),
+                             (group[:-1], group[:-1]), (group, group + extra),
+                             (group[2:], group[2:]), ([], [])]:
+            with self.assertRaises(ValueError):
+                check(names, files)
+
     def test_watch_list_and_single_kerosene_variant(self):
         self.assertEqual(set(u.LOCK), {'vodka', 'larp', 'kovak', 'kerosene', 'vicehook'})
         _, tag, locked = u.LOCK['kerosene']
@@ -70,8 +102,34 @@ class UpstreamTests(unittest.TestCase):
             rows.pop(0)
             self.assertEqual(u.inspect('kerosene')['status'], 'unknown')
 
+    def test_vodka_forge_resolves_tag_and_checksums(self):
+        source, pin, locked = u.LOCK['vodka']
+        self.assertEqual(source, 'https://git.vodka.build/skuza/vodka/releases')
+        self.assertEqual(u.cores.PINS['vodka'][0], feed_api.REPOS['vodka'] + '.git')
+        name = 'vodka-win64.zip'
+        checksums = (locked[name] + '  ' + name + '\r\n').encode()
+        commit = u.cores.PINS['vodka'][1]
+
+        def inspect(tag=pin, sums=checksums, revision=commit, names=(name, 'SHA256SUMS.txt')):
+            row = dict(assets=[dict(name=n) for n in names], target_commitish='main')
+            paths = {f'{source}/download/{tag}/SHA256SUMS.txt': sums,
+                     f'https://git.vodka.build/api/v1/repos/skuza/vodka/tags/{tag}':
+                         json.dumps({'commit': {'sha': revision}}).encode()}
+            with patch.object(u, 'release', return_value=(tag, row)), patch.object(u, 'get', side_effect=paths.__getitem__):
+                return u.inspect('vodka')
+
+        self.assertEqual(inspect()['status'], 'current')
+        new = inspect(tag='v90.1.0-rc.2', revision='b' * 40)
+        self.assertEqual(new['status'], 'update')
+        self.assertEqual(new['commit'], 'b' * 40)
+        self.assertEqual(new['assets'][0]['url'], f'{source}/download/v90.1.0-rc.2/{name}')
+        for args in (dict(sums=checksums * 2), dict(sums=b''), dict(revision='main'),
+                     dict(sums=b'0' * 64 + b'  vodka-win64.zip\n'), dict(revision='a' * 40),
+                     dict(names=(name,)), dict(names=('SHA256SUMS.txt',))):
+            self.assertEqual(inspect(**args)['status'], 'unknown')
+
     def test_github_releases(self):
-        for key in ['vodka', 'vicehook', 'kerosene', 'kovak']:
+        for key in ['vicehook', 'kerosene', 'kovak']:
             source, tag, locked = u.LOCK[key]
             row = {'assets': [dict(name=n, digest='sha256:' + v) for n, v in locked.items()]}
             commit = u.cores.PINS.get(key, ('', 'c'*40))[1]
@@ -82,7 +140,7 @@ class UpstreamTests(unittest.TestCase):
                 self.assertEqual({a['name'] for a in result['assets']}, set(locked))
                 row['assets'][0]['digest'] = 'sha256:' + 'e'*64
                 self.assertEqual(u.inspect(key)['status'], 'unknown')
-            if key in ('vodka', 'kovak'):
+            if key == 'kovak':
                 row['assets'] = [dict(name=n, digest='sha256:' + v) for n, v in locked.items()]
                 with patch.object(u, 'release', return_value=(tag, row)), patch.object(
                         u, 'get', return_value=json.dumps({'sha': 'a'*40}).encode()):

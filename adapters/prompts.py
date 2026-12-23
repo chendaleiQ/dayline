@@ -78,6 +78,9 @@ def port(text, source):
     end = "/// The key cap: a rounded square"
     text = replace(text, section(text, "fn input_labels(", end),
                    section(source, "#[cfg(test)]\nfn input_labels(", end))
+    # LarpCity draws Space as a vector glyph, independent of the font.
+    cap_doc = "/// `movie` with each known icon drawn as a key cap"
+    text = replace(text, cap_doc, section(source, "fn space_symbol()", cap_doc) + cap_doc)
     markers = ("pub(crate) fn key_caps(", "/// The start of the class name of each icon")
     text = replace(text, section(text, *markers), section(source, *markers))
     # Bring across the matching upstream rendering tests. Keep the old

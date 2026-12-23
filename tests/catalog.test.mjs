@@ -101,6 +101,22 @@ test('LARP 支持 45 个常规键位和 5 个附加键，不冒用其他核心�
   }
 })
 
+test('保留统一视角与性能面板，分开保存 LARP 的视角权限', () => {
+  for (const key of ['first_person_key', 'menu_key', 'panel_key']) assert.equal(index[key], undefined)
+  assert.equal(index.first_person.larp.key, 'LARP_FIRST_PERSON')
+  assert.equal(index.first_person.larp.values.on, 'on')
+  for (const key of ['first_person_on_foot', 'first_person_vehicle', 'upscaler_stabilise']) {
+    assert.equal(index[key].larp.key, key)
+    assert.equal(index[key].vodka, undefined)
+  }
+  for (const key of ['texture_sharpness', 'anisotropic_filtering', 'raw_reflections', 'full_reflections']) {
+    assert.equal(index[key].vodka.key, key)
+    assert.equal(index[key].larp, undefined)
+  }
+  assert.equal(index.perf_overlay.vodka.key, 'LARP_PERF_OVERLAY')
+  assert.deepEqual(index.perf_overlay.vodka.values, index.perf_overlay.larp.values)
+})
+
 test('统一菜单不提供已移除的样式设置，帧率和分辨率按数值排列', () => {
   for (const id of ['style', 'text', 'see', 'panel_shown', 'skip_intro', 'picture_mode', 'panel_key', 'panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail']) {
     assert.ok(!index[id], id)

@@ -92,11 +92,11 @@ class TestSync(unittest.TestCase):
         self.assertEqual(versions['vodka'], '90.3.1')
         self.assertIn('| VODKA | 90.3.1 |', (self.root / 'README.md').read_text())
 
-    def repack(self, updated=None):
+    def repack(self, updated=None, original=None):
         item = self.items['vicehook']
         plugins = self.root / sync.PLUGINS
         name, locked = re.search(r"'(garage-[0-9.]+\.zip)': '([a-f0-9]{64})'", plugins.read_text()).groups()
-        contents = [('scripts/garage/main.lua', b'function init() end'), ('scripts/garage/LICENSE', b'license')]
+        contents = original or [('scripts/garage/main.lua', b'function init() end'), ('scripts/garage/LICENSE', b'license')]
         old = garage_zip(contents)
         new = garage_zip(updated or reversed(contents), zipfile.ZIP_DEFLATED)
         pin, candidate = (sha256(data).hexdigest() for data in (old, new))
@@ -131,6 +131,29 @@ class TestSync(unittest.TestCase):
         item['assets'][1]['sha256'] = None
         pins = {'vicehook': {'tag': item['tag'], 'sha256': {next(iter(locked)): self.new.stem}}}
         self.assertIn('vicehook', sync.generate(self.root, self.report, pins, self.archives)[1])
+
+    def test_garage_allows_only_known_text_document_edits(self):
+        runtime = [('scripts/garage/main.lua', b'function init() end'),
+                   ('scripts/garage/manifest.ini', b'version=1'), ('scripts/garage/LICENSE', b'license')]
+        docs = [('scripts/garage/README.md', b'install'), ('scripts/garage/CHANGELOG.md', b'history')]
+        revised = [(name, body + b' 1.2.0') for name, body in docs]
+        for allowed, updates in [
+            (True, runtime + revised),
+            (False, runtime + revised[:1]),
+            (False, runtime + revised + [('scripts/garage/other.md', b'new')]),
+            (False, runtime + [(docs[0][0], b'\0binary'), revised[1]]),
+            (False, runtime + [(docs[0][0], b'\xff'), revised[1]]),
+            *[(False, [(n, b'changed' if n == name else b) for n, b in runtime] + revised)
+              for name, _ in runtime],
+        ]:
+            with self.subTest(updates=updates):
+                item, _, old, new = self.repack(updates, runtime + docs)
+                self.archives.mkdir(exist_ok=True)
+                self.old.write_bytes(old)
+                self.new.write_bytes(new)
+                result, blocked = sync.generate(self.root, self.report, {}, self.archives)
+                self.assertEqual('vicehook' not in blocked, allowed)
+                self.assertEqual(item['assets'][0]['sha256'] in result, allowed)
 
     def test_garage_files_must_match_even_with_valid_digests(self):
         for change in [('scripts/garage/LICENSE', b'different'), ('scripts/garage/other', b'license')]:

@@ -99,7 +99,7 @@ WORDS = {
     'full': '完整', 'native': '原生', 'quality': '质量', 'ultra quality': '超高质量',
     'performance': '性能', 'ultra performance': '极致性能', 'centered': '居中', 'screen edges': '屏幕边缘',
     'linear': '线性', 'quadratic': '二次曲线', 'keys': '键盘', 'xbox': 'Xbox', 'playstation': 'PlayStation',
-    'nintendo': '任天堂', 'mnk': '仅键鼠', 'pad': '仅手柄', 'series-x': 'Series X', 'series-s': 'Series S',
+    'nintendo': '任天堂', 'direct': '键鼠直连', 'mnk': '键鼠模拟手柄', 'pad': '仅手柄', 'series-x': 'Series X', 'series-s': 'Series S',
     'strong': '强', 'weak': '弱', 'dynamic': '跟随游戏', 'mini': '小型', 'ngx': '内置', 'streamline': 'Streamline',
     'top-left': '左上', 'top-right': '右上', 'bottom-left': '左下', 'bottom-right': '右下',
     'below-status-bars': '状态栏下方', 'blue': '蓝色', 'red': '红色', 'amber': '琥珀色', 'magenta': '品红色',
@@ -115,6 +115,10 @@ WORDS = {
     'm-int8': 'M · 精度优先', 'm-perf': 'M · 性能优先', 'l-int8': 'L · 精度优先', 'l-perf': 'L · 性能优先',
 }
 LABELS = {
+    'raw_reflections': '原始反射', 'full_reflections': '全精度反射',
+    'texture_sharpness': '纹理清晰度', 'anisotropic_filtering': '16 倍各向异性过滤',
+    'upscaler_stabilise': 'DLSS 画面稳定', 'first_person_on_foot': '允许步行时切换第一人称',
+    'first_person_vehicle': '允许驾驶时切换第一人称',
     'console': '主机模式', 'hdr': 'HDR 输出', 'frame_rate': '帧率上限', 'upscaler': '超分辨率技术',
     'hdr_peak_brightness': 'HDR 峰值亮度', 'rain_fix': '降雨修复', 'first_person_fov': '第一人称视野',
     'graphics_quality_preset': '画质预设', 'frame_generator': '帧生成技术', 'panel_scale': '性能面板大小',
@@ -123,6 +127,14 @@ LABELS = {
     'gamma': '伽马校正', 'stream_budget': '纹理与模型流送预算', 'card_budget': '显存上限',
 }
 ABOUT = {
+    'first_person': '步行和驾驶时使用角色视角，也可按 F7 切换。仅支持游戏版本 1.0.2.1。',
+    'raw_reflections': '由光线重建处理未滤波的反射。启动前需开启 DLSS 和光线重建，会增加显卡负载。',
+    'full_reflections': '以最高细节计算光线追踪反射，会增加显卡负载。',
+    'texture_sharpness': '超分辨率下保留纹理细节。栅栏或织物闪烁时可改为柔和。',
+    'anisotropic_filtering': '让斜视的路面和墙面更清晰。更改后部分管线需要重新编译。',
+    'upscaler_stabilise': '减轻 DLSS 画面中反射和阴影的闪烁。开启时同时过滤条纹并融合历史帧。光线重建、FSR 和 DittoSR 不使用此项。',
+    'first_person_on_foot': '允许步行时用 F7 或游戏镜头键切换到第一人称。仅支持游戏版本 1.0.2.1。',
+    'first_person_vehicle': '允许在载具中用 F7 或游戏镜头键切换到第一人称。仅支持游戏版本 1.0.2.1。',
     'resolution': '游戏画面输出尺寸，下次启动生效。', 'display_mode': '选择无边框全屏或窗口模式。',
     'console': 'Series S 占用显存较少，Series X 可显示更多细节。', 'frame_rate': '限制游戏本身的帧率，不包含生成的帧。',
     'upscaler': '选择放大画面的算法。关闭时使用游戏自带的缩放方式。',
@@ -178,9 +190,9 @@ ABOUT = {
 }
 GROUP_KEYS = {
     '显示': 'console resolution display_mode frame_rate frame_pacing vsync sync_interval allow_tearing ultrawide stretch hdr hdr_peak_brightness hdr_brightness hdr_black_level hdr_paper_white gamma exposure color_filter',
-    '画质': 'graphics_quality_preset texture_detail draw_scale crowd_density traffic_density texture_quality directional_shadow_quality local_shadow_quality lighting_quality global_illumination_quality reflection_quality water_quality volumetrics_quality mirror_quality particle_quality tessellation subsurface_scatter_quality taa scaling_mode mip_bias',
-    '超分与帧生成': 'upscaler upscaler_mode upscaler_sharpening upscaler_sharpener ray_reconstruction frame_generation frame_generator fg_backend mfg_unlocker reflex antilag2 frame_warp frame_warp_reach dlss_preset dlss_int8 neural_rendering neural_rendering_scale neural_rendering_passes neural_rendering_style neural_rendering_strength neural_rendering_detail neural_rendering_local_tone neural_rendering_skin_detail neural_rendering_auto_mask neural_rendering_preset',
-    '镜头与特效': 'first_person first_person_fov fov_first_vehicle fov_third_on_foot fov_third_vehicle motion_blur motion_blur_limit motion_blur_scale depth_of_field vignette aim_vignette dark_edges heat_haze film_grain lens_flares weather_fix rain_fix',
+    '画质': 'graphics_quality_preset texture_detail texture_sharpness anisotropic_filtering raw_reflections full_reflections draw_scale crowd_density traffic_density texture_quality directional_shadow_quality local_shadow_quality lighting_quality global_illumination_quality reflection_quality water_quality volumetrics_quality mirror_quality particle_quality tessellation subsurface_scatter_quality taa scaling_mode mip_bias',
+    '超分与帧生成': 'upscaler upscaler_mode upscaler_stabilise upscaler_sharpening upscaler_sharpener ray_reconstruction frame_generation frame_generator fg_backend mfg_unlocker reflex antilag2 frame_warp frame_warp_reach dlss_preset dlss_int8 neural_rendering neural_rendering_scale neural_rendering_passes neural_rendering_style neural_rendering_strength neural_rendering_detail neural_rendering_local_tone neural_rendering_skin_detail neural_rendering_auto_mask neural_rendering_preset',
+    '镜头与特效': 'first_person first_person_on_foot first_person_vehicle first_person_fov fov_first_vehicle fov_third_on_foot fov_third_vehicle motion_blur motion_blur_limit motion_blur_scale depth_of_field vignette aim_vignette dark_edges heat_haze film_grain lens_flares weather_fix rain_fix',
     '手柄': 'controls prompts ds_triggers ds_trigger_strength ds_lightbar ds_haptics haptics_gain left_stick_sensitivity left_stick_curve right_stick_sensitivity right_stick_curve ds_input',
     '键鼠设置': 'enabled sensitivity native_aim aim_sensitivity invert_y wheel_invert menu_mouse keyboard_driving vehicle_auto_center native_actions aircraft_bumper_yaw aircraft_tenkeyless auto_pad_layout wheel_weapon_switch sprint_mode ads_sensitivity lmb_melee walk_scale soft_trigger_scale smooth_steering wheel_phone_back wheel_radial_panels flight_mouse stick_drag_range',
     '菜单': 'language game_language hud_placement hud_scale perf_overlay panel_scale panel_corner panel_opacity panel_color panel_small_detail perf_alerts advisor hide_pipeline_banner',
@@ -203,6 +215,10 @@ def title(key, value):
         return value + '%'
     if key == 'perf_overlay':
         return {'0': '关闭', 'mini': '小型', '1': '完整'}[value]
+    if key == 'texture_sharpness':
+        return {'sharp': '清晰', 'soft': '柔和', 'off': '关闭'}[value]
+    if key == 'upscaler_stabilise':
+        return {'off': '关闭', 'notch': '条纹过滤', 'temporal': '时域融合', 'on': '开启', 'strong': '加强'}[value]
     if key == 'resolution':
         return value.replace('x', ' × ')
     if key == 'ds_trigger_strength' and value == 'medium':
@@ -248,6 +264,9 @@ def graphics(data, tr, zh):
     aliases.update(hdr_peak_nits='hdr_peak_brightness', fov_first_on_foot='first_person_fov')
     for core in ['vodka', 'larp']:
         for key, (section, label, about, *values) in data[core].items():
+            # The shared shortcuts and LARP_PERF_OVERLAY handle these in Dayline.
+            if core == 'vodka' and key in ('perf_overlay', 'menu_key', 'first_person_key', 'panel_key'):
+                continue
             uid = aliases.get(key, key)
             row = model.setdefault(uid, option(uid, tr.get(label, label), tr.get(about, ''), section == 'Untested'))
             if core == 'vodka' and key == 'resolution':
@@ -285,6 +304,8 @@ def engine(model):
             attach(row, core, file, native_key, values)
 
     both = ('vodka', 'larp')
+    # LARP now separates the initial view from permission to switch in each context.
+    attach(model['first_person'], 'larp', 'env', 'LARP_FIRST_PERSON', ['off', 'on'])
     for key in ('ds_trigger_strength', 'ds_lightbar', 'perf_overlay', 'haptics_gain', 'weather_fix'):
         row = model[key]
         env = 'LARP_' + key.upper() + ('_DB' if key == 'haptics_gain' else '')
@@ -499,7 +520,7 @@ def catalog():
     kovak(model, data)
     attach(model['ds_input'], 'larp', 'env', 'LARP_DS_SDL', {'default':'default','sdl':'1','native':'0'})
     # Dayline owns the F9 shortcut and painter across all three cores.
-    for key in ('panel_key', 'panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail'):
+    for key in ('panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail'):
         del model[key]
     attach(model['hide_pipeline_banner'], 'larp', 'env', 'UNIFIED_HIDE_PIPELINE_BANNER', SWITCH)
     for key in ('frame_rate', 'sensitivity', 'haptics_gain'):
@@ -517,7 +538,7 @@ def catalog():
             values = row[core]['values']
             assert set(values) <= {c['value'] for c in row['choices']}
             assert len(values) == len(set(values.values())), row
-        assert row['description'] and row['label']
+        assert row['description'] and row['label'], row['id']
     return result
 
 

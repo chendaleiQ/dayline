@@ -6,17 +6,17 @@
 
 | 项目 | 构建依据 |
 | --- | --- |
-| [VODKA](https://github.com/skuza-oss/vodka/releases/tag/v0.9.0-rc.4) | 2c103816123d2fb1e4d79acba11674e3e5d9d4dc，源码与配套资源来自同一发行版 |
-| [LarpCity](https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.4-rc.2) | d659cb9a8f767c9dcc6a5c412fabce8f62fdfca8，核对三种 FULL 包。AMD 变体基于相同源树启用 AMD 编译开关，未复刻上游历史分支的每个提交 |
+| [VODKA](https://git.vodka.build/skuza/vodka/releases/tag/v0.9.1) | b97d1a94dc5a3dd8f063efb51b03c734fbf9af59，源码与配套资源来自同一发行版 |
+| [LarpCity](https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.4-rc.3) | 5b93652c714aeb6d8fda39e1b26be3501d85e054，核对三种 FULL 包。AMD 变体基于相同源树启用 AMD 编译开关，未复刻上游历史分支的每个提交 |
 | [Kovak](https://github.com/Diegodevcpp/Kovak/releases/tag/v1.3.0) | 1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1 |
 
 中文界面补丁沿用 [原有移植](https://github.com/chendaleiQ/vodka/tree/126d8a15405d5e2e6d494ff5c95e31ff110cba0b) 中的绘制与输入适配，随本项目维护。三个程序由 scripts/cores.py 从源码重新构建。修改涉及菜单、文字绘制、输入、插件目录和 Windows 交叉编译。VODKA 和 Kovak 的鼠标图标与组合键绘制采用上述 LarpCity 提交中的 prompts.rs 和 prompts/mouse_icons.rs，按 GPL-3.0-or-later 随源码提供。原始来源和提交号同时写在相应核心目录下的 SOURCE.txt。上游项目、移植和研究贡献者见各项目自带的 LICENSE、NOTICE、CREDITS 和 licenses 目录。
 
 ## 插件
 
-- [Kerosene 0.14.2-alpha](https://github.com/ACDevkit/Kerosene/releases/tag/v0.14.2-alpha) 的 larp 变体，附带各自版本的 ViceHook。
+- [Kerosene 0.14.5-alpha](https://github.com/ACDevkit/Kerosene/releases/tag/v0.14.5-alpha) 的 larp 变体，附带各自版本的 ViceHook。
 - [Kerosene 本地源码](https://github.com/chendaleiQ/Kerosene) 的 examples/chaos-addon，基于 2fb1ef09278750566e2e7bf2823b3fd85e072bb1 构建。声明见 licenses/chaos。
-- [ViceHook 0.28.1](https://github.com/0x000NULL/vicehook/releases/tag/v0.28.1) 提供 ViceMenu、ViceLua、ViceHook.dll 和 Ethan Aldrich 的 Garage 1.2.0。声明见 licenses/vicehook。
+- [ViceHook 0.31.0](https://github.com/0x000NULL/vicehook/releases/tag/v0.31.0) 提供 ViceMenu、ViceLua、ViceHook.dll 和 Ethan Aldrich 的 Garage 1.2.0。声明见 licenses/vicehook。
 
 ## 库与字体
 

@@ -44,26 +44,18 @@ def apply(name, tree):
             if matches!(console, Console::SeriesS) {
                 larp_gpu::console::set(larp_gpu::console::Console::SeriesS);
             }''' + setup
-        setup += '''            larp_hle::settings::prepare_screen_effects(&cfg.data_dir.join("7952987A/settings.ini"));
+        setup += '''            larp_hle::settings::prepare_options(&cfg.data_dir.join("7952987A/settings.ini"));
 '''
     if larp:
         run = app / 'run.rs'
         text = run.read_text()
         for func in ('pipelines_dir', 'preload_threads_setting'):
             text = once(text, f'\nfn {func}(', f'\npub(crate) fn {func}(')
-        # Use the same menu-to-environment mapping without creating a game
-        # storage directory in offline mode.
-        marker = '    let value = larp_hle::settings::menu_reader(&settings);'
-        text = once(text, marker, """    dayline_choices(&settings, stream, card)
-}
-
-pub(crate) fn dayline_choices(settings: &std::path::Path, stream: Option<u64>, card: Option<u64>) -> (Option<u64>, Option<u64>) {
-""" + marker)
         run.write_text(text)
         setup = '''
             let cfg = larp_core::Config::load()?;
             let settings = title_settings_file(&cfg).unwrap_or_else(|| cfg.data_dir.join("7952987A/settings.ini"));
-            let _ = run::dayline_choices(&settings, None, None);
+            let _ = run::menu_choices_from_settings(&settings, None, None);
             let threads = larp_hle::settings::layer_value(&settings, "preload_threads");
             larp_hle::modules::d3d12x::configure_preload_threads(run::preload_threads_setting(threads.as_deref()));
             larp_hle::modules::d3d12x::use_shader_cache(

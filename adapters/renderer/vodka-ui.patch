@@ -6431,10 +6431,19 @@ index 857bf7b..d103796 100644
 
  pub(crate) fn hide_top() {
 diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
-index d3a654c..5d7deb7 100644
+index c0ed7fe..fb98f51 100644
 --- a/crates/larp-gpu/src/pipeline/make.rs
 +++ b/crates/larp-gpu/src/pipeline/make.rs
-@@ -2676,7 +2676,7 @@ fn progress(baseline: ProgressCounts) {
+@@ -2686,7 +2686,7 @@ fn progress(baseline: ProgressCounts) {
+             match cache_line {
+                 CacheLine::Show(s) => {
+                     shown = None;
+-                    crate::overlay::show_progress(cache_check_panel(s));
++                    crate::overlay::show_at_top(dayline_cache_check(s));
+                 }
+                 CacheLine::Ended => crate::overlay::hide_top(),
+                 CacheLine::Stays | CacheLine::None => {}
+@@ -2749,7 +2749,7 @@ fn progress(baseline: ProgressCounts) {
              let state = (text, made, of, pressure);
              if visible && shown != Some(state) {
                  shown = Some(state);
@@ -6443,7 +6452,7 @@ index d3a654c..5d7deb7 100644
              } else if !visible && shown.take().is_some() {
                  crate::overlay::hide_top();
              }
-@@ -2688,6 +2688,73 @@ fn progress(baseline: ProgressCounts) {
+@@ -2761,6 +2761,89 @@ fn progress(baseline: ProgressCounts) {
      }
  }
 
@@ -6512,6 +6521,22 @@ index d3a654c..5d7deb7 100644
 +        });
 +    }
 +    panel
++}
++
++fn dayline_cache_check(s: u64) -> crate::overlay::Panel {
++    use crate::overlay::{Band, Panel, Row, Span, Tone, text_columns};
++    let (headline, detail) = if crate::overlay::simplified_chinese() {
++        ("正在检查驱动着色器缓存…".into(), format!("{}:{:02}，可能超过一分钟", s / 60, s % 60))
++    } else {
++        let larp_overlay::Notice::Progress { headline, detail: Some(detail), .. } = cache_check_panel(s)
++            else { unreachable!("expected the driver's cache check and timer") };
++        (headline, detail)
++    };
++    let columns = text_columns(&headline).max(text_columns(&detail)).max(40);
++    let rows = [headline, detail].into_iter().map(|text| Row {
++        band: Band::Plain, spans: vec![Span { column: 0, text, tone: Tone::Text }],
++    }).collect();
++    Panel { columns, rows }
 +}
 +
  fn progress_panel(text: ProgressText, made: u64, of: u64, pressure: Option<Pressure>) -> larp_overlay::Notice {

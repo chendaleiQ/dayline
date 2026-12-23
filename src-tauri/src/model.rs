@@ -302,7 +302,7 @@ pub fn menu(dir: &Path, base: &str, profile: &Values) -> Result<PathBuf> {
                 engine_key = m.key.clone()
             } else if matches!(
                 item.id.as_str(),
-                "sensitivity" | "invert_y" | "display_mode"
+                "sensitivity" | "invert_y" | "display_mode" | "first_person"
             ) {
                 // These have live setters outside the core's picture settings.
                 engine_key = "$control".to_owned()

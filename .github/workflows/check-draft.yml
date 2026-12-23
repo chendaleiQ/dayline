@@ -6,6 +6,10 @@ on:
         type: boolean
         description: Exercise the signed public update using the actual Windows helper
         default: false
+      origin_only:
+        type: boolean
+        description: Test only the signed Tencent origin when the optional COS mirror is offline
+        default: false
       previous:
         type: string
         description: Optional previous release for a live cross-version upgrade
@@ -21,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Retrieve the private candidate for this version
+      - name: Retrieve release artifacts for this version
         shell: pwsh
         env:
           PREVIOUS: ${{ inputs.previous }}
@@ -39,7 +43,9 @@ jobs:
           }
           Download-Build $tag 'release'
           if ($env:PREVIOUS) { Download-Build $env:PREVIOUS 'previous' }
-      - if: inputs.live
+      - if: inputs.live && inputs.origin_only
+        run: ./scripts/check-live.ps1 -Directory release -OriginOnly
+      - if: inputs.live && !inputs.origin_only
         run: ./scripts/check-live.ps1 -Directory release
       - if: inputs.live == false
         run: ./scripts/check-install.ps1 -Directory release

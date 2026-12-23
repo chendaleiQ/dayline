@@ -1,4 +1,5 @@
 """Public release metadata shared by the server timer and candidate validation."""
+import http.client
 import json
 import os
 import re
@@ -7,7 +8,7 @@ import urllib.error
 import urllib.request
 
 REPOS = {
-    'vodka': 'https://github.com/skuza-oss/vodka',
+    'vodka': 'https://git.vodka.build/skuza/vodka',
     'larp': 'https://git.larpcity.xyz/larpcity/larp',
     'kovak': 'https://github.com/Diegodevcpp/Kovak',
     'kerosene': 'https://github.com/ACDevkit/Kerosene',
@@ -32,11 +33,17 @@ def get(url):
                 data = response.read(4_194_305)
                 if len(data) > 4_194_304:
                     raise ValueError('Oversized metadata')
+                length = response.headers.get('Content-Length')
+                if length is not None and len(data) != int(length):
+                    raise Offline('Incomplete metadata response')
+                # A proxy can also truncate a response with no Content-Length.
+                if '/repos/' in url:
+                    json.loads(data)
                 return data
         except urllib.error.HTTPError as exc:
             if exc.code not in (408, 429, 500, 502, 503, 504) or attempt == 2:
                 raise
-        except OSError as exc:
+        except (OSError, http.client.IncompleteRead, json.JSONDecodeError, UnicodeDecodeError, Offline) as exc:
             if attempt == 2:
                 raise Offline(str(exc)) from exc
         time.sleep(0.5 * 2**attempt)

@@ -49,6 +49,9 @@ pub fn run(path: PathBuf) -> Result<()> {
     let root = path.canonicalize()?;
     ensure!(root.is_dir(), "Expected a game directory");
     let cfg = larp_core::Config::load()?;
+    let settings = crate::title_settings_file(&cfg)
+        .unwrap_or_else(|| cfg.data_dir.join("7952987A/settings.ini"));
+    let _ = crate::run::menu_choices_from_settings(&settings, None, None);
     let cache = cfg.cache_subdir("shaders")?;
     let output = cfg.effective_cache_dir().canonicalize()?;
     ensure!(
