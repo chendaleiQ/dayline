@@ -18,7 +18,7 @@ SOURCES = {
 }
 for name in plugins.HASHES:
     if name.startswith("Kerosene-"):
-        SOURCES[name] = "https://github.com/ACDevkit/Kerosene/releases/download/v0.14.5-alpha/"
+        SOURCES[name] = "https://github.com/ACDevkit/Kerosene/releases/download/v0.15.0-alpha/"
     else:
         SOURCES[name] = "https://github.com/0x000NULL/vicehook/releases/download/v0.35.0/"
 
