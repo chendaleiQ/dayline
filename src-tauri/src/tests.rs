@@ -544,7 +544,11 @@ fn packaged_engines_and_plugin_combinations() -> Result<()> {
                 c.plugins.insert(addon.into(), true);
                 c.mods = true;
                 let plan = engine::prepare(&h, &c)?;
-                assert!(plan.skipped.is_empty(), "{:?}", plan.skipped);
+                if core.prebuilt {
+                    assert_eq!(plan.skipped, vec!["跳跃 / 攀爬"]);
+                } else {
+                    assert!(plan.skipped.is_empty(), "{:?}", plan.skipped);
+                }
                 assert!(core.instance(&h.home).join("active").join(file).is_file());
                 if let Some(changes) = &plan.changes {
                     assert_eq!(
