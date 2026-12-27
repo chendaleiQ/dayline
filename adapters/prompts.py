@@ -119,6 +119,11 @@ def apply(name: str, tree: Path, repo: Path, revision: str):
         }).ok()"""
         hook.write_text(replace(hook.read_text(encoding="utf-8"), original,
                                 "super::key_caps_with_bound(original, Some(bound), &glyph).ok()"), encoding="utf-8")
+    if name == "vodka":
+        # Upstream 0.9.2 only pulls `tracing` under cfg(windows), breaking host Linux unit tests.
+        text = replace(text,
+                       '    if !renames.is_empty() {\n        let kept: Vec<String>',
+                       '    #[cfg(windows)]\n    if !renames.is_empty() {\n        let kept: Vec<String>')
     key = '        0x70 => "F1",'
     text = replace(text, key, (KEYPAD if name == "larp" else "") + EXTRA_KEYS + key)
     text = replace(text, "mod tests {", "mod tests {\n" + TEST)
