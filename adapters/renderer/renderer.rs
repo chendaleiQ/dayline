@@ -19,7 +19,7 @@ fn fit(panel: &Panel, width: u32, height: u32, text: f32) -> Option<Look> {
 pub(super) fn draw(place: Place, panel: &Panel, width: u32, height: u32, corner: f32, inset: u32) -> Option<(Picture, u32)> {
     let (look, offset) = match place {
         Place::Middle => (fit(panel, width, height, 1.0)?, 0),
-        Place::Top | Place::Corner => {
+        Place::Top | Place::Corner | Place::Note | Place::Hint => {
             let mut look = Look::corner(corner);
             let (w, h) = size(panel, &look);
             look.scale = corner.min(width as f32 / (w + 2 * inset) as f32)
@@ -27,6 +27,7 @@ pub(super) fn draw(place: Place, panel: &Panel, width: u32, height: u32, corner:
             if look.scale < 0.25 { return None; }
             (look, look.px(inset))
         }
+        Place::Pointer => return None,
     };
     Some((paint::raster(panel, look), offset))
 }

@@ -10,17 +10,17 @@ import tempfile
 import zipfile
 
 DIST = Path(__file__).resolve().parents[1] / 'build' / 'downloads'
-VERSION = '1.4-rc.3'
+VERSION = '1.4-rc.4'
 REPO = 'https://git.larpcity.xyz/larpcity/larp'
 DOWNLOAD = f'{REPO}/releases/download/v{VERSION}'
 # SHA256SUMS.txt from the tagged release. Never trust checksums fetched at build time.
 PACKAGES = {
-    'nvidia': ('larp-v1.4-rc.3-windows-FULL.zip',
-               '19bb7c5153ee4036dc656ac0b593ff17e1de00f6cb865ca38baf6b1c4dd8ba80'),
-    'amd': ('larp-v1.4-amd-rc.3-windows-amd-FULL.zip',
-            '922ec3b6048b0041635766a28f0025abb82ae7fe00148d48b9350359117ea1ef'),
-    'arc': ('larp-v1.4-arc-rc.3-windows-arc-FULL.zip',
-            'f68d512541925407f5529811219888ca5bd4b3a9566a6701c2aa2707c5f7cd39'),
+    'nvidia': ('larp-v1.4-rc.4-windows-FULL.zip',
+               '34a541105d3d4e64e0f3a985d177e7f60e84756dbde621935600a4b111ce1334'),
+    'amd': ('larp-v1.4-amd-rc.4-windows-amd-FULL.zip',
+            'f52b57daa607193d4c4e669b162c396ae706e2d8f5329f5eadc3cf7ea13cd31e'),
+    'arc': ('larp-v1.4-arc-rc.4-windows-arc-FULL.zip',
+            '3df1c10d2e597c4e9d30d78263d4cbcae6b52cf836aaf44198e414a7bb0c4eba'),
 }
 # Direct launch and optional SDL input. VODKA manages graphics add-ons.
 REQUIRED = {
@@ -31,7 +31,7 @@ REQUIRED = {
     'bin/sdl/SDL3.dll', 'bin/sdl/LICENSE-SDL.txt', 'bin/sdl/README-SDL3.txt',
 }
 SHADER = re.compile(
-    r'bin/shader-replace/(?:(?:nvidia-od|intel|rt-counts)/)?(?:heap-2097152/)?'
+    r'bin/shader-replace/(?:(?:fast|nvidia-od|intel|rt-counts)/)?(?:heap-2097152/)?'
     r'[a-f0-9]{16}\.(?:pixel|compute)\.(?:dxil|views|interface)'
 )
 
@@ -81,7 +81,7 @@ def check_shaders(manifest, files):
         return {n[len(folder):] for n in actual if n.startswith(folder)
                 and '/' not in n[len(folder):] and n.endswith('.dxil')}
 
-    for prefix in ('', 'intel/', 'nvidia-od/', 'rt-counts/'):
+    for prefix in ('', 'fast/', 'intel/', 'nvidia-od/', 'rt-counts/'):
         group = binaries(prefix)
         if not group or group != binaries(prefix + 'heap-2097152/') or not group <= actual:
             raise ValueError(f'Incomplete LarpCity shader variants: {prefix}')

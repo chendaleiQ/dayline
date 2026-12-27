@@ -226,7 +226,7 @@ async function installUpdate(tag: string) {
 
 async function save(edit: (config: Config) => void, refresh = false) {
   if (view.status.precompile?.active) throw Error('请在预编译结束后修改设置')
-  if (view.status.running) throw Error('请在游戏内按 F10 修改设置')
+  if (view.status.running) throw Error(currentCore(view)?.base === 'darner' ? '请在游戏内按 F1 / F10 修改设置' : '请在游戏内按 F10 修改设置')
   const next = structuredClone(view.boot.config)
   edit(next)
   await invoke('save_config', { config: next })
@@ -330,7 +330,7 @@ async function perform(name: string) {
     case 'import': case 'plugin': {
       const plugin = name === 'plugin'
       const title = plugin ? '导入插件目录' : '添加本地核心'
-      const body = plugin ? '选择含 .asi 或 .dll 及所需资源的目录。插件将以关闭状态导入。' : '支持的文件名为 vodka.exe、larp.exe 和 kovak.exe。'
+      const body = plugin ? '选择含 .asi 或 .dll 及所需资源的目录。插件将以关闭状态导入。' : '支持的文件名为 vodka.exe、larp.exe、kovak.exe 和 darner.exe。'
       const [yes] = await promptAction(title, body + '原生程序可以访问本机文件，请只选择可信来源。', [['pick','选择文件' + (plugin ? '夹' : '')]])
       if (!yes) return
       const path = await open({title, directory: plugin, multiple: false, filters: plugin ? undefined : [{name:'可执行程序',extensions:['exe']}]})

@@ -8,9 +8,10 @@ import urllib.error
 import urllib.request
 
 REPOS = {
-    'vodka': 'https://git.vodka.build/skuza/vodka',
+    'vodka': 'https://git.gtahub.st/github/git.vodka.build--skuza--vodka',
     'larp': 'https://git.larpcity.xyz/larpcity/larp',
     'kovak': 'https://github.com/Diegodevcpp/Kovak',
+    'darner': 'https://git.gtahub.st/TrustNo1/Darner',
     'kerosene': 'https://github.com/ACDevkit/Kerosene',
     'vicehook': 'https://github.com/0x000NULL/vicehook',
 }
@@ -49,14 +50,14 @@ def get(url):
         time.sleep(0.5 * 2**attempt)
 
 
-VERSION = re.compile(r'v(\d+)\.(\d+)(?:\.(\d+))?(?:-(alpha|beta|rc)(?:\.?(\d+))?)?', re.ASCII)
+VERSION = re.compile(r'v(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-(alpha|beta|rc)(?:\.?(\d+))?)?', re.ASCII)
 
 
 def version(tag):
     m = VERSION.fullmatch(tag)
     if not m:
         raise ValueError(f'Unexpected version {tag}')
-    return (*map(int, m.groups('0')[:3]), ('alpha', 'beta', 'rc', None).index(m[4]), int(m[5] or 0))
+    return (*map(int, m.groups('0')[:4]), ('alpha', 'beta', 'rc', None).index(m[5]), int(m[6] or 0))
 
 
 def latest(tags):

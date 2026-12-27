@@ -163,7 +163,7 @@ impl Task {
         let queue: VecDeque<_> = host
             .cores()
             .into_iter()
-            .filter(|c| c.expected.is_none() && (all || c.id == cfg.core))
+            .filter(|c| c.precompilable() && (all || c.id == cfg.core))
             .map(|c| (c.id, c.name))
             .collect();
         ensure!(!queue.is_empty(), "预编译仅支持内置核心");

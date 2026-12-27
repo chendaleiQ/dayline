@@ -1,8 +1,10 @@
-"""Share LarpCity's vector keycaps with the other source-built engines.
+"""Share LarpCity's vector keycaps with Kovak, and complete keyboard labels across
+all three source-built engines.
 
-Read two files from the pinned Git object, even if LarpCity has not been built
-yet. Never substitute another engine's input routing, movie detection or device
-switching. Fail on upstream layout changes instead of silently losing icons.
+Read two files from the pinned Git object for Kovak, even if LarpCity has not
+been built yet. VODKA 0.9.2+ ships its own vector prompts module. Never
+substitute another engine's input routing, movie detection or device switching.
+Fail on upstream layout changes instead of silently losing icons.
 """
 from pathlib import Path
 import subprocess
@@ -102,17 +104,12 @@ def apply(name: str, tree: Path, repo: Path, revision: str):
     game = tree / ("engine/title/src" if name == "kovak" else "crates/larp-game/src")
     path = game / "prompts.rs"
     text = path.read_text(encoding="utf-8")
-    if name != "larp":
+    if name == "kovak":
         def upstream(file):
             return subprocess.check_output(
                 ["git", "-C", str(repo), "show", f"{revision}:crates/larp-game/src/{file}"],
-                encoding="utf-8").replace("larp_formats::", f"{'kovak' if name == 'kovak' else 'larp'}_formats::")
+                encoding="utf-8").replace("larp_formats::", "kovak_formats::")
         text = port(text, upstream("prompts.rs"))
-        if name == "vodka":
-            # Keep VODKA's missing-source regression on the same path as the hook.
-            text = replace(text,
-                           "super::draw_key_caps(&own, &square, &|c| super::labels_for(Some(&bound), c))",
-                           "super::key_caps_with_bound(&own, Some(&bound), &square)")
         if "draw_key_caps(" in text:
             raise ValueError(f"{name} still calls the replaced keycap renderer")
         (game / "prompts/mouse_icons.rs").write_text(upstream("prompts/mouse_icons.rs"), encoding="utf-8")

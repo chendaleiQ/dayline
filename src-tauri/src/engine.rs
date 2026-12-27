@@ -31,6 +31,8 @@ pub struct Spec {
     exe: String,
     prefix: String,
     amd_exe: Option<String>,
+    #[serde(default)]
+    pub prebuilt: bool,
 }
 pub fn specs() -> &'static [Spec] {
     static ENGINES: OnceLock<Vec<Spec>> = OnceLock::new();
@@ -58,6 +60,7 @@ pub struct Core {
     pub version: String,
     pub base: String,
     pub available: bool,
+    pub prebuilt: bool,
     #[serde(skip)]
     pub managed_mods: bool,
     #[serde(skip)]
@@ -71,6 +74,12 @@ impl Core {
     }
     pub fn instance(&self, home: &Path) -> PathBuf {
         home.join("sessions").join(&self.id)
+    }
+    pub fn shared_saves(&self) -> bool {
+        self.expected.is_none() && !self.prebuilt
+    }
+    pub fn precompilable(&self) -> bool {
+        self.expected.is_none() && !self.prebuilt
     }
 }
 pub struct Host {
@@ -110,6 +119,7 @@ impl Host {
                 name: def.name.clone(),
                 version: def.version.clone(),
                 available: path.is_file(),
+                prebuilt: def.prebuilt,
                 path,
                 expected: None,
                 managed_mods: true,
@@ -126,6 +136,7 @@ impl Host {
                 name: format!("{} · 本地", def.name),
                 version: custom.sha[..8].into(),
                 available: custom.path.is_file(),
+                prebuilt: def.prebuilt,
                 path: custom.path.clone(),
                 expected: Some(custom.sha.clone()),
                 managed_mods: custom.managed_mods,
@@ -153,10 +164,15 @@ impl Host {
         let sha = exe_hash(&path)?;
         // Standalone LarpCity searches its own and global mods directories.
         // Only use the managed plugin selection when the engine accepts it.
+        // Darner embeds its native DLL compressed inside darner.exe, so detect
+        // Darner binaries via DARNER_DATA_DIR as well as DARNER_MODS_DIR.
+        let bytes = fs::read(&path)?;
         let key = format!("{}_MODS_DIR", spec.prefix);
-        let managed_mods = fs::read(&path)?
-            .windows(key.len())
-            .any(|s| s == key.as_bytes());
+        let managed_mods = bytes.windows(key.len()).any(|s| s == key.as_bytes())
+            || (spec.id == "darner"
+                && bytes
+                    .windows(b"DARNER_DATA_DIR".len())
+                    .any(|s| s == b"DARNER_DATA_DIR"));
         ensure!(!self.extra.iter().any(|e| e.sha == sha), "该核心已经导入");
         let mut list = self.extra.clone();
         list.retain(|e| e.path != path);
@@ -205,7 +221,7 @@ impl Native {
                 controls.insert(k.into(), v.into());
             }
         }
-        if base != "larp" {
+        if !matches!(base, "larp" | "darner") {
             plan.ini
                 .entry("controls".into())
                 .or_default()
@@ -239,6 +255,16 @@ impl Native {
         Ok(plan)
     }
     fn write(&self, base: &str, title: &Path) -> Result<PathBuf> {
+        if base == "darner" {
+            let mut body = String::from("[picture]\r\n");
+            if let Some(fields) = self.ini.get("settings") {
+                for (key, value) in fields {
+                    body.push_str(&format!("{key} = {value}\r\n"));
+                }
+            }
+            model::write(&title.join("settings.ini"), body.as_bytes())?;
+            return Ok(PathBuf::new());
+        }
         let bindings = if base == "larp" {
             "controls.ini"
         } else {
@@ -269,10 +295,48 @@ impl Native {
     }
 }
 
+fn file_digest(path: &Path) -> Result<[u8; 32]> {
+    let mut hash = Sha256::new();
+    std::io::copy(&mut fs::File::open(path)?, &mut hash)?;
+    Ok(hash.finalize().into())
+}
+
+// Built-in Darner writes its generated `native/` folder beside `darner.exe`.
+// Stage it inside the mutable session directory so the install tree stays clean.
+fn stage_darner(source: &Path, instance: &Path) -> Result<PathBuf> {
+    let runtime = folder(&instance.join("runtime"))?;
+    let copy_if_changed = |src: &Path, dest: &Path| -> Result<()> {
+        if dest.try_exists()?
+            && plain(dest)?.is_file()
+            && file_digest(dest)? == file_digest(src)?
+        {
+            return Ok(());
+        }
+        let mut tmp = tempfile::NamedTempFile::new_in(&runtime)?;
+        std::io::copy(&mut fs::File::open(src)?, &mut tmp)?;
+        tmp.as_file().sync_all()?;
+        tmp.persist(dest)
+            .with_context(|| format!("无法准备 {}", dest.display()))?;
+        Ok(())
+    };
+    let exe = runtime.join("darner.exe");
+    copy_if_changed(source, &exe)?;
+    if let Some(dir) = source.parent() {
+        for dll in ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"] {
+            let src = dir.join(dll);
+            if src.is_file() {
+                copy_if_changed(&src, &runtime.join(dll))?;
+            }
+        }
+    }
+    Ok(exe)
+}
+
 pub struct Launch {
     pub cmd: Command,
     pub log: PathBuf,
-    pub changes: PathBuf,
+    pub changes: Option<PathBuf>,
+    pub native_exe: Option<PathBuf>,
     pub skipped: Vec<String>,
     pub base: String,
 }
@@ -317,29 +381,43 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
     // Keep the preparation process away from saves, F10 and mod folders.
     // Its translated settings and actual GPU cache match a normal launch.
     let data = if offline.is_some() {
-        ensure!(core.expected.is_none(), "预编译仅支持内置核心");
+        ensure!(core.precompilable(), "预编译仅支持内置核心");
         folder(&instance.join("preparation"))?
     } else {
         folder(&core.data(&host.home))?
     };
+    let program = if base == "darner" && core.expected.is_none() {
+        stage_darner(&core.path, &instance)?
+    } else {
+        core.path.clone()
+    };
+    let run_bin = program.parent().context("缺少核心目录")?;
+    let cwd = if base == "darner" { run_bin } else { cwd };
     let title = folder(&data.join(TITLE))?;
     let cache = folder(&instance.join(if host.amd { "cache-amd" } else { "cache" }))?;
-    folder(&cache.join("shaders"))?;
-    let shaders = bin.join("shader-replace");
-    ensure!(
-        shaders.is_dir()
-            && fs::read_dir(&shaders)?
-                .flatten()
-                .any(|e| e.path().extension().is_some_and(|v| v == "dxil")),
-        "缺少核心配套的着色器，请完整解压"
-    );
+    if !def.prebuilt {
+        folder(&cache.join("shaders"))?;
+    }
+    let shaders = if def.prebuilt {
+        None
+    } else {
+        let dir = bin.join("shader-replace");
+        ensure!(
+            dir.is_dir()
+                && fs::read_dir(&dir)?
+                    .flatten()
+                    .any(|e| e.path().extension().is_some_and(|v| v == "dxil")),
+            "缺少核心配套的着色器，请完整解压"
+        );
+        Some(dir)
+    };
     let plan = Native::translate(base, config.values())?;
     let bindings = plan.write(base, &title)?;
-    let mut cmd = Command::new(&core.path);
+    let mut cmd = Command::new(&program);
     cmd.current_dir(cwd).stdin(Stdio::null());
     for (k, _) in std::env::vars_os() {
         let key = k.to_string_lossy().to_ascii_uppercase();
-        if ["KOVAK_", "LARP_", "VODKA_", "UNIFIED_"]
+        if ["KOVAK_", "LARP_", "VODKA_", "DARNER_", "UNIFIED_"]
             .iter()
             .any(|p| key.starts_with(p))
         {
@@ -349,9 +427,15 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
     cmd.env("NO_COLOR", "1")
         .env(format!("{prefix}_DATA_DIR"), &data)
         .env(format!("{prefix}_GAME_DIR"), &config.game_dir)
-        .env(format!("{prefix}_CACHE_DIR"), &cache)
-        .env(format!("{prefix}_SHADER_REPLACE"), shaders)
-        .envs(plan.env);
+        .env(format!("{prefix}_CACHE_DIR"), &cache);
+    if base == "darner" {
+        cmd.env("DARNER_HOME", &instance)
+            .env("DARNER_LANGUAGE", "zh-CN");
+    }
+    if let Some(shaders) = shaders {
+        cmd.env(format!("{prefix}_SHADER_REPLACE"), shaders);
+    }
+    cmd.envs(plan.env);
     let kind = match offline {
         None => core.id.clone(),
         Some(Preparation::Shaders) => format!("{}-shaders", core.id),
@@ -368,7 +452,15 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
     for (key, dir, dll) in [
         ("DLSS_PATH", "dlss", "nvngx_dlss.dll"),
         ("FSR_PATH", "fsr", "amd_fidelityfx_loader_dx12.dll"),
-        ("XESS_PATH", "xess", "libxess.dll"),
+        (
+            "XESS_PATH",
+            "xess",
+            if base == "darner" {
+                "libxess_fg.dll"
+            } else {
+                "libxess.dll"
+            },
+        ),
         ("STREAMLINE_DIR", "streamline", "sl.interposer.dll"),
     ] {
         if base == "larp" && key == "XESS_PATH" {
@@ -393,14 +485,16 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
             cmd.env(format!("{prefix}_{key}"), path);
         }
     }
-    let theme = if config.theme == "light" {
-        "paper"
-    } else {
-        "ember"
-    };
-    cmd.env("LARP_OVERLAY_THEME", theme);
-    if base == "kovak" {
-        cmd.env("KOVAK_OVERLAY_THEME", theme);
+    if !def.prebuilt {
+        let theme = if config.theme == "light" {
+            "paper"
+        } else {
+            "ember"
+        };
+        cmd.env("LARP_OVERLAY_THEME", theme);
+        if base == "kovak" {
+            cmd.env("KOVAK_OVERLAY_THEME", theme);
+        }
     }
     if let Some(pass) = offline {
         cmd.env(format!("{prefix}_NO_MODS"), "1");
@@ -433,15 +527,15 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
             cmd,
             log,
             base: core.base,
-            changes: PathBuf::new(),
+            changes: None,
+            native_exe: None,
             skipped: vec![],
         });
     }
-    if core.expected.is_none() {
+    if core.shared_saves() {
         let shared = crate::saves::ready(host, &core)?;
         cmd.env("UNIFIED_SAVES_DIR", shared.join(TITLE).join("saves"));
     }
-    let menu = model::menu(&instance, base, config.values())?;
     let mut selection = config.clone();
     selection.mods &= core.managed_mods;
     let (active, mut paused) = plugins::activate(&host.root, &host.home, &instance, &selection)?;
@@ -450,34 +544,48 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
     }
     cmd.env("VICEHOOK_GAME_DIR", &config.game_dir)
         .env("VODKA_KEROSENE_LANGUAGE", "zh-CN")
-        .env("VODKA_LANGUAGE_EXPLICIT", "1")
-        .env("VODKA_OVERLAY_LANGUAGE", "zh-CN")
-        .env("UNIFIED_MENU_FILE", &menu);
-    for (key, path) in [
-        ("MODS_DIR", &active),
-        (
-            if base == "larp" {
-                "CONTROLS_INI"
-            } else {
-                "MNK_BINDINGS"
-            },
-            &bindings,
-        ),
-    ] {
-        cmd.env(format!("{prefix}_{key}"), path);
-    }
-    if base == "larp" && config.values().get("ds_input").is_some_and(|v| v == "sdl") {
-        ensure!(bin.join("sdl/SDL3.dll").is_file(), "缺少 SDL3 运行库");
-        cmd.env("LARP_SDL_PATH", bin.join("sdl"));
-    }
-    if !selection.mods
-        || !fs::read_dir(&active)?.flatten().any(|entry| {
+        .env(format!("{prefix}_MODS_DIR"), &active);
+    let has_mods = selection.mods
+        && fs::read_dir(&active)?.flatten().any(|entry| {
             entry.path().extension().is_some_and(|ext| {
                 ext.eq_ignore_ascii_case("dll") || ext.eq_ignore_ascii_case("asi")
             })
-        })
-    {
+        });
+    if !has_mods {
         cmd.env(format!("{prefix}_NO_MODS"), "1");
+    }
+    if base == "darner" {
+        cmd.arg("run").arg(config.game_dir.join(GAME));
+        for (flag, value) in plan.args {
+            cmd.arg(flag).arg(value);
+        }
+        return Ok(Launch {
+            cmd,
+            log,
+            changes: None,
+            native_exe: Some(run_bin.join("native").join("darner.exe")),
+            skipped: plan.skipped.into_iter().chain(paused).collect(),
+            base: core.base,
+        });
+    }
+    let menu = model::menu(&instance, base, config.values())?;
+    cmd.env("VODKA_LANGUAGE_EXPLICIT", "1")
+        .env("VODKA_OVERLAY_LANGUAGE", "zh-CN")
+        .env("UNIFIED_MENU_FILE", &menu)
+        .env(
+            format!(
+                "{prefix}_{}",
+                if base == "larp" {
+                    "CONTROLS_INI"
+                } else {
+                    "MNK_BINDINGS"
+                }
+            ),
+            &bindings,
+        );
+    if base == "larp" && config.values().get("ds_input").is_some_and(|v| v == "sdl") {
+        ensure!(bin.join("sdl/SDL3.dll").is_file(), "缺少 SDL3 运行库");
+        cmd.env("LARP_SDL_PATH", bin.join("sdl"));
     }
     if config.mods && active.join("Kerosene.asi").is_file() {
         cmd.env(format!("{prefix}_TRAINER"), "1");
@@ -495,7 +603,8 @@ pub fn command(host: &Host, config: &Config, offline: Option<Preparation>) -> Re
     Ok(Launch {
         cmd,
         log,
-        changes: menu.with_file_name("changes.tsv"),
+        changes: Some(menu.with_file_name("changes.tsv")),
+        native_exe: None,
         skipped: plan.skipped.into_iter().chain(paused).collect(),
         base: core.base,
     })

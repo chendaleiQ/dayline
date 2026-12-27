@@ -113,6 +113,12 @@ WORDS = {
     'es-MX': '西班牙语（拉丁美洲）', 'pt-PT': '葡萄牙语（葡萄牙）', 'ko-KR': '韩语',
     'auto-precision': '自动 · 精度优先', 'auto-performance': '自动 · 性能优先',
     'm-int8': 'M · 精度优先', 'm-perf': 'M · 性能优先', 'l-int8': 'L · 精度优先', 'l-perf': 'L · 性能优先',
+    'green': '绿色', 'purple': '紫色', 'both': '同时输出', 'controller speaker': '手柄扬声器',
+    'bluetooth': '蓝牙', 'usb': 'USB', 'map': '地图', 'swipes': '滑动手势', 'map and swipes': '地图与滑动手势',
+    'cross': '叉键', 'circle': '圆圈键', 'square': '方块键', 'triangle': '三角键',
+    'L1': 'L1', 'R1': 'R1', 'L2': 'L2', 'R2': 'R2', 'L3': 'L3', 'R3': 'R3',
+    'd-pad up': '方向键上', 'd-pad down': '方向键下', 'd-pad left': '方向键左', 'd-pad right': '方向键右',
+    'options': 'Options', 'touchpad click': '按下触摸板',
 }
 LABELS = {
     'raw_reflections': '原始反射', 'full_reflections': '全精度反射',
@@ -125,6 +131,7 @@ LABELS = {
     'language': '核心提示语言', 'vsync': '垂直同步', 'haptics_gain': '手柄触觉反馈增益',
     'reflex': 'NVIDIA Reflex 低延迟', 'antilag2': 'AMD Anti-Lag 2 低延迟', 'mfg_unlocker': '多帧生成解锁',
     'gamma': '伽马校正', 'stream_budget': '纹理与模型流送预算', 'card_budget': '显存上限',
+    'dlss_preset': 'DLSS 模型预设',
 }
 ABOUT = {
     'first_person': '步行和驾驶时使用角色视角，也可按 F7 切换。仅支持游戏版本 1.0.2.1。',
@@ -190,16 +197,16 @@ ABOUT = {
 }
 GROUP_KEYS = {
     '显示': 'console resolution display_mode frame_rate frame_pacing vsync sync_interval allow_tearing ultrawide stretch hdr hdr_peak_brightness hdr_brightness hdr_black_level hdr_paper_white gamma exposure color_filter',
-    '画质': 'graphics_quality_preset texture_detail texture_sharpness anisotropic_filtering raw_reflections full_reflections draw_scale crowd_density traffic_density texture_quality directional_shadow_quality local_shadow_quality lighting_quality global_illumination_quality reflection_quality water_quality volumetrics_quality mirror_quality particle_quality tessellation subsurface_scatter_quality taa scaling_mode mip_bias',
+    '画质': 'graphics_quality_preset texture_detail texture_sharpness anisotropic_filtering raw_reflections full_reflections draw_scale crowd_density traffic_density texture_quality directional_shadow_quality local_shadow_quality shadow_sharpness lamp_contact_shadows lighting_quality global_illumination_quality reflection_quality water_quality volumetrics_quality mirror_quality particle_quality tessellation subsurface_scatter_quality taa scaling_mode mip_bias',
     '超分与帧生成': 'upscaler upscaler_mode upscaler_stabilise upscaler_sharpening upscaler_sharpener ray_reconstruction frame_generation frame_generator fg_backend mfg_unlocker reflex antilag2 frame_warp frame_warp_reach dlss_preset dlss_int8 neural_rendering neural_rendering_scale neural_rendering_passes neural_rendering_style neural_rendering_strength neural_rendering_detail neural_rendering_local_tone neural_rendering_skin_detail neural_rendering_auto_mask neural_rendering_preset',
-    '镜头与特效': 'first_person first_person_on_foot first_person_vehicle first_person_fov fov_first_vehicle fov_third_on_foot fov_third_vehicle motion_blur motion_blur_limit motion_blur_scale depth_of_field vignette aim_vignette dark_edges heat_haze film_grain lens_flares weather_fix rain_fix',
-    '手柄': 'controls prompts ds_triggers ds_trigger_strength ds_lightbar ds_haptics haptics_gain left_stick_sensitivity left_stick_curve right_stick_sensitivity right_stick_curve ds_input',
-    '键鼠设置': 'enabled sensitivity native_aim aim_sensitivity invert_y wheel_invert menu_mouse keyboard_driving vehicle_auto_center native_actions aircraft_bumper_yaw aircraft_tenkeyless auto_pad_layout wheel_weapon_switch sprint_mode ads_sensitivity lmb_melee walk_scale soft_trigger_scale smooth_steering wheel_phone_back wheel_radial_panels flight_mouse stick_drag_range',
+    '镜头与特效': 'first_person first_person_on_foot first_person_vehicle first_person_fov fov_first_vehicle fov_third_on_foot fov_third_vehicle motion_blur motion_blur_limit motion_blur_scale depth_of_field vignette aim_vignette dark_edges screen_gradient heat_haze film_grain lens_flares weather_fix rain_fix weather_rain_sky',
+    '手柄': 'controls prompts ds_triggers ds_trigger_strength ds_lightbar ds_haptics haptics_gain left_stick_sensitivity left_stick_curve right_stick_sensitivity right_stick_curve ds_input controller_connection controller_vibration_strength controller_haptics_boost controller_trigger_strength controller_trigger_aim controller_trigger_shoot controller_trigger_brake controller_trigger_gas controller_trigger_stiffness controller_light_bar controller_light_bar_color controller_light_bar_jason controller_light_bar_lucia controller_wanted_stars controller_speaker controller_speaker_volume controller_mute_button controller_speaker_phone controller_cop_scanner controller_touchpad controller_touchpad_sensitivity controller_touchpad_invert controller_swipe_up controller_swipe_down controller_swipe_left controller_swipe_right controller_swipe_up_hold controller_swipe_down_hold controller_swipe_left_hold controller_swipe_right_hold controller_edge_left_paddle controller_edge_right_paddle controller_edge_left_fn controller_edge_right_fn',
+    '键鼠设置': 'enabled native_kbm sensitivity native_aim aim_sensitivity invert_y wheel_invert menu_mouse keyboard_driving vehicle_auto_center native_actions aircraft_bumper_yaw aircraft_tenkeyless auto_pad_layout wheel_weapon_switch sprint_mode ads_sensitivity lmb_melee walk_scale soft_trigger_scale smooth_steering wheel_phone_back wheel_radial_panels flight_mouse stick_drag_range',
     '菜单': 'language game_language hud_placement hud_scale perf_overlay panel_scale panel_corner panel_opacity panel_color panel_small_detail perf_alerts advisor hide_pipeline_banner',
-    '性能与内存': 'stream_budget card_budget kept_mips_mb inflate_cache_mb dstorage_cache_gb subrender_workers preload_threads keep_graphics_pipelines lazy_pipelines async_compute gpu_crash_diagnostics nvapi_cvv',
+    '性能与内存': 'small_card stream_budget card_budget kept_mips_mb inflate_cache_mb dstorage_cache_gb subrender_workers preload_threads keep_graphics_pipelines lazy_pipelines async_compute gpu_crash_diagnostics nvapi_cvv',
 }
 INDEX = {k: (group, i) for group, keys in GROUP_KEYS.items() for i, k in enumerate(keys.split())}
-BINARY = set('ds_triggers ds_haptics mfg_unlocker advisor panel_small_detail stretch vehicle_auto_center enabled keyboard_driving invert_y wheel_invert'.split())
+BINARY = set('ds_triggers ds_haptics mfg_unlocker advisor panel_small_detail stretch vehicle_auto_center enabled keyboard_driving invert_y wheel_invert heat_haze lamp_contact_shadows native_kbm'.split())
 
 
 def title(key, value):
@@ -265,7 +272,9 @@ def graphics(data, tr, zh):
     for core in ['vodka', 'larp']:
         for key, (section, label, about, *values) in data[core].items():
             # The shared shortcuts and LARP_PERF_OVERLAY handle these in Dayline.
-            if core == 'vodka' and key in ('perf_overlay', 'menu_key', 'first_person_key', 'panel_key'):
+            # VODKA's per-context controller button remapper stays separate.
+            if core == 'vodka' and (key in ('perf_overlay', 'menu_key', 'first_person_key', 'panel_key')
+                                    or key.startswith('controller_remap_')):
                 continue
             uid = aliases.get(key, key)
             row = model.setdefault(uid, option(uid, tr.get(label, label), tr.get(about, ''), section == 'Untested'))
@@ -275,8 +284,8 @@ def graphics(data, tr, zh):
                 attach(row, core, 'settings', key, values)
 
     for key, (store, _, _, *choices) in data['extra'].items():
-        if key in ('panel_shown', 'graphics_preset'):
-            continue  # Non-persistent state and a two-setting action, respectively.
+        if key in ('panel_shown', 'graphics_preset', 'analog_triggers'):
+            continue  # Non-persistent state or two-setting action.
         prefix = 'look.start.' + key
         row = model.setdefault(key, option(key, zh[prefix + '.label'], zh[prefix + '.about']))
         if key == 'panel_scale':
@@ -322,7 +331,6 @@ def engine(model):
     add('ultrawide', '显示', '超宽屏适配', '为超宽屏输出启用画幅适配。VODKA 仅在分辨率为默认时使用此开关，指定分辨率后按所选尺寸自动适配。', 'env', 'LARP_ULTRAWIDE', SWITCH)
     add('dlss_preset', '超分与帧生成', 'DLSS 模型预设', '选择 DLSS 超分辨率模型，支持情况取决于运行库。', 'env',
         'LARP_DLSS_PRESET', list('MLKJEDCBA'))
-    attach(model['dlss_preset'], 'larp', 'env', 'LARP_DLSS_PRESET', list('ABCDEFGHIJKLMNO'))
     add('dlss_int8', '超分与帧生成', 'DLSS 低精度推理', '需要安装相应的 INT8 运行库。', 'env', 'LARP_DLSS_INT8',
         ['auto-precision', 'auto-performance', 'm-int8', 'm-perf', 'l-int8', 'l-perf'])
     add('mip_bias', '画质', '纹理采样偏移', '在纹理采样时调整清晰度。负值更锐利，也可能增加闪烁。', 'env',
@@ -511,6 +519,107 @@ def kovak(model, data):
             attach(entry, 'kovak', file, key.replace('LARP_', 'KOVAK_'), source['values'])
 
 
+DARNER_SAME = (
+    'display_mode', 'hdr', 'upscaler_mode', 'upscaler_sharpening', 'upscaler_sharpener',
+    'ray_reconstruction', 'neural_rendering', 'hud_placement', 'hud_scale', 'exposure',
+    'frame_generation', 'reflex', 'frame_warp', 'nvapi_cvv', 'texture_detail',
+    'depth_of_field', 'first_person', 'first_person_fov', 'vignette', 'aim_vignette',
+    'dark_edges', 'heat_haze', 'crowd_density', 'traffic_density', 'scaling_mode', 'taa',
+    'motion_blur', 'motion_blur_limit', 'motion_blur_scale', 'gamma', 'sync_interval',
+    'panel_scale', 'desired_fps', 'directional_shadow_quality', 'global_illumination_quality',
+    'graphics_quality_preset', 'lighting_quality', 'local_shadow_quality', 'mirror_quality',
+    'particle_quality', 'reflection_quality', 'subsurface_scatter_quality', 'tessellation',
+    'texture_quality', 'volumetrics_quality', 'water_quality', 'async_compute_enabled',
+    'alpha_transmission', 'bvh_quality', 'damage_models_enabled', 'decal_quality',
+    'deepsurface_quality', 'directional_screen_space_shadow_quality', 'fur_display_quality',
+    'grass_lod', 'hair_gpu_memory_budget', 'hair_simulation_quality', 'small_cull_threshold',
+    'texture_streaming_quality', 'lens_flares_screen_res_div_exponent', 'pom_quality',
+    'rt_directional_shadows', 'rt_local_shadows', 'rt_lod_light_shadows', 'rt_dynamic_shadows',
+    'shadow_alpha_shadow_quality', 'shadow_alpha_tinted_shadows', 'shadow_grass_shadows',
+    'shadow_long_shadows', 'shadow_particle_shadows', 'shadow_soft_shadows',
+    'sharpen_intensity', 'ssro_sample_count', 'transfer_queues_enabled', 'tree_quality',
+    'tree_tessellation_enabled', 'imposter_quality', 'vehicle_lod_bias', 'vehicle_hd_count',
+    'volumetrics_lighting_quality', 'volumetrics_raymarch_resolution_unclamped',
+    'water_lighting_quality', 'water_reflection_res_x', 'water_reflection_res_y',
+    'water_reflection_ssr', 'water_simulation_quality', 'water_surface_wave_sim_quality',
+    'water_tessellation_quality', 'world_height_shadow_quality', 'map_msaa', 'vrs_enabled',
+    'timecycle_quality',
+)
+DARNER_RENAMED = {
+    'raw_reflections': 'rr_raw',
+    'fov_first_vehicle': 'first_person_vehicle_fov',
+    'fov_third_on_foot': 'third_person_fov',
+    'fov_third_vehicle': 'third_person_vehicle_fov',
+    'lens_flares': 'lens_flare',
+    'decoration_resolution_shift': 'decoration_texture_shift',
+    'lod_scale': 'object_detail_distance',
+    'tex_lod_scale_global': 'texture_distance_all',
+    'tex_lod_scale_mat_high': 'texture_distance_high_mat',
+    'tex_lod_scale_mat_med': 'texture_distance_medium_mat',
+    'tex_lod_scale_mat_low': 'texture_distance_low_mat',
+    'tex_lod_scale_buildings': 'texture_distance_buildings',
+    'tex_lod_scale_objects': 'texture_distance_objects',
+    'tex_lod_scale_hd': 'texture_distance_hd_models',
+    'tex_lod_scale_orphan_hd': 'texture_distance_lone_hd',
+    'tex_lod_scale_lod': 'texture_distance_distant',
+    'tex_lod_scale_slod1': 'texture_distance_far_1',
+    'tex_lod_scale_slod2': 'texture_distance_far_2',
+    'tex_lod_scale_slod3': 'texture_distance_far_3',
+    'tex_lod_scale_slod4': 'texture_distance_far_4',
+    'max_tex_upgrades_per_frame': 'texture_upgrades_a_frame',
+    'ped_max_texture_quality': 'people_texture_limit',
+    'ped_prop_max_texture_quality': 'people_props_texture_limit',
+    'vehicle_max_texture_quality': 'vehicle_texture_limit',
+    'weapon_max_texture_quality': 'weapon_texture_limit',
+    'manual_mip_bias': 'texture_level_bias',
+}
+DARNER_SUBSETS = {
+    'resolution': ('resolution', [
+        '5120x2160', '5120x1440', '3840x2400', '3840x2160', '3840x1600',
+        '3440x1440', '2560x1600', '2560x1440', '2560x1080', '1920x1200',
+        '1920x1080', '1680x1050', '1664x936', '1280x800', '1280x720',
+    ]),
+    'frame_rate': ('frame_rate', ['20', '30', '40', '60', '120']),
+    'upscaler': ('upscaler', ['off', 'dlss', 'fsr']),
+    'dlss_preset': ('dlss_preset', {'M': 'm', 'L': 'l', 'K': 'k', 'J': 'j'}),
+    'neural_rendering_scale': ('neural_rendering_scale', ['100%', '75%', '50%']),
+    'frame_generator': ('frame_generator', ['dlss', 'fsr', 'xess']),
+    'frame_warp_reach': ('frame_warp_reach', {v: v + '°' for v in ('1.0', '1.5', '1.9', '2.5', '3.0', '4.0')}),
+    'mip_bias': ('mip_bias', ['auto', '-2', '-1.5', '-1', '-0.5', '0.5', '1']),
+    'draw_scale': ('draw_distance', ['20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%', '125%', '150%']),
+}
+
+
+def darner(model):
+    # Official prebuilt Darner reads settings.ini ([picture]), --console and DARNER_* switches.
+    for uid in DARNER_SAME:
+        row = model[uid]
+        attach(row, 'darner', 'settings', uid, [c['value'] for c in row['choices'] if c['value'] != 'default'])
+    for uid, key in DARNER_RENAMED.items():
+        row = model[uid]
+        attach(row, 'darner', 'settings', key, [c['value'] for c in row['choices'] if c['value'] != 'default'])
+    for uid, (key, choices) in DARNER_SUBSETS.items():
+        attach(model[uid], 'darner', 'settings', key, choices)
+    attach(model['console'], 'darner', 'arg', '--console', ['series-s', 'series-x'])
+    for uid, env, choices in [
+        ('allow_tearing', 'DARNER_NO_TEARING', {'off': '1', 'on': '0'}),
+        ('controls', 'DARNER_CONTROLS', ['auto', 'mnk', 'pad']),
+        ('prompts', 'DARNER_PROMPTS', ['auto', 'xbox', 'playstation', 'nintendo', 'keys']),
+        ('ds_triggers', 'DARNER_DS_TRIGGERS', {'off': '0', 'on': '1'}),
+        ('ds_trigger_strength', 'DARNER_DS_TRIGGER_STRENGTH', ['strong', 'medium', 'weak', 'off']),
+        ('ds_lightbar', 'DARNER_DS_LIGHTBAR', ['dynamic', 'off', 'blue', 'red', 'amber', 'magenta', 'white']),
+        ('ds_haptics', 'DARNER_DS_HAPTICS', {'off': '0', 'on': '1'}),
+        ('haptics_gain', 'DARNER_HAPTICS_GAIN_DB', [c['value'] for c in model['haptics_gain']['choices'] if c['value'] != 'default']),
+        ('fg_backend', 'DARNER_FG_BACKEND', ['ngx', 'streamline']),
+        ('mfg_unlocker', 'DARNER_MFG_UNLOCKER', SWITCH),
+        ('card_budget', 'DARNER_CARD_BUDGET_MB', [c['value'] for c in model['card_budget']['choices'] if c['value'] != 'default']),
+        ('gpu_crash_diagnostics', 'DARNER_D3D12_DRED', SWITCH),
+        ('advisor', 'DARNER_ADVISOR', {'on': '1', 'off': '0'}),
+        ('language', 'DARNER_LANGUAGE', [c['value'] for c in model['language']['choices'] if c['value'] != 'default']),
+    ]:
+        attach(model[uid], 'darner', 'env', env, choices)
+
+
 def catalog():
     tr, zh = translations()
     data = native()
@@ -518,6 +627,7 @@ def catalog():
     engine(model)
     bindings(model, tr)
     kovak(model, data)
+    darner(model)
     attach(model['ds_input'], 'larp', 'env', 'LARP_DS_SDL', {'default':'default','sdl':'1','native':'0'})
     # Dayline owns the F9 shortcut and painter across all three cores.
     for key in ('panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail'):
@@ -529,10 +639,11 @@ def catalog():
     sizes = model['resolution']['choices']
     sizes[1:] = sorted(sizes[1:], key=lambda c: tuple(map(int, c['value'].split('x'))), reverse=True)
     presets = model['dlss_preset']['choices']
-    presets[1:] = sorted(presets[1:], key=lambda c: c['value'], reverse=True)
+    presets[1:] = ([c for c in presets[1:] if c['value'] == 'auto']
+                   + sorted((c for c in presets[1:] if c['value'] != 'auto'), key=lambda c: c['value'], reverse=True))
     result = sorted(model.values(), key=lambda r: (GROUPS.index(r['group']), INDEX.get(r['id'], ('', 999))[1]))
     for row in result:
-        for core in ('vodka', 'larp', 'kovak'):
+        for core in ('vodka', 'larp', 'kovak', 'darner'):
             if core not in row or row['kind'] == 'key':
                 continue
             values = row[core]['values']
@@ -545,4 +656,4 @@ def catalog():
 if __name__ == '__main__':
     rows = catalog()
     (ROOT / 'catalog.json').write_bytes((json.dumps(rows, ensure_ascii=False, indent=2) + '\n').encode())
-    print(len(rows), 'items,', {k: sum(k in r for r in rows) for k in ('vodka', 'larp', 'kovak')})
+    print(len(rows), 'items,', {k: sum(k in r for r in rows) for k in ('vodka', 'larp', 'kovak', 'darner')})

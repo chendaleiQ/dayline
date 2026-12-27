@@ -33,7 +33,7 @@ ENGINES = 'adapters/engines.json'
 CREDITS = 'THIRD-PARTY.md'
 GARAGE_ZIP_LIMIT = 1024 * 1024
 GARAGE_PAYLOAD_LIMIT = 4 * GARAGE_ZIP_LIMIT
-VERSION = r'(\d+)\.(\d+)(?:\.(\d+))?(?:-(alpha|beta|rc)(?:\.?(\d+))?)?'
+VERSION = r'(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-(alpha|beta|rc)(?:\.?(\d+))?)?'
 
 
 def require(condition, why):
@@ -44,8 +44,8 @@ def require(condition, why):
 def version(value):
     match = re.fullmatch(VERSION, value, re.ASCII)
     require(match, f'unsupported version {value!r}')
-    a, b, c, stage, n = match.groups()
-    return int(a), int(b), int(c or 0), ('alpha', 'beta', 'rc', None).index(stage), int(n or 0)
+    a, b, c, d, stage, n = match.groups()
+    return int(a), int(b), int(c or 0), int(d or 0), ('alpha', 'beta', 'rc', None).index(stage), int(n or 0)
 
 
 def checked_hex(value, size, label):
@@ -183,7 +183,7 @@ def propose(files, key, item, trusted, garage_archives=None):
         marker = capture(files, RUST, rf'(id: "{plugin}"\.into\(\),\s*name: [^\n]+\s*version: ")')
         replace(files, RUST, marker + current + '"', marker + updated + '"')
 
-    if key in ('vodka', 'larp', 'kovak'):
+    if key in ('vodka', 'larp', 'kovak', 'darner'):
         revision(files, key, item)
         engine_version(old, new)
     if key == 'larp':
@@ -201,6 +201,8 @@ def propose(files, key, item, trusted, garage_archives=None):
         archive(CORES, "'vodka':", 'vodka-win64.zip')
     elif key == 'kovak':
         archive(CORES, "'kovak':", 'kovak-win64.zip')
+    elif key == 'darner':
+        archive(CORES, "'darner':", 'darner.exe')
     elif key == 'kerosene':
         archive(PLUGINS, f"'Kerosene-{old}-larp.zip':", f'Kerosene-{new}-larp.zip')
         replace(files, PLUGINS, f'Kerosene-{old}-', f'Kerosene-{new}-', 2)

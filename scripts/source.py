@@ -20,6 +20,7 @@ PROJECT = ['LICENSE', 'README.md', 'THIRD-PARTY.md', 'BUILD.md', 'package.json',
 def inputs():
     defaults = {'vodka': BUILD / 'git-vodka', 'kovak': BUILD / 'kovak',
                 'larp': ROOT.parent / 'vodka-dual/dist/larpcity/nvidia',
+                'darner': BUILD / 'git-darner',
                 'kerosene': ROOT.parent / 'Kerosene'}
     rev = re.search(r'^rev=([a-f0-9]{40})$', (ROOT / 'scripts/chaos.sh').read_text(), re.M)[1]
     sources = dict(cores.PINS, kerosene=('https://github.com/chendaleiQ/Kerosene.git', rev))

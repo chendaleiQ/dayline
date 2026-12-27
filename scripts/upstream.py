@@ -16,9 +16,9 @@ from release_feed import REPOS, get, release, version, Offline
 from sync_sources import GARAGE_ZIP_LIMIT
 
 LOCK = {'larp': (larpcity.REPO + '/releases', 'v' + larpcity.VERSION, dict(larpcity.PACKAGES.values()))}
-for key, prefix in [('vodka', 'vodka-'), ('kovak', 'kovak-'),
+for key, prefix in [('vodka', 'vodka-'), ('kovak', 'kovak-'), ('darner', 'darner.'),
                     ('kerosene', 'Kerosene-'), ('vicehook', ('ViceHook-', 'garage-'))]:
-    assets = {n: plugins.HASHES[n] if n in plugins.HASHES else cores.ARCHIVES[n.split('-')[0]]
+    assets = {n: plugins.HASHES[n] if n in plugins.HASHES else cores.ARCHIVES[n.split('-')[0].split('.')[0]]
               for n in SOURCES if n.startswith(prefix)}
     url, tag = SOURCES[next(iter(assets))].rstrip('/').rsplit('/', 1)
     LOCK[key] = (url.removesuffix('/download'), tag, assets)
@@ -33,7 +33,7 @@ def sha(value):
 
 
 def asset(base, name, digest, **extra):
-    if not re.fullmatch(r'[a-zA-Z0-9._-]+\.zip', name):
+    if not re.fullmatch(r'[a-zA-Z0-9._-]+\.(?:zip|exe)', name):
         raise ValueError(f'Invalid archive name {name}')
     return dict(name=name, url=f'{base}/{name}', sha256=sha(digest), **extra)
 
@@ -76,27 +76,35 @@ def gitea(result, key):
     names = [item['name'] for item in row['assets']]
     if len(names) != len(set(names)):
         raise ValueError('Duplicate release asset')
-    if key == 'vodka' and not {'vodka-win64.zip', 'SHA256SUMS.txt'} <= set(names):
-        raise ValueError('Incomplete VODKA Windows release')
-    sums = get(base + '/SHA256SUMS.txt').decode('utf-8-sig')
-    digests = {}
-    for line in sums.splitlines():
-        if not line.strip():
-            continue
-        entry = re.fullmatch(r'([a-fA-F0-9]{64})[ \t]+\*?(\S+)', line.strip())
-        if not entry or entry[2] in digests:
-            raise ValueError('Invalid or duplicate release checksum')
-        digests[entry[2]] = entry[1]
-    if key == 'vodka':
-        name = 'vodka-win64.zip'
-        result['assets'].append(asset(base, name, digests[name]))
+    if key == 'darner':
+        if 'darner.exe' not in names:
+            raise ValueError('Incomplete Darner Windows release')
+        matches = re.findall(r'(?im)^\s*sha256\s+of\s+darner\.exe:\s*([a-fA-F0-9]{64})\s*$', row.get('body') or '')
+        if len(matches) != 1:
+            raise ValueError('Missing or duplicate Darner release checksum')
+        result['assets'].append(asset(base, 'darner.exe', matches[0]))
     else:
-        for variant in ('nvidia', 'amd', 'arc'):
-            suffix = '' if variant == 'nvidia' else '-' + variant
-            name, = [n for n in names if n.endswith(f'-windows{suffix}-FULL.zip')]
-            result['assets'].append(asset(base, name, digests[name], variant=variant))
+        if key == 'vodka' and not {'vodka-win64.zip', 'SHA256SUMS.txt'} <= set(names):
+            raise ValueError('Incomplete VODKA Windows release')
+        sums = get(base + '/SHA256SUMS.txt').decode('utf-8-sig')
+        digests = {}
+        for line in sums.splitlines():
+            if not line.strip():
+                continue
+            entry = re.fullmatch(r'([a-fA-F0-9]{64})[ \t]+\*?(\S+)', line.strip())
+            if not entry or entry[2] in digests:
+                raise ValueError('Invalid or duplicate release checksum')
+            digests[entry[2]] = entry[1]
+        if key == 'vodka':
+            name = 'vodka-win64.zip'
+            result['assets'].append(asset(base, name, digests[name]))
+        else:
+            for variant in ('nvidia', 'amd', 'arc'):
+                suffix = '' if variant == 'nvidia' else '-' + variant
+                name, = [n for n in names if n.endswith(f'-windows{suffix}-FULL.zip')]
+                result['assets'].append(asset(base, name, digests[name], variant=variant))
     commit = row.get('target_commitish', '')
-    if key == 'vodka' or not re.fullmatch('[0-9a-f]{40}', commit):
+    if key in ('vodka', 'darner') or not re.fullmatch('[0-9a-f]{40}', commit):
         repo = urllib.parse.urlsplit(REPOS[key])
         api = f'https://{repo.netloc}/api/v1/repos{repo.path}/tags/{tag}'
         commit = json.loads(get(api))['commit']['sha']
@@ -109,7 +117,7 @@ def inspect(key):
     url, pinned, locked = LOCK[key]
     result = dict(source_url=url, pinned=pinned, tag=None, commit=None, assets=[], error=None)
     try:
-        if key in ('larp', 'vodka'):
+        if key in ('larp', 'vodka', 'darner'):
             gitea(result, key)
         else:
             github(result, key)
@@ -118,7 +126,7 @@ def inspect(key):
             raise ValueError('Upstream metadata is older than lock')
         if candidate == pinned and locked != {a['name']: a['sha256'] for a in result['assets']}:
             raise ValueError('Published assets differ from lock for the same tag')
-        if key in ('vodka', 'larp', 'kovak') and candidate == pinned and result['commit'] != cores.PINS[key][1]:
+        if key in ('vodka', 'larp', 'kovak', 'darner') and candidate == pinned and result['commit'] != cores.PINS[key][1]:
             raise ValueError('Source commit differs from lock for the same tag')
         result['status'] = 'current' if pinned == candidate else 'update'
     except Exception as exc:

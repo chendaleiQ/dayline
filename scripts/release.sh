@@ -14,6 +14,7 @@ for core in vodka larp kovak; do
         -p "$title" --lib --target-dir "../$core-target" 'prompts::')
     if [ "${GITHUB_ACTIONS:-}" = true ]; then rm -rf "build/$core-target"; fi
 done
+python3 scripts/cores.py darner
 python3 scripts/catalog.py
 python3 scripts/dependencies.py --local-dir build/local-runtimes
 python3 scripts/plugins.py

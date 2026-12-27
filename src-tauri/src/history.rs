@@ -55,8 +55,8 @@ fn size(path: &Path, magic: &[u8; 8]) -> Option<u64> {
 }
 
 pub(crate) fn select(host: &Host, core: &Core) -> Option<(PathBuf, String)> {
-    if core.expected.is_some()
-        || !specs().iter().any(|s| s.id == core.id)
+    if !core.precompilable()
+        || !specs().iter().any(|s| !s.prebuilt && s.id == core.id)
         || !plain(&host.home).ok()?.is_dir()
     {
         return None;
@@ -72,7 +72,7 @@ pub(crate) fn select(host: &Host, core: &Core) -> Option<(PathBuf, String)> {
     }
     specs()
         .iter()
-        .filter(|s| s.id != core.id)
+        .filter(|s| !s.prebuilt && s.id != core.id)
         .filter_map(|s| {
             let dir = directory(host, &s.id)?;
             if metadata(&dir.join("quad-pipelines.txt"))

@@ -46,6 +46,15 @@
         "series-s": "series-s",
         "series-x": "series-x"
       }
+    },
+    "darner": {
+      "file": "arg",
+      "key": "--console",
+      "values": {
+        "default": "default",
+        "series-s": "series-s",
+        "series-x": "series-x"
+      }
     }
   },
   {
@@ -224,6 +233,28 @@
         "1280x800": "1280x800",
         "1280x720": "1280x720"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "resolution",
+      "values": {
+        "default": "default",
+        "5120x2160": "5120x2160",
+        "5120x1440": "5120x1440",
+        "3840x2400": "3840x2400",
+        "3840x2160": "3840x2160",
+        "3840x1600": "3840x1600",
+        "3440x1440": "3440x1440",
+        "2560x1600": "2560x1600",
+        "2560x1440": "2560x1440",
+        "2560x1080": "2560x1080",
+        "1920x1200": "1920x1200",
+        "1920x1080": "1920x1080",
+        "1680x1050": "1680x1050",
+        "1664x936": "1664x936",
+        "1280x800": "1280x800",
+        "1280x720": "1280x720"
+      }
     }
   },
   {
@@ -266,6 +297,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "display_mode",
+      "values": {
+        "default": "default",
+        "borderless": "borderless",
+        "windowed": "windowed"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "display_mode",
       "values": {
@@ -350,6 +390,18 @@
         "30": "30",
         "40": "40",
         "60": "60"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "frame_rate",
+      "values": {
+        "default": "default",
+        "20": "20",
+        "30": "30",
+        "40": "40",
+        "60": "60",
+        "120": "120"
       }
     }
   },
@@ -485,6 +537,17 @@
         "3": "3",
         "4": "4"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "sync_interval",
+      "values": {
+        "default": "default",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4"
+      }
     }
   },
   {
@@ -529,6 +592,15 @@
     "kovak": {
       "file": "env",
       "key": "KOVAK_NO_TEARING",
+      "values": {
+        "default": "default",
+        "off": "1",
+        "on": "0"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_NO_TEARING",
       "values": {
         "default": "default",
         "off": "1",
@@ -647,6 +719,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "hdr",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "hdr",
       "values": {
@@ -1380,6 +1461,44 @@
         "29": "29",
         "30": "30"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "gamma",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20",
+        "21": "21",
+        "22": "22",
+        "23": "23",
+        "24": "24",
+        "25": "25",
+        "26": "26",
+        "27": "27",
+        "28": "28",
+        "29": "29",
+        "30": "30"
+      }
     }
   },
   {
@@ -1448,6 +1567,26 @@
     "default": "default",
     "kind": "choice",
     "larp": {
+      "file": "settings",
+      "key": "exposure",
+      "values": {
+        "default": "default",
+        "-2.0": "-2.0",
+        "-1.5": "-1.5",
+        "-1.0": "-1.0",
+        "-0.75": "-0.75",
+        "-0.5": "-0.5",
+        "-0.25": "-0.25",
+        "0.0": "0.0",
+        "+0.25": "+0.25",
+        "+0.5": "+0.5",
+        "+0.75": "+0.75",
+        "+1.0": "+1.0",
+        "+1.5": "+1.5",
+        "+2.0": "+2.0"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "exposure",
       "values": {
@@ -1575,6 +1714,17 @@
         "2": "2",
         "3": "3"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "graphics_quality_preset",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3"
+      }
     }
   },
   {
@@ -1623,6 +1773,16 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "texture_detail",
+      "values": {
+        "default": "default",
+        "full": "full",
+        "1 level down": "1 level down",
+        "2 levels down": "2 levels down"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "texture_detail",
       "values": {
@@ -1724,6 +1884,15 @@
     "vodka": {
       "file": "settings",
       "key": "raw_reflections",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "rr_raw",
       "values": {
         "default": "default",
         "off": "off",
@@ -1891,6 +2060,24 @@
         "125%": "125%",
         "150%": "150%"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "draw_distance",
+      "values": {
+        "default": "default",
+        "20%": "20%",
+        "30%": "30%",
+        "40%": "40%",
+        "50%": "50%",
+        "60%": "60%",
+        "70%": "70%",
+        "80%": "80%",
+        "90%": "90%",
+        "100%": "100%",
+        "125%": "125%",
+        "150%": "150%"
+      }
     }
   },
   {
@@ -1969,6 +2156,24 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "crowd_density",
+      "values": {
+        "default": "default",
+        "0%": "0%",
+        "10%": "10%",
+        "25%": "25%",
+        "40%": "40%",
+        "50%": "50%",
+        "65%": "65%",
+        "75%": "75%",
+        "85%": "85%",
+        "100%": "100%",
+        "125%": "125%",
+        "150%": "150%"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "crowd_density",
       "values": {
@@ -2079,6 +2284,24 @@
         "125%": "125%",
         "150%": "150%"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "traffic_density",
+      "values": {
+        "default": "default",
+        "0%": "0%",
+        "10%": "10%",
+        "25%": "25%",
+        "40%": "40%",
+        "50%": "50%",
+        "65%": "65%",
+        "75%": "75%",
+        "85%": "85%",
+        "100%": "100%",
+        "125%": "125%",
+        "150%": "150%"
+      }
     }
   },
   {
@@ -2133,6 +2356,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "texture_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "texture_quality",
       "values": {
@@ -2205,6 +2439,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "directional_shadow_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -2268,6 +2513,129 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "local_shadow_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    }
+  },
+  {
+    "id": "shadow_sharpness",
+    "group": "画质",
+    "label": "阴影锐度",
+    "description": "按 1x-100x 指数曲线收窄级联 0 阴影的太阳角范围（关闭 = 默认 1x，50% = 10x，100% = 100x），消除近处阴影柔边光晕。零 GPU 开销；关闭时阴影不变。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "10%",
+        "label": "10%"
+      },
+      {
+        "value": "20%",
+        "label": "20%"
+      },
+      {
+        "value": "30%",
+        "label": "30%"
+      },
+      {
+        "value": "40%",
+        "label": "40%"
+      },
+      {
+        "value": "50%",
+        "label": "50%"
+      },
+      {
+        "value": "60%",
+        "label": "60%"
+      },
+      {
+        "value": "70%",
+        "label": "70%"
+      },
+      {
+        "value": "80%",
+        "label": "80%"
+      },
+      {
+        "value": "90%",
+        "label": "90%"
+      },
+      {
+        "value": "100%",
+        "label": "100%"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "settings",
+      "key": "shadow_sharpness",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "10%": "10%",
+        "20%": "20%",
+        "30%": "30%",
+        "40%": "40%",
+        "50%": "50%",
+        "60%": "60%",
+        "70%": "70%",
+        "80%": "80%",
+        "90%": "90%",
+        "100%": "100%"
+      }
+    }
+  },
+  {
+    "id": "lamp_contact_shadows",
+    "group": "画质",
+    "label": "灯光接触阴影",
+    "description": "灯光在草、碎石和物体底部投下的细小阴影，每帧随机采样。使用 DLSS 或 FSR 时会在地面上显示为闪烁的颗粒。“自动”在使用 DLSS、FSR 和 DittoSR 时将其关闭，使用游戏自带的放大器时保留。以游戏启动时所选的放大器为准。需要重新启动游戏。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      },
+      {
+        "value": "auto",
+        "label": "自动"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "menu",
+      "key": "lamp_contact_shadows",
+      "values": {
+        "default": "default",
+        "on": "1",
+        "auto": "auto",
+        "off": "0"
+      }
     }
   },
   {
@@ -2322,6 +2690,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "lighting_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "lighting_quality",
       "values": {
@@ -2394,6 +2773,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "global_illumination_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -2448,6 +2838,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "reflection_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "reflection_quality",
       "values": {
@@ -2520,6 +2921,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "water_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -2574,6 +2986,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "volumetrics_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "volumetrics_quality",
       "values": {
@@ -2646,6 +3069,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "mirror_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -2700,6 +3134,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "particle_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "particle_quality",
       "values": {
@@ -2772,6 +3217,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "tessellation",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -2835,6 +3291,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "subsurface_scatter_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -2883,6 +3350,16 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "taa",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "taa",
       "values": {
@@ -3003,6 +3480,24 @@
         "14/15": "14/15",
         "29/30": "29/30"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "scaling_mode",
+      "values": {
+        "default": "default",
+        "1/1": "1/1",
+        "1/2": "1/2",
+        "2/3": "2/3",
+        "3/4": "3/4",
+        "4/5": "4/5",
+        "5/6": "5/6",
+        "7/8": "7/8",
+        "9/10": "9/10",
+        "11/12": "11/12",
+        "14/15": "14/15",
+        "29/30": "29/30"
+      }
     }
   },
   {
@@ -3079,6 +3574,20 @@
         "0.5": "0.5",
         "1": "1"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "mip_bias",
+      "values": {
+        "default": "default",
+        "auto": "auto",
+        "-2": "-2",
+        "-1.5": "-1.5",
+        "-1": "-1",
+        "-0.5": "-0.5",
+        "0.5": "0.5",
+        "1": "1"
+      }
     }
   },
   {
@@ -3146,6 +3655,16 @@
         "fsr": "fsr",
         "xess": "xess"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "upscaler",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "dlss": "dlss",
+        "fsr": "fsr"
+      }
     }
   },
   {
@@ -3212,6 +3731,19 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "upscaler_mode",
+      "values": {
+        "default": "default",
+        "native": "native",
+        "ultra quality": "ultra quality",
+        "quality": "quality",
+        "balanced": "balanced",
+        "performance": "performance",
+        "ultra performance": "ultra performance"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "upscaler_mode",
       "values": {
@@ -3381,6 +3913,24 @@
         "0.9": "0.9",
         "1": "1"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "upscaler_sharpening",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "0.1": "0.1",
+        "0.2": "0.2",
+        "0.3": "0.3",
+        "0.4": "0.4",
+        "0.5": "0.5",
+        "0.6": "0.6",
+        "0.7": "0.7",
+        "0.8": "0.8",
+        "0.9": "0.9",
+        "1": "1"
+      }
     }
   },
   {
@@ -3426,6 +3976,16 @@
         "rcas": "rcas",
         "cas": "cas"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "upscaler_sharpener",
+      "values": {
+        "default": "default",
+        "rcas": "rcas",
+        "cas": "cas",
+        "nis": "nis"
+      }
     }
   },
   {
@@ -3468,6 +4028,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "ray_reconstruction",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "ray_reconstruction",
       "values": {
@@ -3548,6 +4117,19 @@
         "3x": "3x",
         "4x": "4x"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "frame_generation",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "2x": "2x",
+        "3x": "3x",
+        "4x": "4x",
+        "5x": "5x",
+        "6x": "6x"
+      }
     }
   },
   {
@@ -3613,6 +4195,16 @@
         "fsr": "fsr",
         "xess": "xess"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "frame_generator",
+      "values": {
+        "default": "default",
+        "dlss": "dlss",
+        "fsr": "fsr",
+        "xess": "xess"
+      }
     }
   },
   {
@@ -3644,6 +4236,15 @@
         "ngx": "ngx",
         "streamline": "streamline"
       }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_FG_BACKEND",
+      "values": {
+        "default": "default",
+        "ngx": "ngx",
+        "streamline": "streamline"
+      }
     }
   },
   {
@@ -3670,6 +4271,15 @@
     "larp": {
       "file": "menu",
       "key": "mfg_unlocker",
+      "values": {
+        "default": "default",
+        "off": "0",
+        "on": "1"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_MFG_UNLOCKER",
       "values": {
         "default": "default",
         "off": "0",
@@ -3723,6 +4333,16 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "reflex",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on",
+        "boost": "boost"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "reflex",
       "values": {
@@ -3802,6 +4422,15 @@
         "off": "off",
         "on": "on"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "frame_warp",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
     }
   },
   {
@@ -3853,25 +4482,34 @@
         "3.0": "3.0",
         "4.0": "4.0"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "frame_warp_reach",
+      "values": {
+        "default": "default",
+        "1.0": "1.0°",
+        "1.5": "1.5°",
+        "1.9": "1.9°",
+        "2.5": "2.5°",
+        "3.0": "3.0°",
+        "4.0": "4.0°"
+      }
     }
   },
   {
     "id": "dlss_preset",
     "group": "超分与帧生成",
     "label": "DLSS 模型预设",
-    "description": "选择 DLSS 超分辨率模型，支持情况取决于运行库。",
+    "description": "DLSS 超分辨率使用的 NVIDIA 模型。自动会按显卡和超分模式选择 K、M 或 L。L 和 M 在 RTX 20 和 30 系显卡上较慢。光线重建使用自己的模型。下次启动时生效。",
     "choices": [
       {
         "value": "default",
         "label": "默认"
       },
       {
-        "value": "O",
-        "label": "O"
-      },
-      {
-        "value": "N",
-        "label": "N"
+        "value": "auto",
+        "label": "自动"
       },
       {
         "value": "M",
@@ -3888,22 +4526,6 @@
       {
         "value": "J",
         "label": "J"
-      },
-      {
-        "value": "I",
-        "label": "I"
-      },
-      {
-        "value": "H",
-        "label": "H"
-      },
-      {
-        "value": "G",
-        "label": "G"
-      },
-      {
-        "value": "F",
-        "label": "F"
       },
       {
         "value": "E",
@@ -3928,6 +4550,18 @@
     ],
     "default": "default",
     "kind": "choice",
+    "larp": {
+      "file": "menu",
+      "key": "dlss_preset",
+      "values": {
+        "default": "default",
+        "auto": "auto",
+        "J": "J",
+        "K": "K",
+        "L": "L",
+        "M": "M"
+      }
+    },
     "vodka": {
       "file": "env",
       "key": "LARP_DLSS_PRESET",
@@ -3944,28 +4578,6 @@
         "A": "A"
       }
     },
-    "larp": {
-      "file": "env",
-      "key": "LARP_DLSS_PRESET",
-      "values": {
-        "default": "default",
-        "A": "A",
-        "B": "B",
-        "C": "C",
-        "D": "D",
-        "E": "E",
-        "F": "F",
-        "G": "G",
-        "H": "H",
-        "I": "I",
-        "J": "J",
-        "K": "K",
-        "L": "L",
-        "M": "M",
-        "N": "N",
-        "O": "O"
-      }
-    },
     "kovak": {
       "file": "env",
       "key": "KOVAK_DLSS_PRESET",
@@ -3980,6 +4592,17 @@
         "C": "C",
         "B": "B",
         "A": "A"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "dlss_preset",
+      "values": {
+        "default": "default",
+        "M": "m",
+        "L": "l",
+        "K": "k",
+        "J": "j"
       }
     }
   },
@@ -4076,6 +4699,15 @@
         "off": "off",
         "on": "on"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "neural_rendering",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
     }
   },
   {
@@ -4116,6 +4748,16 @@
         "75%": "75%",
         "50%": "50%",
         "25%": "25%"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "neural_rendering_scale",
+      "values": {
+        "default": "default",
+        "100%": "100%",
+        "75%": "75%",
+        "50%": "50%"
       }
     }
   },
@@ -4487,6 +5129,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "first_person",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "first_person",
       "values": {
@@ -4906,6 +5557,64 @@
         "119": "119",
         "120": "120"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "first_person_fov",
+      "values": {
+        "default": "default",
+        "70": "70",
+        "71": "71",
+        "72": "72",
+        "73": "73",
+        "74": "74",
+        "75": "75",
+        "76": "76",
+        "77": "77",
+        "78": "78",
+        "79": "79",
+        "80": "80",
+        "81": "81",
+        "82": "82",
+        "83": "83",
+        "84": "84",
+        "85": "85",
+        "86": "86",
+        "87": "87",
+        "88": "88",
+        "89": "89",
+        "90": "90",
+        "91": "91",
+        "92": "92",
+        "93": "93",
+        "94": "94",
+        "95": "95",
+        "96": "96",
+        "97": "97",
+        "98": "98",
+        "99": "99",
+        "100": "100",
+        "101": "101",
+        "102": "102",
+        "103": "103",
+        "104": "104",
+        "105": "105",
+        "106": "106",
+        "107": "107",
+        "108": "108",
+        "109": "109",
+        "110": "110",
+        "111": "111",
+        "112": "112",
+        "113": "113",
+        "114": "114",
+        "115": "115",
+        "116": "116",
+        "117": "117",
+        "118": "118",
+        "119": "119",
+        "120": "120"
+      }
     }
   },
   {
@@ -4960,6 +5669,22 @@
     "larp": {
       "file": "settings",
       "key": "fov_first_vehicle",
+      "values": {
+        "default": "default",
+        "80": "80",
+        "85": "85",
+        "90": "90",
+        "95": "95",
+        "100": "100",
+        "105": "105",
+        "110": "110",
+        "115": "115",
+        "120": "120"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "first_person_vehicle_fov",
       "values": {
         "default": "default",
         "80": "80",
@@ -5038,6 +5763,22 @@
         "115": "115",
         "120": "120"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "third_person_fov",
+      "values": {
+        "default": "default",
+        "80": "80",
+        "85": "85",
+        "90": "90",
+        "95": "95",
+        "100": "100",
+        "105": "105",
+        "110": "110",
+        "115": "115",
+        "120": "120"
+      }
     }
   },
   {
@@ -5104,6 +5845,22 @@
         "115": "115",
         "120": "120"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "third_person_vehicle_fov",
+      "values": {
+        "default": "default",
+        "80": "80",
+        "85": "85",
+        "90": "90",
+        "95": "95",
+        "100": "100",
+        "105": "105",
+        "110": "110",
+        "115": "115",
+        "120": "120"
+      }
     }
   },
   {
@@ -5146,6 +5903,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "motion_blur",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "motion_blur",
       "values": {
@@ -5219,6 +5985,19 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "motion_blur_limit",
+      "values": {
+        "default": "default",
+        "4": "4",
+        "8": "8",
+        "12": "12",
+        "16": "16",
+        "24": "24",
+        "32": "32"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "motion_blur_limit",
       "values": {
@@ -5307,6 +6086,19 @@
         "1.5": "1.5",
         "2": "2"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "motion_blur_scale",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2"
+      }
     }
   },
   {
@@ -5340,6 +6132,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "depth_of_field",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "depth_of_field",
       "values": {
@@ -5396,6 +6197,15 @@
         "off": "off",
         "on": "on"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "vignette",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
     }
   },
   {
@@ -5429,6 +6239,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "aim_vignette",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "aim_vignette",
       "values": {
@@ -5476,6 +6295,46 @@
         "off": "off",
         "on": "on"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "dark_edges",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "screen_gradient",
+    "group": "镜头与特效",
+    "label": "屏幕渐变",
+    "description": "游戏叠加在画面顶部、底部和两侧的色调渐变。关闭即移除。仅限游戏版本 1.0.2.1。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "settings",
+      "key": "screen_gradient",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
     }
   },
   {
@@ -5508,7 +6367,25 @@
         "on": "on"
       }
     },
+    "larp": {
+      "file": "menu",
+      "key": "heat_haze",
+      "values": {
+        "default": "default",
+        "on": "1",
+        "off": "0"
+      }
+    },
     "kovak": {
+      "file": "settings",
+      "key": "heat_haze",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "heat_haze",
       "values": {
@@ -5573,6 +6450,15 @@
     "larp": {
       "file": "settings",
       "key": "lens_flares",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "lens_flare",
       "values": {
         "default": "default",
         "off": "off",
@@ -5661,6 +6547,37 @@
     }
   },
   {
+    "id": "weather_rain_sky",
+    "group": "镜头与特效",
+    "label": "雨天天空",
+    "description": "实验性：让本季节的降雨天气类型（毛毛雨、阵雨、雨、雷雨）显示带雨云的天空，使原本只有天空变阴、地面变湿的地方真正下雨。仅在内存中生效，不会保存任何内容。仅限游戏版本 1.0.2.1。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "settings",
+      "key": "weather_rain_sky",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
     "id": "controls",
     "group": "手柄",
     "label": "输入模式",
@@ -5696,6 +6613,16 @@
         "default": "default",
         "auto": "auto",
         "direct": "direct",
+        "mnk": "mnk",
+        "pad": "pad"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_CONTROLS",
+      "values": {
+        "default": "default",
+        "auto": "auto",
         "mnk": "mnk",
         "pad": "pad"
       }
@@ -5767,6 +6694,18 @@
         "playstation": "playstation",
         "keys": "keys"
       }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_PROMPTS",
+      "values": {
+        "default": "default",
+        "auto": "auto",
+        "xbox": "xbox",
+        "playstation": "playstation",
+        "nintendo": "nintendo",
+        "keys": "keys"
+      }
     }
   },
   {
@@ -5816,6 +6755,15 @@
     "kovak": {
       "file": "env",
       "key": "KOVAK_DS_TRIGGERS",
+      "values": {
+        "default": "default",
+        "off": "0",
+        "on": "1"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_DS_TRIGGERS",
       "values": {
         "default": "default",
         "off": "0",
@@ -5877,6 +6825,17 @@
     "kovak": {
       "file": "env",
       "key": "KOVAK_DS_TRIGGER_STRENGTH",
+      "values": {
+        "default": "default",
+        "strong": "strong",
+        "medium": "medium",
+        "weak": "weak",
+        "off": "off"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_DS_TRIGGER_STRENGTH",
       "values": {
         "default": "default",
         "strong": "strong",
@@ -5968,6 +6927,20 @@
         "magenta": "magenta",
         "white": "white"
       }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_DS_LIGHTBAR",
+      "values": {
+        "default": "default",
+        "dynamic": "dynamic",
+        "off": "off",
+        "blue": "blue",
+        "red": "red",
+        "amber": "amber",
+        "magenta": "magenta",
+        "white": "white"
+      }
     }
   },
   {
@@ -6017,6 +6990,15 @@
     "kovak": {
       "file": "env",
       "key": "KOVAK_DS_HAPTICS",
+      "values": {
+        "default": "default",
+        "off": "0",
+        "on": "1"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_DS_HAPTICS",
       "values": {
         "default": "default",
         "off": "0",
@@ -6096,6 +7078,20 @@
     "kovak": {
       "file": "env",
       "key": "KOVAK_HAPTICS_GAIN_DB",
+      "values": {
+        "default": "default",
+        "8": "8",
+        "0": "0",
+        "4": "4",
+        "6": "6",
+        "10": "10",
+        "12": "12",
+        "14": "14"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_HAPTICS_GAIN_DB",
       "values": {
         "default": "default",
         "8": "8",
@@ -6402,6 +7398,2715 @@
     }
   },
   {
+    "id": "controller_connection",
+    "group": "手柄",
+    "label": "手柄连接方式",
+    "description": "自动：插着线时用线，否则用蓝牙。蓝牙：始终无线。USB：没有线就没有触觉反馈和扬声器声音。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "auto",
+        "label": "自动"
+      },
+      {
+        "value": "bluetooth",
+        "label": "蓝牙"
+      },
+      {
+        "value": "usb",
+        "label": "USB"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_connection",
+      "values": {
+        "default": "default",
+        "auto": "auto",
+        "bluetooth": "bluetooth",
+        "usb": "usb"
+      }
+    }
+  },
+  {
+    "id": "controller_vibration_strength",
+    "group": "手柄",
+    "label": "振动强度",
+    "description": "DualSense：与游戏自带的振动设置共同生效，游戏中关闭时这里也关闭。Windows 中手柄音量过低会使振动变弱。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_vibration_strength",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10"
+      }
+    }
+  },
+  {
+    "id": "controller_haptics_boost",
+    "group": "手柄",
+    "label": "触觉增强",
+    "description": "DualSense，USB 和蓝牙。让振动比 PS5 更强，最大时与 Xbox 手柄相近。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "low",
+        "label": "低"
+      },
+      {
+        "value": "medium",
+        "label": "中"
+      },
+      {
+        "value": "high",
+        "label": "高"
+      },
+      {
+        "value": "max",
+        "label": "最高"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_haptics_boost",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "max": "max"
+      }
+    }
+  },
+  {
+    "id": "controller_trigger_strength",
+    "group": "手柄",
+    "label": "扳机强度",
+    "description": "DualSense：自适应扳机的强度。10 与 PS5 相同。高于 10：比 PS5 更强，更耗电。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      },
+      {
+        "value": "11",
+        "label": "11"
+      },
+      {
+        "value": "12",
+        "label": "12"
+      },
+      {
+        "value": "13",
+        "label": "13"
+      },
+      {
+        "value": "14",
+        "label": "14"
+      },
+      {
+        "value": "15",
+        "label": "15"
+      },
+      {
+        "value": "16",
+        "label": "16"
+      },
+      {
+        "value": "17",
+        "label": "17"
+      },
+      {
+        "value": "18",
+        "label": "18"
+      },
+      {
+        "value": "19",
+        "label": "19"
+      },
+      {
+        "value": "20",
+        "label": "20"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_trigger_strength",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20"
+      }
+    }
+  },
+  {
+    "id": "controller_trigger_aim",
+    "group": "手柄",
+    "label": "瞄准扳机",
+    "description": "PS5 上无。步行和乘客时的 L2。默认及不确定时：扳机强度。高于 10：比 PS5 更强，更耗电。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      },
+      {
+        "value": "11",
+        "label": "11"
+      },
+      {
+        "value": "12",
+        "label": "12"
+      },
+      {
+        "value": "13",
+        "label": "13"
+      },
+      {
+        "value": "14",
+        "label": "14"
+      },
+      {
+        "value": "15",
+        "label": "15"
+      },
+      {
+        "value": "16",
+        "label": "16"
+      },
+      {
+        "value": "17",
+        "label": "17"
+      },
+      {
+        "value": "18",
+        "label": "18"
+      },
+      {
+        "value": "19",
+        "label": "19"
+      },
+      {
+        "value": "20",
+        "label": "20"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_trigger_aim",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20"
+      }
+    }
+  },
+  {
+    "id": "controller_trigger_shoot",
+    "group": "手柄",
+    "label": "射击扳机",
+    "description": "PS5 上无。步行和乘客时的 R2。默认及不确定时：扳机强度。高于 10：比 PS5 更强，更耗电。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      },
+      {
+        "value": "11",
+        "label": "11"
+      },
+      {
+        "value": "12",
+        "label": "12"
+      },
+      {
+        "value": "13",
+        "label": "13"
+      },
+      {
+        "value": "14",
+        "label": "14"
+      },
+      {
+        "value": "15",
+        "label": "15"
+      },
+      {
+        "value": "16",
+        "label": "16"
+      },
+      {
+        "value": "17",
+        "label": "17"
+      },
+      {
+        "value": "18",
+        "label": "18"
+      },
+      {
+        "value": "19",
+        "label": "19"
+      },
+      {
+        "value": "20",
+        "label": "20"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_trigger_shoot",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20"
+      }
+    }
+  },
+  {
+    "id": "controller_trigger_brake",
+    "group": "手柄",
+    "label": "刹车扳机",
+    "description": "PS5 上无。任何载具驾驶座上的 L2。默认及不确定时：扳机强度。高于 10：比 PS5 更强，更耗电。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      },
+      {
+        "value": "11",
+        "label": "11"
+      },
+      {
+        "value": "12",
+        "label": "12"
+      },
+      {
+        "value": "13",
+        "label": "13"
+      },
+      {
+        "value": "14",
+        "label": "14"
+      },
+      {
+        "value": "15",
+        "label": "15"
+      },
+      {
+        "value": "16",
+        "label": "16"
+      },
+      {
+        "value": "17",
+        "label": "17"
+      },
+      {
+        "value": "18",
+        "label": "18"
+      },
+      {
+        "value": "19",
+        "label": "19"
+      },
+      {
+        "value": "20",
+        "label": "20"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_trigger_brake",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20"
+      }
+    }
+  },
+  {
+    "id": "controller_trigger_gas",
+    "group": "手柄",
+    "label": "油门扳机",
+    "description": "PS5 上无。任何载具驾驶座上的 R2。默认及不确定时：扳机强度。高于 10：比 PS5 更强，更耗电。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      },
+      {
+        "value": "11",
+        "label": "11"
+      },
+      {
+        "value": "12",
+        "label": "12"
+      },
+      {
+        "value": "13",
+        "label": "13"
+      },
+      {
+        "value": "14",
+        "label": "14"
+      },
+      {
+        "value": "15",
+        "label": "15"
+      },
+      {
+        "value": "16",
+        "label": "16"
+      },
+      {
+        "value": "17",
+        "label": "17"
+      },
+      {
+        "value": "18",
+        "label": "18"
+      },
+      {
+        "value": "19",
+        "label": "19"
+      },
+      {
+        "value": "20",
+        "label": "20"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_trigger_gas",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20"
+      }
+    }
+  },
+  {
+    "id": "controller_trigger_stiffness",
+    "group": "手柄",
+    "label": "常驻阻力",
+    "description": "PS5 上无，更耗电。两个扳机持续阻力，10 为最大。叠加在游戏的轻微效果上。在菜单、地图和 F10 中关闭。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_trigger_stiffness",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10"
+      }
+    }
+  },
+  {
+    "id": "controller_light_bar",
+    "group": "手柄",
+    "label": "灯条效果",
+    "description": "灯条上显示警灯。关闭后会一直亮着你选择的颜色。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_light_bar",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "controller_light_bar_color",
+    "group": "手柄",
+    "label": "灯条颜色",
+    "description": "PS5 上没有。没有被警察追捕时灯条的颜色。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "blue",
+        "label": "蓝色"
+      },
+      {
+        "value": "red",
+        "label": "红色"
+      },
+      {
+        "value": "amber",
+        "label": "琥珀色"
+      },
+      {
+        "value": "magenta",
+        "label": "品红色"
+      },
+      {
+        "value": "green",
+        "label": "绿色"
+      },
+      {
+        "value": "purple",
+        "label": "紫色"
+      },
+      {
+        "value": "white",
+        "label": "白色"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_light_bar_color",
+      "values": {
+        "default": "default",
+        "blue": "blue",
+        "red": "red",
+        "amber": "amber",
+        "magenta": "magenta",
+        "green": "green",
+        "purple": "purple",
+        "white": "white"
+      }
+    }
+  },
+  {
+    "id": "controller_light_bar_jason",
+    "group": "手柄",
+    "label": "杰森的灯条颜色",
+    "description": "PS5 上没有。以杰森游玩时代替灯条颜色。警灯仍然优先。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "blue",
+        "label": "蓝色"
+      },
+      {
+        "value": "red",
+        "label": "红色"
+      },
+      {
+        "value": "amber",
+        "label": "琥珀色"
+      },
+      {
+        "value": "magenta",
+        "label": "品红色"
+      },
+      {
+        "value": "green",
+        "label": "绿色"
+      },
+      {
+        "value": "purple",
+        "label": "紫色"
+      },
+      {
+        "value": "white",
+        "label": "白色"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_light_bar_jason",
+      "values": {
+        "default": "default",
+        "blue": "blue",
+        "red": "red",
+        "amber": "amber",
+        "magenta": "magenta",
+        "green": "green",
+        "purple": "purple",
+        "white": "white"
+      }
+    }
+  },
+  {
+    "id": "controller_light_bar_lucia",
+    "group": "手柄",
+    "label": "露西娅的灯条颜色",
+    "description": "PS5 上没有。以露西娅游玩时代替灯条颜色。警灯仍然优先。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "blue",
+        "label": "蓝色"
+      },
+      {
+        "value": "red",
+        "label": "红色"
+      },
+      {
+        "value": "amber",
+        "label": "琥珀色"
+      },
+      {
+        "value": "magenta",
+        "label": "品红色"
+      },
+      {
+        "value": "green",
+        "label": "绿色"
+      },
+      {
+        "value": "purple",
+        "label": "紫色"
+      },
+      {
+        "value": "white",
+        "label": "白色"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_light_bar_lucia",
+      "values": {
+        "default": "default",
+        "blue": "blue",
+        "red": "red",
+        "amber": "amber",
+        "magenta": "magenta",
+        "green": "green",
+        "purple": "purple",
+        "white": "white"
+      }
+    }
+  },
+  {
+    "id": "controller_wanted_stars",
+    "group": "手柄",
+    "label": "在玩家指示灯上显示通缉星级",
+    "description": "仅限 DualSense，PS5 上无效。玩家指示灯以 PS5 玩家编号的样式显示通缉星级。没有星级时全灭，六星时五个灯全部闪烁。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_wanted_stars",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "controller_speaker",
+    "group": "手柄",
+    "label": "手柄扬声器",
+    "description": "DualSense：电话、通话、GPS 和警用电台从其扬声器播放，也可以同时从常规输出播放。手柄插入耳机时关闭。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      },
+      {
+        "value": "both",
+        "label": "同时输出"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_speaker",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on",
+        "both": "both"
+      }
+    }
+  },
+  {
+    "id": "controller_speaker_volume",
+    "group": "手柄",
+    "label": "手柄扬声器音量",
+    "description": "DualSense：扬声器音量，1 到 10。需要开启手柄扬声器。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_speaker_volume",
+      "values": {
+        "default": "default",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10"
+      }
+    }
+  },
+  {
+    "id": "controller_mute_button",
+    "group": "手柄",
+    "label": "静音按钮",
+    "description": "DualSense：按一下将扬声器的声音切到普通输出，再按切回。静音时亮灯。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "controller speaker",
+        "label": "手柄扬声器"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_mute_button",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "controller speaker": "controller speaker"
+      }
+    }
+  },
+  {
+    "id": "controller_speaker_phone",
+    "group": "手柄",
+    "label": "手柄播放电话和 GPS",
+    "description": "DualSense：电话、通话和 GPS 从手柄播放。需要开启手柄扬声器。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_speaker_phone",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "controller_cop_scanner",
+    "group": "手柄",
+    "label": "手柄警用电台",
+    "description": "DualSense：警用电台在手柄上播放。需要开启手柄扬声器。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_cop_scanner",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "controller_touchpad",
+    "group": "手柄",
+    "label": "触摸板",
+    "description": "PS5 上没有。单指移动地图，双指缩放。地图之外，滑动相当于方向键。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "map",
+        "label": "地图"
+      },
+      {
+        "value": "swipes",
+        "label": "滑动手势"
+      },
+      {
+        "value": "map and swipes",
+        "label": "地图与滑动手势"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_touchpad",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "map": "map",
+        "swipes": "swipes",
+        "map and swipes": "map and swipes"
+      }
+    }
+  },
+  {
+    "id": "controller_touchpad_sensitivity",
+    "group": "手柄",
+    "label": "触摸板灵敏度",
+    "description": "触摸板移动和缩放地图的速度，1 到 10。越高也能识别更短的滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "1",
+        "label": "1"
+      },
+      {
+        "value": "2",
+        "label": "2"
+      },
+      {
+        "value": "3",
+        "label": "3"
+      },
+      {
+        "value": "4",
+        "label": "4"
+      },
+      {
+        "value": "5",
+        "label": "5"
+      },
+      {
+        "value": "6",
+        "label": "6"
+      },
+      {
+        "value": "7",
+        "label": "7"
+      },
+      {
+        "value": "8",
+        "label": "8"
+      },
+      {
+        "value": "9",
+        "label": "9"
+      },
+      {
+        "value": "10",
+        "label": "10"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_touchpad_sensitivity",
+      "values": {
+        "default": "default",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10"
+      }
+    }
+  },
+  {
+    "id": "controller_touchpad_invert",
+    "group": "手柄",
+    "label": "反转触摸板地图",
+    "description": "关：按手指的方向在地图上移动。开：手指拖动地图。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_touchpad_invert",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
+    "id": "controller_swipe_up",
+    "group": "手柄",
+    "label": "向上滑动",
+    "description": "游玩时触摸板上的这个滑动会按下什么。需要在触摸板设置中开启滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_swipe_up",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_swipe_down",
+    "group": "手柄",
+    "label": "向下滑动",
+    "description": "游玩时触摸板上的这个滑动会按下什么。需要在触摸板设置中开启滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_swipe_down",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_swipe_left",
+    "group": "手柄",
+    "label": "向左滑动",
+    "description": "游玩时触摸板上的这个滑动会按下什么。需要在触摸板设置中开启滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_swipe_left",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_swipe_right",
+    "group": "手柄",
+    "label": "向右滑动",
+    "description": "游玩时触摸板上的这个滑动会按下什么。需要在触摸板设置中开启滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_swipe_right",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_swipe_up_hold",
+    "group": "手柄",
+    "label": "向上滑动并按住",
+    "description": "滑动后手指停留期间一直按住。关闭：只有滑动。需要开启滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_swipe_up_hold",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_swipe_down_hold",
+    "group": "手柄",
+    "label": "向下滑动并按住",
+    "description": "滑动后手指停留期间一直按住。关闭：只有滑动。需要开启滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_swipe_down_hold",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_swipe_left_hold",
+    "group": "手柄",
+    "label": "向左滑动并按住",
+    "description": "滑动后手指停留期间一直按住。关闭：只有滑动。需要开启滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_swipe_left_hold",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_swipe_right_hold",
+    "group": "手柄",
+    "label": "向右滑动并按住",
+    "description": "滑动后手指停留期间一直按住。关闭：只有滑动。需要开启滑动。也适用于 PS4 手柄。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_swipe_right_hold",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_edge_left_paddle",
+    "group": "手柄",
+    "label": "左背键",
+    "description": "仅限 DualSense Edge，未测试：左背键同时按下的按键。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_edge_left_paddle",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_edge_right_paddle",
+    "group": "手柄",
+    "label": "右背键",
+    "description": "仅限 DualSense Edge，未测试：右背键同时按下的按键。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_edge_right_paddle",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_edge_left_fn",
+    "group": "手柄",
+    "label": "左 Fn",
+    "description": "仅限 DualSense Edge，未测试：左 Fn 键同时按下的按键。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_edge_left_fn",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
+    "id": "controller_edge_right_fn",
+    "group": "手柄",
+    "label": "右 Fn",
+    "description": "仅限 DualSense Edge，未测试：右 Fn 键同时按下的按键。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "cross",
+        "label": "叉键"
+      },
+      {
+        "value": "circle",
+        "label": "圆圈键"
+      },
+      {
+        "value": "square",
+        "label": "方块键"
+      },
+      {
+        "value": "triangle",
+        "label": "三角键"
+      },
+      {
+        "value": "L1",
+        "label": "L1"
+      },
+      {
+        "value": "R1",
+        "label": "R1"
+      },
+      {
+        "value": "L2",
+        "label": "L2"
+      },
+      {
+        "value": "R2",
+        "label": "R2"
+      },
+      {
+        "value": "L3",
+        "label": "L3"
+      },
+      {
+        "value": "R3",
+        "label": "R3"
+      },
+      {
+        "value": "d-pad up",
+        "label": "方向键上"
+      },
+      {
+        "value": "d-pad down",
+        "label": "方向键下"
+      },
+      {
+        "value": "d-pad left",
+        "label": "方向键左"
+      },
+      {
+        "value": "d-pad right",
+        "label": "方向键右"
+      },
+      {
+        "value": "options",
+        "label": "Options"
+      },
+      {
+        "value": "touchpad click",
+        "label": "按下触摸板"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "vodka": {
+      "file": "settings",
+      "key": "controller_edge_right_fn",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "cross": "cross",
+        "circle": "circle",
+        "square": "square",
+        "triangle": "triangle",
+        "L1": "L1",
+        "R1": "R1",
+        "L2": "L2",
+        "R2": "R2",
+        "L3": "L3",
+        "R3": "R3",
+        "d-pad up": "d-pad up",
+        "d-pad down": "d-pad down",
+        "d-pad left": "d-pad left",
+        "d-pad right": "d-pad right",
+        "options": "options",
+        "touchpad click": "touchpad click"
+      }
+    }
+  },
+  {
     "id": "enabled",
     "group": "键鼠设置",
     "label": "启用键鼠",
@@ -6443,6 +10148,37 @@
     "kovak": {
       "file": "controls",
       "key": "Enabled",
+      "values": {
+        "default": "default",
+        "off": "0",
+        "on": "1"
+      }
+    }
+  },
+  {
+    "id": "native_kbm",
+    "group": "键鼠设置",
+    "label": "原生键鼠（实验性）",
+    "description": "使用游戏自身的键盘和鼠标输入，而不是模拟手柄。仅适用于游戏版本 1.0.2.1。下次启动时生效。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "menu",
+      "key": "native_kbm",
       "values": {
         "default": "default",
         "off": "0",
@@ -6818,7 +10554,7 @@
     "id": "vehicle_auto_center",
     "group": "键鼠设置",
     "label": "驾驶时镜头自动回正",
-    "description": "鼠标移动镜头后，镜头会回到车辆后方。",
+    "description": "鼠标移动镜头后，镜头会回到车辆后方。仅限鼠标和键盘。",
     "choices": [
       {
         "value": "default",
@@ -8670,6 +12406,37 @@
     }
   },
   {
+    "id": "small_card",
+    "group": "性能与内存",
+    "label": "小显存显卡配置",
+    "description": "适合显存 6 GB 或更少的显卡，一个开关即可：Series S、1280x720 输出并将超分设为性能、纹理降 2 级、绘制距离 80%、车辆减半、关闭帧生成和 Ray Reconstruction，内存预算按显卡自动调整。您自己的设置会保留，关闭后恢复。",
+    "choices": [
+      {
+        "value": "default",
+        "label": "默认"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      },
+      {
+        "value": "on",
+        "label": "开启"
+      }
+    ],
+    "default": "default",
+    "kind": "choice",
+    "larp": {
+      "file": "settings",
+      "key": "small_card",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    }
+  },
+  {
     "id": "stream_budget",
     "group": "性能与内存",
     "label": "纹理与模型流送预算",
@@ -8799,6 +12566,18 @@
     "kovak": {
       "file": "arg",
       "key": "--card-budget",
+      "values": {
+        "default": "default",
+        "4096": "4096",
+        "6144": "6144",
+        "8192": "8192",
+        "10240": "10240",
+        "12288": "12288"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_CARD_BUDGET_MB",
       "values": {
         "default": "default",
         "4096": "4096",
@@ -9323,6 +13102,15 @@
         "off": "0",
         "on": "1"
       }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_D3D12_DRED",
+      "values": {
+        "default": "default",
+        "off": "0",
+        "on": "1"
+      }
     }
   },
   {
@@ -9347,6 +13135,15 @@
     "default": "default",
     "kind": "choice",
     "larp": {
+      "file": "settings",
+      "key": "nvapi_cvv",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "nvapi_cvv",
       "values": {
@@ -9439,29 +13236,51 @@
         "zh-CN": "zh-CN",
         "en": "en"
       }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_LANGUAGE",
+      "values": {
+        "default": "default",
+        "en": "en",
+        "de": "de",
+        "fr": "fr",
+        "pl": "pl",
+        "tr": "tr",
+        "zh-CN": "zh-CN",
+        "zh-TW": "zh-TW",
+        "es": "es",
+        "pt-BR": "pt-BR",
+        "ru": "ru",
+        "it": "it"
+      }
     }
   },
   {
     "id": "game_language",
     "group": "菜单",
     "label": "游戏语言",
-    "description": "选择游戏文本和字幕使用的语言。",
+    "description": "游戏自身文本和字幕的语言。自动会跟随 Windows 中设置的区域格式。下次启动时生效。",
     "choices": [
       {
         "value": "default",
         "label": "默认"
       },
       {
+        "value": "auto",
+        "label": "自动"
+      },
+      {
         "value": "en-US",
         "label": "英语"
       },
       {
-        "value": "fr-FR",
-        "label": "法语"
-      },
-      {
         "value": "de-DE",
         "label": "德语"
+      },
+      {
+        "value": "fr-FR",
+        "label": "法语"
       },
       {
         "value": "it-IT",
@@ -9480,16 +13299,12 @@
         "label": "葡萄牙语（巴西）"
       },
       {
-        "value": "pt-PT",
-        "label": "葡萄牙语（葡萄牙）"
+        "value": "pl-PL",
+        "label": "波兰语"
       },
       {
         "value": "ru-RU",
         "label": "俄语"
-      },
-      {
-        "value": "pl-PL",
-        "label": "波兰语"
       },
       {
         "value": "ko-KR",
@@ -9502,10 +13317,34 @@
       {
         "value": "zh-TW",
         "label": "繁体中文"
+      },
+      {
+        "value": "pt-PT",
+        "label": "葡萄牙语（葡萄牙）"
       }
     ],
     "default": "default",
     "kind": "choice",
+    "larp": {
+      "file": "menu",
+      "key": "game_language",
+      "values": {
+        "default": "default",
+        "auto": "auto",
+        "en-US": "en-US",
+        "de-DE": "de-DE",
+        "fr-FR": "fr-FR",
+        "it-IT": "it-IT",
+        "es-ES": "es-ES",
+        "es-MX": "es-MX",
+        "pt-BR": "pt-BR",
+        "pl-PL": "pl-PL",
+        "ru-RU": "ru-RU",
+        "ko-KR": "ko-KR",
+        "zh-CN": "zh-CN",
+        "zh-TW": "zh-TW"
+      }
+    },
     "vodka": {
       "file": "env",
       "key": "LARP_GAME_LANGUAGE",
@@ -9576,6 +13415,15 @@
         "centered": "centered",
         "screen edges": "screen edges"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "hud_placement",
+      "values": {
+        "default": "default",
+        "centered": "centered",
+        "screen edges": "screen edges"
+      }
     }
   },
   {
@@ -9612,6 +13460,18 @@
     "default": "default",
     "kind": "choice",
     "larp": {
+      "file": "settings",
+      "key": "hud_scale",
+      "values": {
+        "default": "default",
+        "50%": "50%",
+        "75%": "75%",
+        "100%": "100%",
+        "125%": "125%",
+        "150%": "150%"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "hud_scale",
       "values": {
@@ -9790,6 +13650,27 @@
         "150%": "150%",
         "200%": "200%"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "panel_scale",
+      "values": {
+        "default": "default",
+        "75%": "75%",
+        "100%": "100%",
+        "125%": "125%",
+        "150%": "150%",
+        "200%": "200%",
+        "50%": "50%",
+        "60%": "60%",
+        "70%": "70%",
+        "80%": "80%",
+        "90%": "90%",
+        "110%": "110%",
+        "120%": "120%",
+        "130%": "130%",
+        "140%": "140%"
+      }
     }
   },
   {
@@ -9852,6 +13733,15 @@
     "larp": {
       "file": "menu",
       "key": "advisor",
+      "values": {
+        "default": "default",
+        "on": "1",
+        "off": "0"
+      }
+    },
+    "darner": {
+      "file": "env",
+      "key": "DARNER_ADVISOR",
       "values": {
         "default": "default",
         "on": "1",
@@ -9962,6 +13852,16 @@
         "40": "40",
         "60": "60"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "desired_fps",
+      "values": {
+        "default": "default",
+        "30": "30",
+        "40": "40",
+        "60": "60"
+      }
     }
   },
   {
@@ -10004,6 +13904,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "async_compute_enabled",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "async_compute_enabled",
       "values": {
@@ -10065,6 +13974,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "alpha_transmission",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "alpha_transmission",
       "values": {
@@ -10137,6 +14057,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "bvh_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -10179,6 +14110,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "damage_models_enabled",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "damage_models_enabled",
       "values": {
@@ -10240,6 +14180,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "decal_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "decal_quality",
       "values": {
@@ -10312,6 +14263,17 @@
         "2": "2",
         "3": "3"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "decoration_texture_shift",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3"
+      }
     }
   },
   {
@@ -10366,6 +14328,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "deepsurface_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "deepsurface_quality",
       "values": {
@@ -10438,6 +14411,17 @@
         "2": "2",
         "3": "3"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "directional_screen_space_shadow_quality",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3"
+      }
     }
   },
   {
@@ -10492,6 +14476,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "fur_display_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "fur_display_quality",
       "values": {
@@ -10585,6 +14580,20 @@
         "2": "2",
         "4": "4"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "grass_lod",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "4": "4"
+      }
     }
   },
   {
@@ -10648,6 +14657,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "hair_gpu_memory_budget",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -10702,6 +14722,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "hair_simulation_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "hair_simulation_quality",
       "values": {
@@ -10785,6 +14816,20 @@
     "kovak": {
       "file": "settings",
       "key": "lod_scale",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "4": "4"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "object_detail_distance",
       "values": {
         "default": "default",
         "0.25": "0.25",
@@ -10879,6 +14924,20 @@
         "2": "2",
         "4": "4"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_all",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "4": "4"
+      }
     }
   },
   {
@@ -10953,6 +15012,20 @@
     "kovak": {
       "file": "settings",
       "key": "tex_lod_scale_mat_high",
+      "values": {
+        "default": "default",
+        "0.0625": "0.0625",
+        "0.125": "0.125",
+        "0.1875": "0.1875",
+        "0.25": "0.25",
+        "0.375": "0.375",
+        "0.5": "0.5",
+        "1": "1"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_high_mat",
       "values": {
         "default": "default",
         "0.0625": "0.0625",
@@ -11047,6 +15120,20 @@
         "1": "1",
         "2": "2"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_medium_mat",
+      "values": {
+        "default": "default",
+        "0.125": "0.125",
+        "0.25": "0.25",
+        "0.375": "0.375",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "2": "2"
+      }
     }
   },
   {
@@ -11121,6 +15208,20 @@
     "kovak": {
       "file": "settings",
       "key": "tex_lod_scale_mat_low",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "4": "4"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_low_mat",
       "values": {
         "default": "default",
         "0.25": "0.25",
@@ -11215,6 +15316,20 @@
         "2": "2",
         "4": "4"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_buildings",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "4": "4"
+      }
     }
   },
   {
@@ -11289,6 +15404,20 @@
     "kovak": {
       "file": "settings",
       "key": "tex_lod_scale_objects",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "4": "4"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_objects",
       "values": {
         "default": "default",
         "0.25": "0.25",
@@ -11383,6 +15512,20 @@
         "2": "2",
         "4": "4"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_hd_models",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "4": "4"
+      }
     }
   },
   {
@@ -11457,6 +15600,20 @@
     "kovak": {
       "file": "settings",
       "key": "tex_lod_scale_orphan_hd",
+      "values": {
+        "default": "default",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "4": "4"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_lone_hd",
       "values": {
         "default": "default",
         "0.25": "0.25",
@@ -11551,6 +15708,20 @@
         "4": "4",
         "8": "8"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_distant",
+      "values": {
+        "default": "default",
+        "0.5": "0.5",
+        "1": "1",
+        "1.5": "1.5",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "8": "8"
+      }
     }
   },
   {
@@ -11625,6 +15796,20 @@
     "kovak": {
       "file": "settings",
       "key": "tex_lod_scale_slod1",
+      "values": {
+        "default": "default",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "6": "6",
+        "8": "8",
+        "16": "16"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_far_1",
       "values": {
         "default": "default",
         "1": "1",
@@ -11719,6 +15904,20 @@
         "16": "16",
         "32": "32"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_far_2",
+      "values": {
+        "default": "default",
+        "2": "2",
+        "4": "4",
+        "6": "6",
+        "8": "8",
+        "12": "12",
+        "16": "16",
+        "32": "32"
+      }
     }
   },
   {
@@ -11793,6 +15992,20 @@
     "kovak": {
       "file": "settings",
       "key": "tex_lod_scale_slod3",
+      "values": {
+        "default": "default",
+        "4": "4",
+        "8": "8",
+        "12": "12",
+        "16": "16",
+        "24": "24",
+        "32": "32",
+        "64": "64"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_far_3",
       "values": {
         "default": "default",
         "4": "4",
@@ -11887,6 +16100,20 @@
         "64": "64",
         "128": "128"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_distance_far_4",
+      "values": {
+        "default": "default",
+        "8": "8",
+        "16": "16",
+        "24": "24",
+        "32": "32",
+        "48": "48",
+        "64": "64",
+        "128": "128"
+      }
     }
   },
   {
@@ -11947,6 +16174,18 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "small_cull_threshold",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "0.5": "0.5",
+        "1": "1",
+        "2": "2",
+        "4": "4"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "small_cull_threshold",
       "values": {
@@ -12034,6 +16273,19 @@
         "20": "20",
         "40": "40"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_upgrades_a_frame",
+      "values": {
+        "default": "default",
+        "1": "1",
+        "2": "2",
+        "5": "5",
+        "10": "10",
+        "20": "20",
+        "40": "40"
+      }
     }
   },
   {
@@ -12088,6 +16340,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "texture_streaming_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "texture_streaming_quality",
       "values": {
@@ -12167,6 +16430,18 @@
         "3": "3",
         "4": "4"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "lens_flares_screen_res_div_exponent",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4"
+      }
     }
   },
   {
@@ -12223,6 +16498,17 @@
     "kovak": {
       "file": "settings",
       "key": "ped_max_texture_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "people_texture_limit",
       "values": {
         "default": "default",
         "low": "low",
@@ -12293,6 +16579,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "people_props_texture_limit",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -12347,6 +16644,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "pom_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "pom_quality",
       "values": {
@@ -12419,6 +16727,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "rt_directional_shadows",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -12482,6 +16801,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "rt_local_shadows",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -12531,6 +16861,15 @@
         "off": "off",
         "on": "on"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "rt_lod_light_shadows",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
     }
   },
   {
@@ -12573,6 +16912,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "rt_dynamic_shadows",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "rt_dynamic_shadows",
       "values": {
@@ -12643,6 +16991,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "shadow_alpha_shadow_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -12685,6 +17044,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "shadow_alpha_tinted_shadows",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "shadow_alpha_tinted_shadows",
       "values": {
@@ -12755,6 +17123,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "shadow_grass_shadows",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -12804,6 +17183,15 @@
         "off": "off",
         "on": "on"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "shadow_long_shadows",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
     }
   },
   {
@@ -12846,6 +17234,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "shadow_particle_shadows",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "shadow_particle_shadows",
       "values": {
@@ -12907,6 +17304,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "shadow_soft_shadows",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "shadow_soft_shadows",
       "values": {
@@ -13007,6 +17415,21 @@
         "1.5": "1.5",
         "2": "2"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "sharpen_intensity",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "0.25": "0.25",
+        "0.5": "0.5",
+        "0.75": "0.75",
+        "1": "1",
+        "1.25": "1.25",
+        "1.5": "1.5",
+        "2": "2"
+      }
     }
   },
   {
@@ -13070,6 +17493,17 @@
         "4": "4",
         "8": "8"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "ssro_sample_count",
+      "values": {
+        "default": "default",
+        "1": "1",
+        "2": "2",
+        "4": "4",
+        "8": "8"
+      }
     }
   },
   {
@@ -13112,6 +17546,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "transfer_queues_enabled",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "transfer_queues_enabled",
       "values": {
@@ -13182,6 +17625,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "tree_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -13224,6 +17678,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "tree_tessellation_enabled",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "tree_tessellation_enabled",
       "values": {
@@ -13285,6 +17748,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "imposter_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "imposter_quality",
       "values": {
@@ -13364,6 +17838,18 @@
         "0.5": "0.5",
         "1": "1"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "vehicle_lod_bias",
+      "values": {
+        "default": "default",
+        "-1": "-1",
+        "-0.5": "-0.5",
+        "0": "0",
+        "0.5": "0.5",
+        "1": "1"
+      }
     }
   },
   {
@@ -13420,6 +17906,17 @@
     "kovak": {
       "file": "settings",
       "key": "vehicle_max_texture_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "vehicle_texture_limit",
       "values": {
         "default": "default",
         "low": "low",
@@ -13511,6 +18008,20 @@
         "6": "6",
         "8": "8"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "vehicle_hd_count",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "6": "6",
+        "8": "8"
+      }
     }
   },
   {
@@ -13574,6 +18085,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "volumetrics_lighting_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -13616,6 +18138,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "volumetrics_raymarch_resolution_unclamped",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "volumetrics_raymarch_resolution_unclamped",
       "values": {
@@ -13677,6 +18208,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "water_lighting_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "water_lighting_quality",
       "values": {
@@ -13749,6 +18291,17 @@
         "1024": "1024",
         "2048": "2048"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "water_reflection_res_x",
+      "values": {
+        "default": "default",
+        "256": "256",
+        "512": "512",
+        "1024": "1024",
+        "2048": "2048"
+      }
     }
   },
   {
@@ -13812,6 +18365,17 @@
         "512": "512",
         "1024": "1024"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "water_reflection_res_y",
+      "values": {
+        "default": "default",
+        "128": "128",
+        "256": "256",
+        "512": "512",
+        "1024": "1024"
+      }
     }
   },
   {
@@ -13854,6 +18418,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "water_reflection_ssr",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "water_reflection_ssr",
       "values": {
@@ -13915,6 +18488,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "water_simulation_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "water_simulation_quality",
       "values": {
@@ -13987,6 +18571,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "water_surface_wave_sim_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -14041,6 +18636,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "water_tessellation_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "water_tessellation_quality",
       "values": {
@@ -14113,6 +18719,17 @@
         "high": "high",
         "ultra": "ultra"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "weapon_texture_limit",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
     }
   },
   {
@@ -14176,6 +18793,17 @@
         "2": "2",
         "3": "3"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "world_height_shadow_quality",
+      "values": {
+        "default": "default",
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3"
+      }
     }
   },
   {
@@ -14225,6 +18853,15 @@
         "off": "off",
         "on": "on"
       }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "map_msaa",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
     }
   },
   {
@@ -14267,6 +18904,15 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "vrs_enabled",
+      "values": {
+        "default": "default",
+        "off": "off",
+        "on": "on"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "vrs_enabled",
       "values": {
@@ -14328,6 +18974,17 @@
       }
     },
     "kovak": {
+      "file": "settings",
+      "key": "timecycle_quality",
+      "values": {
+        "default": "default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "ultra": "ultra"
+      }
+    },
+    "darner": {
       "file": "settings",
       "key": "timecycle_quality",
       "values": {
@@ -14405,6 +19062,19 @@
     "kovak": {
       "file": "settings",
       "key": "manual_mip_bias",
+      "values": {
+        "default": "default",
+        "-2": "-2",
+        "-1": "-1",
+        "-0.5": "-0.5",
+        "0": "0",
+        "0.5": "0.5",
+        "1": "1"
+      }
+    },
+    "darner": {
+      "file": "settings",
+      "key": "texture_level_bias",
       "values": {
         "default": "default",
         "-2": "-2",

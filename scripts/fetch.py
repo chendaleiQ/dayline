@@ -12,14 +12,15 @@ import plugins
 
 CACHE = cores.DOWNLOADS
 SOURCES = {
-    "vodka-win64.zip": "https://git.vodka.build/skuza/vodka/releases/download/v0.9.1/",
+    "vodka-win64.zip": "https://git.gtahub.st/github/git.vodka.build--skuza--vodka/releases/download/v0.9.2/",
     "kovak-win64.zip": "https://github.com/Diegodevcpp/Kovak/releases/download/v1.3.0/",
+    "darner.exe": "https://git.gtahub.st/TrustNo1/Darner/releases/download/v2026.12.26.01/",
 }
 for name in plugins.HASHES:
     if name.startswith("Kerosene-"):
         SOURCES[name] = "https://github.com/ACDevkit/Kerosene/releases/download/v0.14.5-alpha/"
     else:
-        SOURCES[name] = "https://github.com/0x000NULL/vicehook/releases/download/v0.31.0/"
+        SOURCES[name] = "https://github.com/0x000NULL/vicehook/releases/download/v0.35.0/"
 
 
 def download(url, path):
@@ -50,7 +51,7 @@ if __name__ == "__main__":
     args = cli.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
     for name, prefix in SOURCES.items():
-        pin = plugins.HASHES[name] if name in plugins.HASHES else cores.ARCHIVES[name.split("-")[0]]
+        pin = plugins.HASHES[name] if name in plugins.HASHES else cores.ARCHIVES[name.split("-")[0].split(".")[0]]
         fetch(name, prefix, pin, args.check)
     for name, pin in larpcity.PACKAGES.values():
         fetch(name, larpcity.DOWNLOAD + "/", pin, args.check)

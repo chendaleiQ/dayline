@@ -23,7 +23,7 @@ class WatchTests(unittest.TestCase):
         self.enterContext(contextlib.redirect_stderr(io.StringIO()))
 
     def test_watch_only_active_components_and_variant(self):
-        self.assertEqual(set(self.items), {'vodka', 'larp', 'kovak', 'kerosene', 'vicehook'})
+        self.assertEqual(set(self.items), {'vodka', 'larp', 'kovak', 'darner', 'kerosene', 'vicehook'})
         self.file.write_text(json.dumps({'releases': {'retired': {'tag': 'v1.0'}}}))
         with patch.object(watch, 'inspect', side_effect=self.items.__getitem__), patch.object(
                 watch, 'dispatch', return_value='abcdef'):

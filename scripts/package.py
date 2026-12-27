@@ -35,8 +35,9 @@ OUTPUTS = (PORTABLE, SETUP, PRIVATE)
 ROOT_FILES = {"dayline.exe", "WebView2Loader.dll", "LICENSE", "README.md", "THIRD-PARTY.md"}
 CORES = {
     "vodka": "vodka.exe", "kovak": "kovak.exe",
-    "larp": "bin/larp.exe",
+    "larp": "bin/larp.exe", "darner": "darner.exe",
 }
+PREBUILT_CORES = {"darner"}
 PLUGINS = (
     "kerosene/larp/Kerosene.asi", "kerosene/larp/ViceHook.dll",
     "vicemenu/ViceMenu.asi", "vicemenu/ViceHook.dll", "vicemenu/ViceLua.asi",
@@ -175,12 +176,17 @@ def inventory(root, local=False):
         for core, exe in CORES.items():
             binary = PurePosixPath("cores", core, exe)
             needed.add(str(binary))
-            for item in ("D3D12/D3D12Core.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll",
-                         "sdl/SDL3.dll" if core == "larp" else "SDL3.dll"):
+            for item in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
                 needed.add(str(binary.parent / item))
             for group in ("fsr", "xess"):
                 require(not any(s.startswith(str(binary.parent / group) + "/") for s in files),
                         f"Duplicate {group} runtime beside {core}")
+            if core in PREBUILT_CORES:
+                needed.add(str(binary.parent / "SOURCE.txt"))
+                needed.add(str(binary.parent / "LICENSE"))
+                continue
+            for item in ("D3D12/D3D12Core.dll", "sdl/SDL3.dll" if core == "larp" else "SDL3.dll"):
+                needed.add(str(binary.parent / item))
             prefix = str(binary.parent / "shader-replace") + "/"
             require(any(s.startswith(prefix) and s.endswith(".dxil") for s in files),
                     f"No compiled shaders: {prefix}")

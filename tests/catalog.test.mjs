@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 
 const rows = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url)))
 const index = Object.fromEntries(rows.map(row => [row.id, row]))
-const cores = ['vodka', 'larp', 'kovak']
+const unifiedCores = ['vodka', 'larp', 'kovak']
+const cores = [...unifiedCores, 'darner']
 
 test('每个设置和键位在一个核心中只写入一次，且没有空选项', () => {
   const engines = JSON.parse(readFileSync(new URL('../adapters/engines.json', import.meta.url)))
@@ -40,13 +41,21 @@ test('每个设置和键位在一个核心中只写入一次，且没有空选�
 })
 
 test('三个核心共用分辨率、帧率、阴影、超分和键位，并保留各自的取值范围', () => {
-  for (const core of cores) {
+  for (const core of unifiedCores) {
     assert.equal(index.resolution[core].values['1920x1080'], '1920x1080')
     assert.equal(index.frame_rate[core].values['60'], '60')
     assert.equal(index.directional_shadow_quality[core].values.high, 'high')
     assert.equal(index.upscaler[core].values.fsr, 'fsr')
     assert.equal(index['control.move_up'][core].key, core === 'larp' ? 'move_up' : 'MoveUp')
   }
+  assert.equal(index.resolution.darner.file, 'settings')
+  assert.equal(index.resolution.darner.values['1920x1080'], '1920x1080')
+  assert.equal(index.frame_rate.darner.values['120'], '120')
+  assert.equal(index.console.darner.file, 'arg')
+  assert.equal(index.console.darner.key, '--console')
+  assert.equal(index.frame_generator.darner.values.xess, 'xess')
+  assert.equal(index.draw_scale.darner.key, 'draw_distance')
+  assert.equal(index.dlss_preset.darner.values.M, 'm')
   assert.equal(index.resolution.larp.file, 'settings')
   assert.ok(!index.frame_rate.vodka.values.unlimited)
   assert.equal(index.frame_rate.vodka.values['120'], '120')
@@ -68,12 +77,12 @@ test('VODKA 的新增图形设置和飞行开关只写入支持它们的核心',
     const row = index[id]
     assert.equal(row.vodka.file, 'settings')
     assert.equal(row.vodka.key, id)
-    assert.deepEqual(cores.filter(core => row[core]), ['vodka'])
+    assert.deepEqual(unifiedCores.filter(core => row[core]), ['vodka'])
     assert.match(row.description, /[一-龥]/)
   }
   for (const [id, key] of [['aircraft_bumper_yaw', 'AircraftBumperYaw'], ['aircraft_tenkeyless', 'AircraftTenkeyless']]) {
     assert.deepEqual(index[id].vodka, {file: 'controls', key, values: {default: 'default', off: '0', on: '1'}})
-    assert.deepEqual(cores.filter(core => index[id][core]), ['vodka'])
+    assert.deepEqual(unifiedCores.filter(core => index[id][core]), ['vodka'])
   }
 })
 
@@ -121,7 +130,7 @@ test('统一菜单不提供已移除的样式设置，帧率和分辨率按数�
   for (const id of ['style', 'text', 'see', 'panel_shown', 'skip_intro', 'picture_mode', 'panel_key', 'panel_corner', 'panel_color', 'panel_opacity', 'panel_small_detail']) {
     assert.ok(!index[id], id)
   }
-  for (const core of cores) {
+  for (const core of unifiedCores) {
     for (const key of ['perf_overlay', 'panel_scale', 'hide_pipeline_banner']) assert.ok(index[key][core])
   }
   assert.doesNotMatch(index.perf_alerts.description, /F11/)
@@ -150,7 +159,7 @@ test('F10 groups shared everyday actions under five headings in one list', () =>
   assert.equal(new Set(ids).size, ids.length)
   for (const id of ids) {
     assert.ok(index[id], id)
-    assert.ok(cores.every(base => index[id][base]), id)
+    assert.ok(unifiedCores.every(base => index[id][base]), id)
     assert.ok(!['实验设置', '性能与内存'].includes(index[id].group))
   }
 })
