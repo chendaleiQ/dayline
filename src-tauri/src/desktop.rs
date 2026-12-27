@@ -293,3 +293,97 @@ pub fn close_game(pid: u32) -> Result<()> {
     }
     Ok(())
 }
+
+// Track Darner's spawned native game process after the outer launcher exits.
+pub fn find_process(exe: &std::path::Path) -> Option<u32> {
+    use windows::{
+        Win32::{
+            Foundation::{CloseHandle, HWND, LPARAM},
+            System::Threading::{
+                OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+                QueryFullProcessImageNameW,
+            },
+            UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId},
+        },
+        core::{BOOL, PWSTR},
+    };
+    struct Search {
+        target: String,
+        found: Option<u32>,
+    }
+    fn normalize(path: &std::path::Path) -> String {
+        let raw = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        raw.to_string_lossy()
+            .strip_prefix(r"\\?\")
+            .unwrap_or(&raw.to_string_lossy())
+            .to_ascii_lowercase()
+    }
+    unsafe extern "system" fn inspect(hwnd: HWND, arg: LPARAM) -> BOOL {
+        let state = unsafe { &mut *(arg.0 as *mut Search) };
+        let mut pid = 0;
+        unsafe {
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        }
+        if pid == 0 {
+            return BOOL(1);
+        }
+        let Ok(handle) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) })
+        else {
+            return BOOL(1);
+        };
+        let mut buf = vec![0u16; 1024];
+        let mut len = buf.len() as u32;
+        let matched = unsafe {
+            QueryFullProcessImageNameW(
+                handle,
+                PROCESS_NAME_WIN32,
+                PWSTR(buf.as_mut_ptr()),
+                &mut len,
+            )
+            .is_ok()
+        } && {
+            let path = String::from_utf16_lossy(&buf[..len as usize]);
+            normalize(std::path::Path::new(&path)) == state.target
+        };
+        let _ = unsafe { CloseHandle(handle) };
+        if matched {
+            state.found = Some(pid);
+            return BOOL(0);
+        }
+        BOOL(1)
+    }
+    let mut search = Search {
+        target: normalize(exe),
+        found: None,
+    };
+    let _ = unsafe { EnumWindows(Some(inspect), LPARAM(&raw mut search as isize)) };
+    search.found
+}
+
+pub fn process_alive(pid: u32) -> bool {
+    use windows::Win32::{
+        Foundation::{CloseHandle, STILL_ACTIVE},
+        System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+    let Ok(handle) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) })
+    else {
+        return false;
+    };
+    let mut code = 0u32;
+    let alive =
+        unsafe { GetExitCodeProcess(handle, &mut code) }.is_ok() && code == STILL_ACTIVE.0 as u32;
+    let _ = unsafe { CloseHandle(handle) };
+    alive
+}
+
+pub fn kill_process(pid: u32) -> Result<()> {
+    use windows::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess},
+    };
+    let handle = unsafe { OpenProcess(PROCESS_TERMINATE, false, pid) }?;
+    let res = unsafe { TerminateProcess(handle, 1) };
+    let _ = unsafe { CloseHandle(handle) };
+    res?;
+    Ok(())
+}

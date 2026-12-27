@@ -49,6 +49,10 @@ def fixture(root):
         if key == 'larp':
             for variant, name in sync.larp_names(tag[1:]).items():
                 item['assets'].append(dict(asset(name), variant=variant))
+        elif key == 'darner':
+            item['tag'] = 'v2099.01.02.03'
+            tag = item['tag']
+            item['assets'] = [asset('darner.exe')]
         elif key == 'kerosene':
             item['assets'] = [asset('Kerosene-90.3.1-larp.zip')]
         elif key == 'vicehook':
@@ -81,7 +85,7 @@ class TestSync(unittest.TestCase):
         patch = self.run_cli(0)
         self.assertEqual(before, {name: (self.root / name).read_bytes() for name in sync.INPUTS})
         subprocess.run(['git', 'apply', 'build/update.patch'], cwd=self.root, check=True)
-        for key in ('vodka', 'kovak', 'larp'):
+        for key in ('vodka', 'kovak', 'larp', 'darner'):
             self.assertIn(self.items[key]['commit'], (self.root / sync.CORES).read_text())
         for item in self.items.values():
             for asset in item['assets']:
@@ -90,7 +94,9 @@ class TestSync(unittest.TestCase):
         self.assertIn('garage-80.0.1.zip', (self.root / sync.PLUGINS).read_text())
         versions = {e['id']: e['version'] for e in json.loads((self.root / sync.ENGINES).read_text())}
         self.assertEqual(versions['vodka'], '90.3.1')
+        self.assertEqual(versions['darner'], '2099.01.02.03')
         self.assertIn('| VODKA | 90.3.1 |', (self.root / 'README.md').read_text())
+        self.assertIn('| Darner | 2099.01.02.03 |', (self.root / 'README.md').read_text())
 
     def repack(self, updated=None, original=None):
         item = self.items['vicehook']
@@ -257,6 +263,7 @@ class TestSync(unittest.TestCase):
         self.items['vodka']['pinned'] = digest('stale')[:40]
         self.items['kovak']['source_url'] += '.invalid'
         self.items['larp']['assets'][0]['variant'] = 'arc'
+        self.items['darner']['assets'][0]['sha256'] = 'invalid'
         self.items['kerosene']['assets'] *= 2
         self.items['vicehook']['tag'] = "v90.3.1'\nprint('untrusted')"
         patch, blocked = sync.generate(self.root, self.report, {})

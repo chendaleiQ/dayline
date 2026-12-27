@@ -102,6 +102,8 @@ def contents(payload, local):
             continue
         yield SDL, "SDL3.dll", dest / "SDL3.dll"
         yield SDL, "LICENSE.txt", dest / "sdl3-license.txt"
+    for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+        yield LARP, "Larp/bin/" + name, cores / "darner" / name
     shared = cores / "common"
     for name in FSR:
         yield LARP, "Larp/bin/" + name, shared / name

@@ -74,17 +74,18 @@ function precompile(view: View) {
   const core = currentCore(view)
   const locked = view.status.running || !view.boot.config.gameDir || !!view.invalidPath
   const local = core?.id !== core?.base
-  const available = view.boot.cores.some(c => c.id === c.base && c.available)
+  const prebuilt = !!core?.prebuilt
+  const available = view.boot.cores.some(c => c.id === c.base && !c.prebuilt && c.available)
   return `<div class="row precompile">
     <div class="info">
       ${task?.active ? '' : `<strong>着色器与管线预编译</strong> <small>可选</small>
         <p>“全部”会依次处理三个核心。管线只按本机记录预编译，新场景仍可能补编。</p>
-        ${local ? '<p>仅支持内置核心。</p>' : ''}`}
+        ${local ? '<p>仅支持内置核心。</p>' : prebuilt ? '<p>Darner 启动时自行预加载着色器与管线，无需在此预编译。</p>' : ''}`}
       ${task ? `<div id="precompile-progress">${precompileProgress(task)}</div>` : ''}
     </div>
     <div class="actions">${task?.active
       ? button('cancel-precompile', task.stopping ? '正在取消…' : '取消预编译', undefined, task.stopping)
-      : button('precompile', '预编译当前核心', undefined, locked || local || !core?.available)
+      : button('precompile', '预编译当前核心', undefined, locked || local || prebuilt || !core?.available)
         + button('precompile-all', '预编译全部内置核心', undefined, locked || !available)}
     </div></div>`
 }
@@ -95,11 +96,13 @@ function home(view: View) {
   const locked = sessionLocked(view.status)
   const ids = ['console', 'resolution', 'upscaler', 'upscaler_mode', 'frame_generation', 'frame_generator', 'frame_rate']
   const quick = ids.map(id => view.catalog.find(d => d.id === id)).filter((d): d is Setting => !!d)
+  const core = currentCore(view)
   const title = view.status.precompile?.active ? '正在预编译' : running ? '游戏运行中'
     : view.boot.saveError ? '无法读取存档' : needsSaveChoice(view.boot) ? '发现多份不同的游戏进度'
     : view.invalidPath ? '检查游戏目录' : !config.gameDir ? '选择游戏目录'
-    : !currentCore(view)?.available ? '请选择已安装的核心' : '准备就绪'
-  const detail = running ? 'F9 查看性能，F10 调整设置' : view.invalidPath || config.gameDir || '选择包含 game_scarlett_master.exe 的文件夹'
+    : !core?.available ? '请选择已安装的核心' : '准备就绪'
+  const detail = running ? (core?.base === 'darner' ? '按 F1 / F10 打开 Darner 原生菜单，F3 查看统计' : 'F9 查看性能，F10 调整设置')
+    : view.invalidPath || config.gameDir || '选择包含 game_scarlett_master.exe 的文件夹'
   return `<div class="hero">${contour()}
     <div class="hero-text"><h2>${title}</h2><p title="${e(detail)}">${icon('folder')}<bdi>${e(detail)}</bdi></p></div>
     ${button('game', config.gameDir ? '更改目录' : '选择目录', 'folder', locked)}
@@ -343,8 +346,11 @@ function saves(view: View) {
   const { dataDir, sharedSaves, hasSaves, saveChoices, previousSaves, saveError, migratedFrom } = view.boot
   const locked = sessionLocked(view.status)
   const choosing = needsSaveChoice(view.boot)
-  const title = sharedSaves ? '内置核心 · 共享存档' : `${currentCore(view)?.name} · 独立存档`
-  const detail = sharedSaves ? 'VODKA、LARP 和 Kovak 共用一份游戏进度。' : '本地核心的游戏进度与内置核心分开保存。'
+  const core = currentCore(view)
+  const title = sharedSaves ? '内置核心 · 共享存档' : `${core?.name} · 独立存档`
+  const detail = sharedSaves ? 'VODKA、LARP 和 Kovak 共用一份游戏进度。'
+    : core?.prebuilt && !core.id.startsWith('local-') ? `${core.name} 使用独立存档，可在下方导入或备份进度。`
+    : '本地核心的游戏进度与内置核心分开保存。'
   const hint = saveError ? '请解决下方问题后重试。'
     : choosing ? '请选择一份进度复制为共享存档，所有原存档都会保留。'
     : migratedFrom ? `已复制 ${migratedFrom} 的进度，原存档已保留。`
@@ -398,14 +404,15 @@ export function render(view: View) {
   <main ${inert}>
     <header data-tauri-drag-region="deep"><h1>${tabs.find(([id]) => id === view.tab)?.[1]}</h1>${profile(view)}</header>
     ${compiling && view.tab !== 'home' ? '<div class="notice">正在预编译，可在「启动游戏」查看进度或取消。</div>'
-      : running && view.tab === 'updates' ? '<div class="notice">退出游戏后才能安装或回滚版本。</div>' : running && view.tab !== 'home' ? '<div class="notice">游戏运行中，按 F9 查看性能，按 F10 调整设置。</div>' : ''}
+      : running && view.tab === 'updates' ? '<div class="notice">退出游戏后才能安装或回滚版本。</div>'
+      : running && view.tab !== 'home' ? `<div class="notice">${core?.base === 'darner' ? '游戏运行中，可在游戏内按 F1 / F10 打开 Darner 原生菜单。' : '游戏运行中，按 F9 查看性能，按 F10 调整设置。'}</div>` : ''}
     <section id="page">${content(view)}</section>
     <footer>
       <div class="engine"><small>游戏核心</small><div class="segments cores" role="group" aria-label="游戏核心">
         ${cores.map(c => `<button data-core="${e(c.id)}" title="${e(c.name + ' ' + c.version)}" aria-pressed="${c.id === config.core}"
           ${locked || !c.available ? 'disabled' : ''}>${e(c.name)}${c.available ? '' : ' · 未安装'}</button>`).join('')}
       </div>${button('import', '添加本地核心', 'plus', locked, 'square plain')}</div>
-      <div class="launch"><small title="${e(core?.name + ' ' + core?.version)}">${core?.id.startsWith('local-') ? '本地核心 · 自带菜单' : running ? '运行中' : e(core?.version)}</small>
+      <div class="launch"><small title="${e(core?.name + ' ' + core?.version)}">${core?.id.startsWith('local-') ? '本地核心 · 自带菜单' : running ? '运行中' : core?.prebuilt ? `原生菜单 · ${e(core.version)}` : e(core?.version)}</small>
       ${checkSaves && view.tab !== 'saves' ? button('select-progress', view.boot.saveError ? '检查存档' : '选择共享存档', 'saves', compiling, 'primary')
         : button(running ? 'stop' : 'play', running ? '停止游戏' : '开始游戏', running ? 'stop' : 'play',
           compiling || checkSaves || (!running && !core?.available), running ? 'stop' : 'primary')}</div>

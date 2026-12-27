@@ -19,6 +19,8 @@ class UpstreamTests(unittest.TestCase):
                                    'v1.4-rc.2', 'v1.4-rc.10']), 'v1.4-rc.10')
         self.assertGreater(u.version('v1.4'), u.version('v1.4-rc.10'))
         self.assertGreater(u.version('v1.4.1-alpha'), u.version('v1.4'))
+        self.assertGreater(u.version('v2026.12.26.02'), u.version('v2026.12.26.01'))
+        self.assertEqual(feed_api.latest(['v2026.12.25.01', 'v2026.12.26.01']), 'v2026.12.26.01')
         with self.assertRaises(ValueError):
             feed_api.latest(['engine-catalog', 'launcher-v2.1.0'])
 
@@ -30,7 +32,7 @@ class UpstreamTests(unittest.TestCase):
             self.assertEqual(request.call_count, 3)
 
     def test_retry_truncated_release_metadata(self):
-        url = 'https://git.vodka.build/api/v1/repos/skuza/vodka/releases'
+        url = 'https://git.gtahub.st/api/v1/repos/github/git.vodka.build--skuza--vodka/releases'
         def reply(body, headers):
             response = MagicMock(url=url, headers=headers)
             response.__enter__.return_value = response
@@ -50,7 +52,7 @@ class UpstreamTests(unittest.TestCase):
         import os
         with patch.dict(os.environ, {'DAYLINE_GITHUB_TOKEN': 'test'}):
             for url, authorized in [('https://api.github.com/repos/abc/project', True),
-                                    ('https://git.vodka.build/api/v1/repos/skuza/vodka', False),
+                                    ('https://git.gtahub.st/api/v1/repos/github/git.vodka.build--skuza--vodka', False),
                                     ('https://git.larpcity.xyz/api/v1/repos/test', False)]:
                 with patch.object(feed_api.urllib.request, 'urlopen', side_effect=TimeoutError) as req, patch.object(feed_api.time, 'sleep'):
                     with self.assertRaises(feed_api.Offline):
@@ -74,7 +76,7 @@ class UpstreamTests(unittest.TestCase):
 
     def test_larp_replacements_follow_manifest_and_heap_pairs(self):
         def shaders(key):
-            return [p + h + key + '.pixel.dxil' for p in ('', 'intel/', 'nvidia-od/', 'rt-counts/')
+            return [p + h + key + '.pixel.dxil' for p in ('', 'fast/', 'intel/', 'nvidia-od/', 'rt-counts/')
                     for h in ('', 'heap-2097152/')]
 
         def check(names, entries):
@@ -92,7 +94,7 @@ class UpstreamTests(unittest.TestCase):
                 check(names, files)
 
     def test_watch_list_and_single_kerosene_variant(self):
-        self.assertEqual(set(u.LOCK), {'vodka', 'larp', 'kovak', 'kerosene', 'vicehook'})
+        self.assertEqual(set(u.LOCK), {'vodka', 'larp', 'kovak', 'darner', 'kerosene', 'vicehook'})
         _, tag, locked = u.LOCK['kerosene']
         self.assertEqual(list(locked), [f'Kerosene-{tag[1:]}-larp.zip'])
         rows = [dict(name=n, digest='sha256:' + v) for n, v in locked.items()]
@@ -104,7 +106,7 @@ class UpstreamTests(unittest.TestCase):
 
     def test_vodka_forge_resolves_tag_and_checksums(self):
         source, pin, locked = u.LOCK['vodka']
-        self.assertEqual(source, 'https://git.vodka.build/skuza/vodka/releases')
+        self.assertEqual(source, 'https://git.gtahub.st/github/git.vodka.build--skuza--vodka/releases')
         self.assertEqual(u.cores.PINS['vodka'][0], feed_api.REPOS['vodka'] + '.git')
         name = 'vodka-win64.zip'
         checksums = (locked[name] + '  ' + name + '\r\n').encode()
@@ -113,7 +115,7 @@ class UpstreamTests(unittest.TestCase):
         def inspect(tag=pin, sums=checksums, revision=commit, names=(name, 'SHA256SUMS.txt')):
             row = dict(assets=[dict(name=n) for n in names], target_commitish='main')
             paths = {f'{source}/download/{tag}/SHA256SUMS.txt': sums,
-                     f'https://git.vodka.build/api/v1/repos/skuza/vodka/tags/{tag}':
+                     f'https://git.gtahub.st/api/v1/repos/github/git.vodka.build--skuza--vodka/tags/{tag}':
                          json.dumps({'commit': {'sha': revision}}).encode()}
             with patch.object(u, 'release', return_value=(tag, row)), patch.object(u, 'get', side_effect=paths.__getitem__):
                 return u.inspect('vodka')
@@ -126,6 +128,34 @@ class UpstreamTests(unittest.TestCase):
         for args in (dict(sums=checksums * 2), dict(sums=b''), dict(revision='main'),
                      dict(sums=b'0' * 64 + b'  vodka-win64.zip\n'), dict(revision='a' * 40),
                      dict(names=(name,)), dict(names=('SHA256SUMS.txt',))):
+            self.assertEqual(inspect(**args)['status'], 'unknown')
+
+    def test_darner_forge_resolves_tag_and_body_checksum(self):
+        source, pin, locked = u.LOCK['darner']
+        self.assertEqual(source, 'https://git.gtahub.st/TrustNo1/Darner/releases')
+        self.assertEqual(u.cores.PINS['darner'][0], feed_api.REPOS['darner'] + '.git')
+        name = 'darner.exe'
+        body = f'Notes\n\nsha256 of darner.exe: {locked[name]}\n'
+        commit = u.cores.PINS['darner'][1]
+
+        def inspect(tag=pin, text=body, revision=commit, names=(name,)):
+            row = dict(assets=[dict(name=n) for n in names], target_commitish='main', body=text)
+            api = f'https://git.gtahub.st/api/v1/repos/TrustNo1/Darner/tags/{tag}'
+            with patch.object(u, 'release', return_value=(tag, row)), \
+                    patch.object(u, 'get', return_value=json.dumps({'commit': {'sha': revision}}).encode()) as get_mock:
+                res = u.inspect('darner')
+                if get_mock.called:
+                    self.assertEqual(get_mock.call_args.args[0], api)
+                return res
+
+        self.assertEqual(inspect()['status'], 'current')
+        new = inspect(tag='v2026.12.27.01', text='sha256 of darner.exe: ' + 'b' * 64, revision='b' * 40)
+        self.assertEqual(new['status'], 'update')
+        self.assertEqual(new['commit'], 'b' * 40)
+        self.assertEqual(new['assets'][0]['url'], f'{source}/download/v2026.12.27.01/{name}')
+        for args in (dict(text=''), dict(text=body * 2), dict(revision='main'),
+                     dict(text='sha256 of darner.exe: ' + '0' * 64), dict(revision='a' * 40),
+                     dict(names=())):
             self.assertEqual(inspect(**args)['status'], 'unknown')
 
     def test_github_releases(self):

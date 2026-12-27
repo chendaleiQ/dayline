@@ -27,6 +27,9 @@ fn host(root: &Path, amd: bool) -> Result<Host> {
         fs::write(path, "MZ")?;
         fs::write(shaders.join("stub.dxil"), "shader")?;
     }
+    let darner = bin.join("cores/darner/darner.exe");
+    fs::create_dir_all(darner.parent().unwrap())?;
+    fs::write(darner, "MZ")?;
     Host::new(bin, root.join("配置和存档"), amd)
 }
 fn config(root: &Path) -> Result<Config> {
@@ -458,7 +461,7 @@ fn retired_core_profiles_fall_back_without_moving_saves_or_losing_settings() -> 
         assert_eq!(config.profiles, c.profiles);
         assert!(!config.plugins.contains_key("bogdymenu"));
         assert_eq!(config.plugins.get("kerosene"), Some(&false));
-        assert_eq!(session.host.cores().len(), 3);
+        assert_eq!(session.host.cores().len(), 4);
         let bootstrap = serde_json::to_value(session.bootstrap()?)?;
         let previous = bootstrap["previousSaves"].as_array().unwrap();
         assert_eq!(previous.len(), usize::from(selected != expected));
@@ -543,12 +546,14 @@ fn packaged_engines_and_plugin_combinations() -> Result<()> {
                 let plan = engine::prepare(&h, &c)?;
                 assert!(plan.skipped.is_empty(), "{:?}", plan.skipped);
                 assert!(core.instance(&h.home).join("active").join(file).is_file());
-                assert_eq!(
-                    fs::read_to_string(plan.changes.with_file_name("menu.tsv"))?
-                        .lines()
-                        .count(),
-                    23
-                );
+                if let Some(changes) = &plan.changes {
+                    assert_eq!(
+                        fs::read_to_string(changes.with_file_name("menu.tsv"))?
+                            .lines()
+                            .count(),
+                        23
+                    );
+                }
                 engine::exe_hash(&core.instance(&h.home).join("active/ViceHook.dll"))?;
                 assert_eq!(
                     core.instance(&h.home).join("active/ViceLua.asi").is_file(),
@@ -630,6 +635,10 @@ fn offline_uses_selected_gpu_cache_without_loading_mods_or_touching_saves() -> R
         }
         for core in host.cores() {
             config.core = core.id.clone();
+            if !core.precompilable() {
+                assert!(engine::command(&host, &config, Some(engine::Preparation::Shaders)).is_err());
+                continue;
+            }
             let key = if core.id == "kovak" { "KOVAK" } else { "LARP" };
             let before = core
                 .data(&host.home)
@@ -707,7 +716,7 @@ fn offline_queue_handles_split_output_missing_history_failure_and_cancel() -> Re
     cfg.core = "larp".into();
     cfg.save(&host.home)?;
     let sentinel = host.home.join("order");
-    for core in host.cores() {
+    for core in host.cores().into_iter().filter(|c| c.precompilable()) {
         let script = format!(
             r#"#!/bin/sh
 echo '{} '"$1" >> '{}'
@@ -772,7 +781,7 @@ esac
     // Reuse the same executable for each run. Warnings and source names
     // belong to a single core, not the whole queue or subsequent runs.
     let run = |s: &mut Session, all: bool, shaders: &str, pipelines: &str| -> Result<_> {
-        for core in s.host.cores() {
+        for core in s.host.cores().into_iter().filter(|c| c.precompilable()) {
             let output = if all && core.id != "larp" {
                 "DAYLINE_NO_HISTORY"
             } else {
@@ -981,7 +990,7 @@ fn preparation_identifies_live_mod_flags_without_loading_plugins() -> Result<()>
             fs::create_dir_all(path.parent().unwrap())?;
             fs::write(path, file)?;
         }
-        for core in h.cores() {
+        for core in h.cores().into_iter().filter(|c| c.precompilable()) {
             c.core.clone_from(&core.id);
             let offline = engine::command(&h, &c, Some(engine::Preparation::Pipelines))?.cmd;
             let prefix = if core.id == "kovak" { "KOVAK" } else { "LARP" };
@@ -1080,5 +1089,133 @@ fn legacy_shortcuts_keep_usable_secondary_keys_across_profiles() -> Result<()> {
             model::apply_record(&mut fixed, "larp", &format!("control.jump\tkey\t{key}")).is_err()
         );
     }
+    Ok(())
+}
+
+fn fake_x64_exe(marker: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![0u8; 256];
+    bytes[0..2].copy_from_slice(b"MZ");
+    bytes[60..64].copy_from_slice(&128u32.to_le_bytes());
+    bytes[128..134].copy_from_slice(b"PE\0\0\x64\x86");
+    bytes.extend_from_slice(marker);
+    bytes
+}
+
+#[test]
+fn darner_stages_runtime_maps_settings_and_supports_local_import() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let mut h = host(temp.path(), true)?;
+    let shared = h.root.join("cores/common");
+    for file in [
+        "fsr/amd_fidelityfx_loader_dx12.dll",
+        "xess/libxess_fg.dll",
+    ] {
+        let dst = shared.join(file);
+        fs::create_dir_all(dst.parent().unwrap())?;
+        fs::write(dst, b"dll")?;
+    }
+    let darner_dir = h.root.join("cores/darner");
+    fs::write(darner_dir.join("vcruntime140.dll"), b"crt")?;
+    let mut c = config(temp.path())?;
+    c.core = "darner".into();
+    c.profiles
+        .get_mut("默认")
+        .unwrap()
+        .insert("draw_scale".into(), "80%".into());
+    c.profiles
+        .get_mut("默认")
+        .unwrap()
+        .insert("dlss_preset".into(), "M".into());
+
+    let plan = engine::prepare(&h, &c)?;
+    let cmd = &plan.cmd;
+    assert_eq!(plan.base, "darner");
+    assert!(plan.changes.is_none());
+    let staged = h.home.join("sessions/darner/runtime/darner.exe");
+    assert_eq!(cmd.get_program(), staged);
+    assert!(staged.is_file());
+    assert!(h.home.join("sessions/darner/runtime/vcruntime140.dll").is_file());
+    assert_eq!(
+        plan.native_exe.as_deref(),
+        Some(h.home.join("sessions/darner/runtime/native/darner.exe").as_path())
+    );
+    assert_eq!(
+        PathBuf::from(env(cmd, "DARNER_DATA_DIR").unwrap()),
+        h.home.join("sessions/darner/data")
+    );
+    assert_eq!(
+        PathBuf::from(env(cmd, "DARNER_HOME").unwrap()),
+        h.home.join("sessions/darner")
+    );
+    assert_eq!(env(cmd, "DARNER_LANGUAGE").as_deref(), Some("zh-CN"));
+    assert_eq!(
+        PathBuf::from(env(cmd, "DARNER_FSR_PATH").unwrap()),
+        shared.join("fsr")
+    );
+    assert_eq!(
+        PathBuf::from(env(cmd, "DARNER_XESS_PATH").unwrap()),
+        shared.join("xess")
+    );
+    assert!(env(cmd, "DARNER_SHADER_REPLACE").is_none());
+    assert!(env(cmd, "UNIFIED_MENU_FILE").is_none());
+    assert!(env(cmd, "UNIFIED_SAVES_DIR").is_none());
+    assert!(env(cmd, "LARP_OVERLAY_THEME").is_none());
+    let title = h.home.join("sessions/darner/data").join(files::TITLE);
+    let settings = fs::read_to_string(title.join("settings.ini"))?;
+    assert!(settings.starts_with("[picture]"));
+    assert!(settings.contains("resolution = 1920x1080"));
+    assert!(settings.contains("frame_rate = 60"));
+    assert!(settings.contains("draw_distance = 80%"));
+    assert!(settings.contains("dlss_preset = m"));
+    assert!(!title.join("controls.ini").exists());
+    assert!(!title.join("bindings.ini").exists());
+    let args: Vec<String> = cmd
+        .get_args()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        args,
+        vec![
+            "run".to_owned(),
+            c.game_dir.join("game_scarlett_master.exe").to_string_lossy().into_owned(),
+            "--console".to_owned(),
+            "series-s".to_owned(),
+        ]
+    );
+    assert!(engine::command(&h, &c, Some(engine::Preparation::Shaders)).is_err());
+
+    // Local darner.exe import launches in place and supports managed mods.
+    let local_dir = files::folder(&temp.path().join("local-darner"))?;
+    let local_exe = local_dir.join("darner.exe");
+    fs::write(&local_exe, fake_x64_exe(b"DARNER_DATA_DIR"))?;
+    h.import(&local_exe)?;
+    let imported = h.cores().into_iter().find(|core| core.expected.is_some()).unwrap();
+    assert_eq!(imported.base, "darner");
+    assert!(imported.prebuilt);
+    assert!(imported.managed_mods);
+    c.core = imported.id.clone();
+    let local_plan = engine::prepare(&h, &c)?;
+    assert_eq!(local_plan.cmd.get_program(), local_exe.canonicalize()?);
+    assert_eq!(
+        local_plan.native_exe.as_deref(),
+        Some(local_exe.canonicalize()?.parent().unwrap().join("native/darner.exe").as_path())
+    );
+
+    // Bootstrap reports independent saves and suggests shared saves when Darner has none.
+    let shared_slot = h.home.join("shared/data").join(files::TITLE).join("saves/slot/manifest");
+    fs::create_dir_all(shared_slot.parent().unwrap())?;
+    fs::write(&shared_slot, b"progress")?;
+    c.core = "darner".into();
+    c.save(&h.home)?;
+    let session = Session::new(h)?;
+    let boot = serde_json::to_value(session.bootstrap()?)?;
+    assert_eq!(boot["sharedSaves"], false);
+    assert!(
+        boot["previousSaves"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| PathBuf::from(v.as_str().unwrap()) == session.host.home.join("shared/data"))
+    );
     Ok(())
 }

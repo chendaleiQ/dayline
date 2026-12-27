@@ -1,5 +1,5 @@
 export type Values = Record<string, string>
-export type Base = 'vodka' | 'larp' | 'kovak'
+export type Base = 'vodka' | 'larp' | 'kovak' | 'darner'
 export interface Mapping {
   file: string
   key: string
@@ -17,6 +17,7 @@ export interface Setting {
   vodka?: Mapping
   larp?: Mapping
   kovak?: Mapping
+  darner?: Mapping
 }
 export interface Config {
   core: string
@@ -36,6 +37,7 @@ export interface Core {
   version: string
   available: boolean
   base: Base
+  prebuilt?: boolean
 }
 export interface SaveChoice {
   id: string

@@ -623,3 +623,22 @@ test('游戏运行中或预编译时禁用两个修改器的菜单键', () => {
   v.status.precompile = {active: true}
   assert.equal(render(v).match(/data-select="trainer-[^"]+"[^>]*disabled/g)?.length, 2)
 })
+
+test('Darner 预编译核心不参与离线预编译，使用独立存档与原生菜单提示', () => {
+  const v = fixture()
+  v.boot.cores = [...cores, { id: 'darner', base: 'darner', name: 'Darner', version: '2026.12.26.01', available: true, prebuilt: true }]
+  v.boot.config.core = 'darner'
+  v.boot.sharedSaves = false
+  v.tab = 'home'
+  const home = render(v)
+  assert.match(home, /Darner 启动时自行预加载着色器与管线/)
+  assert.match(home, /data-action="precompile"[^>]*disabled/)
+  assert.doesNotMatch(home, /data-action="precompile-all"[^>]*disabled/)
+  assert.match(home, /原生菜单 · 2026\.12\.26\.01/)
+  v.tab = 'saves'
+  assert.match(render(v), /Darner · 独立存档/)
+  assert.match(render(v), /Darner 使用独立存档/)
+  v.status.running = true
+  v.tab = 'home'
+  assert.match(render(v), /F1 \/ F10 打开 Darner 原生菜单/)
+})

@@ -15,7 +15,7 @@ import sign
 
 class ReleaseTests(unittest.TestCase):
     def test_distribution_includes_only_supported_components(self):
-        self.assertEqual(set(package.CORES), {'vodka', 'larp', 'kovak'})
+        self.assertEqual(set(package.CORES), {'vodka', 'larp', 'kovak', 'darner'})
         self.assertEqual(package.COMPONENTS['plugins'], {'kerosene', 'vicemenu', 'garage', 'chaos'})
         for path in package.PLUGINS:
             package.safe_name('plugins/' + path, False)
@@ -42,7 +42,9 @@ class ReleaseTests(unittest.TestCase):
             folder = (Path('payload/cores') / core / exe).parent
             for dll in ('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'):
                 self.assertEqual(files[folder / dll], dependencies.LARP)
-            if core == 'larp':
+            if core == 'darner':
+                self.assertNotIn(folder / 'SDL3.dll', files)
+            elif core == 'larp':
                 self.assertEqual(files[folder / 'sdl/SDL3.dll'], dependencies.LARP)
             else:
                 self.assertEqual(files[folder / 'SDL3.dll'], dependencies.SDL)

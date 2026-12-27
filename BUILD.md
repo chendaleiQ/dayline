@@ -18,7 +18,7 @@ scripts/fetch.py 只在构建时获取固定版本的归档，下载后校验 SH
 
 ## 构建步骤
 
-1. scripts/cores.py 在 build/ 下解出固定版本源树，安装适配代码，使用配套的预编译着色器。adapters/prepare 接入 prepare-shaders，adapters/replay.py 为三个核心增加 dayline-pipelines，沿用每个核心自己的队列和缓存写入器。adapters/warmup.py 对齐缓存标识，仅在目标历史为空时只读借用本机的绘制记录，写入仍由目标核心负责。adapters/drain.py 延长离线写入等待并报告失败。adapters/banner.py 统一游戏内进度和复用统计。adapters/hotkeys.py 统一 F9 面板、F10 手柄入口与 F11 冲突处理。adapters/saves.py 把 XGameSave 接到启动器传入的 UNIFIED_SAVES_DIR，运行中独占同级的 saves.lock。只有内置核心正常启动游戏才会收到该路径。按 VODKA、LARP、Kovak 的顺序构建，后两者依赖第一份源树中的绘制函数和字库。源树可重新生成，修改请落到 adapters/ 和 scripts/ 中。
+1. scripts/cores.py 在 build/ 下解出固定版本源树，安装适配代码，使用配套的预编译着色器；Darner 则直接校验官方预编译单文件 `darner.exe` 并附带 `SOURCE.txt` 与 `LICENSE` 写入 `build/payload/cores/darner`（同时 `scripts/source.py` 归档对应提交的源码以满足 GPL-3.0）。adapters/prepare 接入 prepare-shaders，adapters/replay.py 为三个核心增加 dayline-pipelines，沿用每个核心自己的队列和缓存写入器。adapters/warmup.py 对齐缓存标识，仅在目标历史为空时只读借用本机的绘制记录，写入仍由目标核心负责。adapters/drain.py 延长离线写入等待并报告失败。adapters/banner.py 统一游戏内进度和复用统计。adapters/hotkeys.py 统一 F9 面板、F10 手柄入口与 F11 冲突处理。adapters/saves.py 把 XGameSave 接到启动器传入的 UNIFIED_SAVES_DIR，运行中独占同级的 saves.lock。只有 VODKA、LARP、Kovak 三个自编译内置核心正常启动游戏才会收到该路径，Darner 使用独立存档与原生中文菜单。按 VODKA、LARP、Kovak 的顺序构建，后两者依赖第一份源树中的绘制函数和字库。源树可重新生成，修改请落到 adapters/ 和 scripts/ 中。
 2. scripts/catalog.py 生成 catalog.json。每一行有稳定的设置 ID，映射到各自的配置文件、环境变量或启动参数。adapters/quick-menu.json 定义 F10 分组和候选项顺序。每次打开菜单，用核心的实时能力过滤只能在下次启动生效的设置。native.tsv 中的 $control 使用独立运行时接口，@ 表示直接改键，普通设置沿用核心的 When 判定。新增设置时同步更新映射测试和菜单用例。
 3. scripts/plugins.py 只从已校验的压缩包提取需要的内容，scripts/chaos.sh 从固定的 Kerosene 提交编译随机事件扩展。scripts/dependencies.py 将相同的 FSR 和 XeSS 运行库放在 cores/common，其余按可执行文件的加载要求分别准备。NVIDIA 的本地组件与主包分开。
 4. pnpm run build 生成前端。scripts/windows.sh 交叉编译启动器。scripts/stage.sh 把启动器、WebView2Loader 和说明放入 build/payload。
@@ -61,13 +61,13 @@ uv run --no-project --with pillow==12.2.0 --with fonttools==4.64.0 python -B scr
 
 ## 键鼠提示
 
-adapters/prompts.py 在构建时从固定的 LARP 提交读取提示绘制函数和测试，复用到 VODKA 与 Kovak。三个核心继续用各自的输入映射、驾驶逻辑及手柄样式。LARP 的源码在构建 VODKA 时就要可用。上游控件编号、绘制函数或测试入口变化时，构建会中止。scripts/release.sh 分别运行三个核心的 prompts 测试，覆盖鼠标五键、方向箭头、组合提示和键盘标签。F10 的独立绘制代码位于 adapters/menu/mouse.rs。
+adapters/prompts.py 在构建时从固定的 LARP 提交读取提示绘制函数和测试，复用到 Kovak，并为三个源码核心补全小键盘与标点标签（VODKA 0.9.2+ 使用自带的矢量按键提示模块）。三个核心继续用各自的输入映射、驾驶逻辑及手柄样式。LARP 的源码在构建时可用，上游控件编号、绘制函数或测试入口变化时，构建会中止。scripts/release.sh 分别运行三个核心的 prompts 测试，覆盖鼠标五键、方向箭头、组合提示和键盘标签。F10 的独立绘制代码位于 adapters/menu/mouse.rs。
 
 ## 跟进上游
 
-在根目录执行 `sh scripts/refresh.sh`。脚本用 Python 3.11+ 和 Git 核对五个公开发行源，生成 build/upstream.json 和 build/update.patch 并检查能否应用。检查不会改变当前固定版本。通常只读取元数据。若 ViceHook 新版本附带的同版 Garage 压缩包摘要变化，则临时下载前后两个官方压缩包，分别验证摘要，并逐个比对路径与文件内容。只有安全路径与全部内容一致的重打包才可自动通过。遇到 GitHub 匿名请求限额时可用 `DAYLINE_GITHUB_TOKEN="$(gh auth token)" sh scripts/refresh.sh`。令牌仅用于 GitHub API 的直接请求。
+在根目录执行 `sh scripts/refresh.sh`。脚本用 Python 3.11+ 和 Git 核对六个公开发行源（含 Darner），生成 build/upstream.json 和 build/update.patch 并检查能否应用。检查不会改变当前固定版本。通常只读取元数据。若 ViceHook 新版本附带的同版 Garage 压缩包摘要变化，则临时下载前后两个官方压缩包，分别验证摘要，并逐个比对路径与文件内容。只有安全路径与全部内容一致的重打包才可自动通过。遇到 GitHub 匿名请求限额时可用 `DAYLINE_GITHUB_TOKEN="$(gh auth token)" sh scripts/refresh.sh`。令牌仅用于 GitHub API 的直接请求。
 
-- VODKA 直接使用 git.vodka.build/skuza/vodka 的标签提交和同版本 Windows 资源包，使用发布页 SHA256SUMS.txt 核对摘要。adapters/renderer/vodka-ui.patch 保留中文绘制与交互适配，无需旧整合版仓库或镜像。LarpCity 核对三套 FULL 包的源码提交、着色器清单和两种堆大小的配套文件。Kovak、Kerosene、ViceHook 和随附 Garage 分别核对发布文件与摘要。新版 ViceHook 沿用同一 Garage 版本时，校验两份压缩包后，仅允许已有 README.md、CHANGELOG.md 的文字修订及内容不变的重新打包。
+- VODKA 使用 git.gtahub.st/github/git.vodka.build--skuza--vodka 的标签提交和同版本 Windows 资源包，使用发布页 SHA256SUMS.txt 核对摘要。adapters/renderer/vodka-ui.patch 保留中文绘制与交互适配。LarpCity 核对三套 FULL 包的源码提交、着色器清单和两种堆大小的配套文件。Kovak、Darner、Kerosene、ViceHook 和随附 Garage 分别核对发布文件与摘要。新版 ViceHook 沿用同一 Garage 版本时，校验两份压缩包后，仅允许已有 README.md、CHANGELOG.md 的文字修订及内容不变的重新打包。
 - 相同版本摘要变化、发布物不全、网络故障及接口变化会明确报告。本地可以检查其他来源的候选补丁。自动发布要求五个来源都核验通过。只信任本地检查生成的报告。scripts/sync_sources.py 的 --trusted 只用于补入独立核对过的缺失摘要。
 - .github/workflows/upstream.yml 收到服务器信号后在临时机器检查版本。有可用补丁时，独立作业应用补丁、编译、重建设置清单、测试菜单和模组、校验安装包。候选构建没有发布权限。Windows 独立验证安装、覆盖、卸载、用户文件保留、ZIP 一致性，以及三个核心的预编译命令与空缓存处理。全部成功后自动推送版本、标签与公开 GitHub Release，再同步至腾讯云。游戏画面、手柄和真实存档仍需要单独实机检查。
 

@@ -1,4 +1,4 @@
-# Run the actual portable cores in a disposable Windows runner. With no
+﻿# Run the actual portable cores in a disposable Windows runner. With no
 # history, the offline command must return before creating a D3D12 device.
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or -not $env:RUNNER_TEMP) { throw 'Requires a disposable Windows runner' }
@@ -86,6 +86,52 @@ try {
             }
         }
         Write-Output "$($core.Exe) passed offline command and empty-history checks."
+    }
+    $darner = Join-Path $portable 'cores/darner/darner.exe'
+    if (-not (Test-Path -LiteralPath $darner -PathType Leaf)) { throw 'Missing prebuilt darner.exe' }
+    $dfolder = Join-Path $work 'darner'
+    foreach ($dir in 'cache', 'game', 'data') {
+        [void][IO.Directory]::CreateDirectory((Join-Path $dfolder $dir))
+    }
+    $dstart = [System.Diagnostics.ProcessStartInfo]::new()
+    $dstart.WorkingDirectory = Split-Path -Parent $darner
+    $dstart.FileName = $darner
+    $dstart.UseShellExecute = $false
+    $dstart.CreateNoWindow = $true
+    $dstart.RedirectStandardOutput = $true
+    $dstart.RedirectStandardError = $true
+    foreach ($key in @($dstart.Environment.Keys)) {
+        if ($key -match '^(LARP|VODKA|KOVAK|DARNER|UNIFIED)_') { [void]$dstart.Environment.Remove($key) }
+    }
+    $dstart.Environment['DARNER_HOME'] = $dfolder
+    $dstart.Environment['DARNER_CACHE_DIR'] = Join-Path $dfolder 'cache'
+    $dstart.Environment['DARNER_GAME_DIR'] = Join-Path $dfolder 'game'
+    $dstart.Environment['DARNER_DATA_DIR'] = Join-Path $dfolder 'data'
+    $dstart.Environment['NO_COLOR'] = '1'
+    $dstart.ArgumentList.Add('--lang')
+    $dstart.ArgumentList.Add('zh-CN')
+    $dstart.ArgumentList.Add('config')
+    $dp = [System.Diagnostics.Process]::Start($dstart)
+    try {
+        $dout = $dp.StandardOutput.ReadToEndAsync()
+        $derr = $dp.StandardError.ReadToEndAsync()
+        if (-not $dp.WaitForExit(20000)) {
+            $dp.Kill($true)
+            [void]$dp.WaitForExit(5000)
+            throw 'darner.exe config timed out'
+        }
+        if (-not $dout.Wait(2000) -or -not $derr.Wait(2000)) { throw 'darner.exe config output timed out' }
+        if ($dp.ExitCode -ne 0 -or $dout.Result -notmatch 'data_dir') {
+            throw "darner.exe config failed ($($dp.ExitCode)) $($dout.Result) $($derr.Result)"
+        }
+        foreach ($dir in 'game', 'data') {
+            if (Get-ChildItem -LiteralPath (Join-Path $dfolder $dir) -Force) {
+                throw "darner.exe config changed $dir"
+            }
+        }
+        Write-Output 'darner.exe passed config check.'
+    } finally {
+        $dp.Dispose()
     }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force

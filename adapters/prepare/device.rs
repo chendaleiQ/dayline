@@ -54,12 +54,12 @@ impl Preparation {
             && ["pixel", "compute", "vertex", "mesh"]
                 .into_iter()
                 .any(|stage| crate::shader_replace::has(name, stage));
-        let translate = if console {
-            crate::shader_cache::host_shader_console_layout
+        let translated = if console {
+            crate::shader_cache::host_shader_console_layout(bytes, Some(hash.as_bytes()))
         } else {
-            crate::shader_cache::host_shader
+            crate::shader_cache::host_shader(bytes, Some(hash.as_bytes()), false)
         };
-        let Ok((mut shader, _)) = translate(bytes, Some(hash.as_bytes())) else {
+        let Ok((mut shader, _)) = translated else {
             return Outcome::Skipped;
         };
         if crate::pipeline::dayline_skip(name) {

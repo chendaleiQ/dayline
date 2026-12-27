@@ -25,14 +25,17 @@ BUILD = ROOT / 'build'
 OUTPUT = BUILD / 'payload' / 'cores'
 DOWNLOADS = BUILD / 'downloads'
 PINS = {
-    'vodka': ('https://git.vodka.build/skuza/vodka.git', 'b97d1a94dc5a3dd8f063efb51b03c734fbf9af59'),
-    'larp': (larpcity.REPO + '.git', '5b93652c714aeb6d8fda39e1b26be3501d85e054'),
+    'vodka': ('https://git.gtahub.st/github/git.vodka.build--skuza--vodka.git', '330ec3044bb28214297d22537148ecd81efd78fd'),
+    'larp': (larpcity.REPO + '.git', '794fb7151d08cc192cee9cf484ca7f388ecf7731'),
     'kovak': ('https://github.com/Diegodevcpp/Kovak.git', '1a0ee995f6c6c422e924d8c2a3e40015ae6fa6c1'),
+    'darner': ('https://git.gtahub.st/TrustNo1/Darner.git', '152ae6a23800b91e039241df7e32b7eddcfc1a79'),
 }
 ARCHIVES = {
-    'vodka': '4d03d6493c246b33a69490f38fe852b56cd525ea1ff137b9d4b28b870410e068',
-    'kovak': 'edab0eba82748708d43809d496384960b266c5275af329de1fa42c62f0a5c106'
+    'vodka': '8661734d7297ecf32f295c882f81f193d0ed5b208aa2a840608133d46a92fb3c',
+    'kovak': 'edab0eba82748708d43809d496384960b266c5275af329de1fa42c62f0a5c106',
+    'darner': '6123c1d22903d987f9325cb4fb4a3a56f3a0195564e56394e9de61c49b67245c',
 }
+PREBUILT = {'darner'}
 TARGET = 'x86_64-pc-windows-' + ('msvc' if os.name == 'nt' else 'gnu')
 
 
@@ -228,6 +231,30 @@ def compile_core(name, tree, amd=False):
 
 
 def main(name):
+    if name in PREBUILT:
+        binary = DOWNLOADS / (name + '.exe')
+        if larpcity.digest(binary) != ARCHIVES[name]:
+            raise ValueError(f'Incorrect {name} prebuilt executable')
+        raw = binary.read_bytes()
+        pe = int.from_bytes(raw[60:64], 'little') if len(raw) >= 64 else -1
+        if not raw.startswith(b'MZ') or raw[pe:pe + 6] != b'PE\0\0\x64\x86':
+            raise ValueError(f'Not a Windows x64 binary: {binary}')
+        files = {
+            name + '.exe': raw,
+            'LICENSE': (ROOT / 'LICENSE').read_bytes(),
+            'SOURCE.txt': (
+                f'Official prebuilt release staged by Dayline (GPL-3.0-or-later).\n'
+                f'Source: {PINS[name][0]}\nRevision: {PINS[name][1]}\n'
+            ).encode(),
+        }
+        for path, body in files.items():
+            dest = OUTPUT / name / path
+            if not dest.resolve().is_relative_to(OUTPUT.resolve()):
+                raise ValueError(path)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(body)
+        print(name, len(files), 'files', hashlib.sha256(raw).hexdigest())
+        return
     tree = checkout(name)
     files = runtime(name)
     patch(name, tree, files)

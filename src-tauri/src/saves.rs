@@ -34,7 +34,7 @@ pub struct State {
 }
 
 pub fn data(home: &Path, core: &Core) -> PathBuf {
-    if core.expected.is_none() {
+    if core.shared_saves() {
         home.join("shared/data")
     } else {
         core.data(home)
@@ -131,7 +131,7 @@ fn fingerprint(root: &Path) -> Result<([u8; 32], u64, u64)> {
 
 fn sources(host: &Host) -> Result<Vec<Choice>> {
     let mut choices: Vec<Choice> = Vec::new();
-    for src in host.cores().into_iter().filter(|c| c.expected.is_none()) {
+    for src in host.cores().into_iter().filter(|c| c.shared_saves()) {
         let path = src.data(&host.home);
         if !has_data(&path)? {
             continue;
@@ -177,7 +177,7 @@ fn adopt(data: &Path, choice: &Choice) -> Result<()> {
 pub fn state(host: &Host, core: &Core, running: bool) -> Result<State> {
     let data = data(&host.home, core);
     let mut state = State::default();
-    if running || core.expected.is_some() {
+    if running || !core.shared_saves() {
         state.has_saves = has_data(&data)?;
         return Ok(state);
     }
@@ -208,7 +208,7 @@ pub fn ready(host: &Host, core: &Core) -> Result<PathBuf> {
 }
 
 pub fn source(host: &Host, core: &Core, id: &str, select: bool) -> Result<PathBuf> {
-    ensure!(core.expected.is_none(), "本地核心使用独立存档");
+    ensure!(core.shared_saves(), "当前核心使用独立存档");
     let data = data(&host.home, core);
     let _guard = lock(&data)?;
     ensure!(

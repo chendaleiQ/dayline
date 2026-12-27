@@ -14,9 +14,11 @@ use std::{
 };
 
 struct Running {
-    child: Child,
+    child: Option<Child>,
+    tracked_pid: Option<u32>,
+    native_exe: Option<PathBuf>,
     log: PathBuf,
-    changes: PathBuf,
+    changes: Option<PathBuf>,
     offset: u64,
     closing: Option<std::time::Instant>,
     base: String,
@@ -98,23 +100,34 @@ impl Session {
         {
             Vec::new()
         } else {
+            let mut candidates: Vec<PathBuf> = Vec::new();
+            if core.base == "darner" {
+                candidates.push(self.host.home.join("shared/data"));
+                if let Some(local_app) = std::env::var_os("LOCALAPPDATA") {
+                    candidates.push(PathBuf::from(local_app).join("darner/data"));
+                }
+            }
             let local = self
                 .host
                 .extra
                 .iter()
                 .filter(|e| e.base == "bogdy")
                 .filter_map(|e| e.id());
-            std::iter::once("bogdy".to_string())
-                .chain(local)
-                .map(|id| self.host.home.join("sessions").join(id).join("data"))
-                .filter(|path| crate::saves::has_data(path).unwrap_or(false))
+            candidates.extend(
+                std::iter::once("bogdy".to_string())
+                    .chain(local)
+                    .map(|id| self.host.home.join("sessions").join(id).join("data")),
+            );
+            candidates
+                .into_iter()
+                .filter(|path| path != &data_dir && crate::saves::has_data(path).unwrap_or(false))
                 .collect()
         };
         Ok(Bootstrap {
             config: self.config.clone(),
             cores: self.host.cores(),
             data_dir,
-            shared_saves: core.expected.is_none(),
+            shared_saves: core.shared_saves(),
             progress,
             previous_saves,
             mods_dir: self.host.home.join("plugins"),
@@ -182,7 +195,9 @@ impl Session {
             ));
         }
         self.playing = Some(Running {
-            child,
+            child: Some(child),
+            tracked_pid: None,
+            native_exe: plan.native_exe,
             log: plan.log,
             changes: plan.changes,
             offset: 0,
@@ -193,22 +208,60 @@ impl Session {
     }
     // A second request after a grace period may offer an explicit force-quit.
     pub fn stop(&mut self, force: bool) -> Result<bool> {
-        if let Some(active) = &mut self.playing
-            && active.child.try_wait()?.is_none()
-        {
-            if active
-                .closing
-                .is_some_and(|since| since.elapsed().as_secs() >= 10)
-            {
-                if !force {
-                    return Ok(true);
+        if let Some(active) = &mut self.playing {
+            let child_alive = match active.child.as_mut() {
+                Some(child) => child.try_wait()?.is_none(),
+                None => false,
+            };
+            #[cfg(windows)]
+            let tracked = active.tracked_pid.or_else(|| {
+                active
+                    .native_exe
+                    .as_deref()
+                    .and_then(crate::desktop::find_process)
+            });
+            #[cfg(not(windows))]
+            let tracked = active.tracked_pid;
+            #[cfg(windows)]
+            let tracked_alive = tracked.is_some_and(crate::desktop::process_alive);
+            #[cfg(not(windows))]
+            let tracked_alive = false;
+            if child_alive || tracked_alive {
+                if active
+                    .closing
+                    .is_some_and(|since| since.elapsed().as_secs() >= 10)
+                {
+                    if !force {
+                        return Ok(true);
+                    }
+                    if let Some(child) = active.child.as_mut()
+                        && child_alive
+                    {
+                        child.kill()?;
+                        child.wait()?;
+                    }
+                    #[cfg(windows)]
+                    if let Some(pid) = tracked
+                        && tracked_alive
+                    {
+                        let _ = crate::desktop::kill_process(pid);
+                    }
+                } else {
+                    #[cfg(windows)]
+                    {
+                        if let Some(child) = active.child.as_ref()
+                            && child_alive
+                        {
+                            crate::desktop::close_game(child.id())?;
+                        }
+                        if let Some(pid) = tracked
+                            && tracked_alive
+                        {
+                            crate::desktop::close_game(pid)?;
+                        }
+                    }
+                    active.closing.get_or_insert_with(std::time::Instant::now);
                 }
-                active.child.kill()?;
-                active.child.wait()?;
-            } else {
-                #[cfg(windows)]
-                crate::desktop::close_game(active.child.id())?;
-                active.closing.get_or_insert_with(std::time::Instant::now);
             }
         }
         self.poll()?;
@@ -227,39 +280,70 @@ impl Session {
         let Some(active) = self.playing.as_mut() else {
             return Ok(());
         };
-        let exit = active.child.try_wait()?;
-        let result = (|| -> Result<()> {
-            let mut f = fs::File::open(&active.changes)?;
-            f.seek(SeekFrom::Start(active.offset))?;
-            let mut bytes = Vec::new();
-            f.take(256 << 10).read_to_end(&mut bytes)?;
-            let len = bytes
-                .iter()
-                .rposition(|&b| b == b'\n')
-                .map_or(0, |end| end + 1);
-            ensure!(len > 0 || bytes.len() < 256 << 10, "菜单同步文件异常");
-            if len == 0 {
-                return Ok(());
-            }
-            let mut next = self.config.clone();
-            let mut changed = false;
-            for line in String::from_utf8_lossy(&bytes[..len]).lines() {
-                match model::apply_record(&mut next, &active.base, line) {
-                    Ok(ok) => changed |= ok,
-                    Err(e) => self.messages.push(format!("已忽略无效菜单更改，{e}")),
+        let exit = match active.child.as_mut() {
+            Some(child) => child.try_wait()?,
+            None => None,
+        };
+        let result = if let Some(changes) = active.changes.as_ref() {
+            (|| -> Result<()> {
+                let mut f = fs::File::open(changes)?;
+                f.seek(SeekFrom::Start(active.offset))?;
+                let mut bytes = Vec::new();
+                f.take(256 << 10).read_to_end(&mut bytes)?;
+                let len = bytes
+                    .iter()
+                    .rposition(|&b| b == b'\n')
+                    .map_or(0, |end| end + 1);
+                ensure!(len > 0 || bytes.len() < 256 << 10, "菜单同步文件异常");
+                if len == 0 {
+                    return Ok(());
                 }
-            }
-            if changed {
-                next.save(&self.host.home)?;
-                self.config = next;
-                self.revision += 1;
-            }
-            active.offset += len as u64;
+                let mut next = self.config.clone();
+                let mut changed = false;
+                for line in String::from_utf8_lossy(&bytes[..len]).lines() {
+                    match model::apply_record(&mut next, &active.base, line) {
+                        Ok(ok) => changed |= ok,
+                        Err(e) => self.messages.push(format!("已忽略无效菜单更改，{e}")),
+                    }
+                }
+                if changed {
+                    next.save(&self.host.home)?;
+                    self.config = next;
+                    self.revision += 1;
+                }
+                active.offset += len as u64;
+                Ok(())
+            })()
+        } else {
             Ok(())
-        })();
+        };
         if let Some(status) = exit {
+            active.child = None;
+            #[cfg(windows)]
+            if status.success()
+                && let Some(native_exe) = active.native_exe.as_deref()
+                && let Some(pid) = crate::desktop::find_process(native_exe)
+            {
+                active.tracked_pid = Some(pid);
+                self.messages
+                    .push(format!("Darner 原生进程运行中 · PID {pid}"));
+                return result;
+            }
             self.messages.push(format!("游戏已退出，{status}"));
             self.playing = None;
+            return result;
+        }
+        if active.child.is_none() {
+            #[cfg(windows)]
+            let alive = active
+                .tracked_pid
+                .is_some_and(crate::desktop::process_alive);
+            #[cfg(not(windows))]
+            let alive = false;
+            if !alive {
+                self.messages.push("游戏已退出".into());
+                self.playing = None;
+            }
         }
         result
     }
@@ -307,8 +391,8 @@ impl Session {
             "data" => crate::saves::data(home, &core),
             "mods" => home.join("plugins"),
             "logs" => home.join("logs"),
-            "history" if core.expected.is_none() => home.join("backups"),
-            "backups" => home.join("backups").join(if core.expected.is_none() {
+            "history" if core.shared_saves() => home.join("backups"),
+            "backups" => home.join("backups").join(if core.shared_saves() {
                 "shared"
             } else {
                 &core.id
